@@ -1,13 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { z } from "zod";
-import { playGame } from "../../../src/server/game.ts";
+import { playGame, playRequest } from "../../../src/server/game.ts";
 import { readGuest } from "../../../src/server/guest.ts";
-
-const playRequest = z.union([
-  z.strictObject({ gameId: z.uuidv4(), rule: z.string() }),
-  z.strictObject({ gameId: z.uuidv4(), confirmGiveUp: z.literal(true) }),
-  z.strictObject({ gameId: z.uuidv4(), revealExample: z.literal(true) }),
-]);
 
 function refuse(status: number, error: string) {
   return NextResponse.json({ error }, { status });

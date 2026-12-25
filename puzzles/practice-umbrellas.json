@@ -393,7 +393,7 @@
           {
             "caseId": "u07",
             "verdict": "allowed",
-            "reason": "Ivy takes just one, and the replacement doesn't count as taking another."
+            "reason": "Ivy takes one umbrella. Bringing back a spare doesn't show Ivy took more than two."
           },
           {
             "caseId": "u08",
@@ -421,17 +421,17 @@
           {
             "caseId": "u01",
             "verdict": "allowed",
-            "reason": "Mia keeps one umbrella without selling it or giving it away. That's within the rule."
+            "reason": "Mia keeps one umbrella. The rule sets no deadline, and nothing suggests a sale or gift."
           },
           {
             "caseId": "u02",
             "verdict": "allowed",
-            "reason": "Ben takes one and brings it back without a sale or gift."
+            "reason": "Ben brings the one umbrella back. The case mentions no sale or gift."
           },
           {
             "caseId": "u03",
             "verdict": "allowed",
-            "reason": "Ana uses both umbrellas without giving either away."
+            "reason": "Ana takes two. Holding one over a friend doesn't count as giving it away."
           },
           {
             "caseId": "u04",
@@ -451,7 +451,7 @@
           {
             "caseId": "u07",
             "verdict": "allowed",
-            "reason": "Ivy takes one and brings it back. The new umbrella isn't one Ivy took."
+            "reason": "Ivy brings the damaged umbrella back. Nothing suggests Ivy sold it or gave it away."
           },
           {
             "caseId": "u08",

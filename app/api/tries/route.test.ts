@@ -72,6 +72,19 @@ test("allowing everything then banning everything exposes only two cases across 
   expect((await openGame(guest)).progress).toEqual(progress);
 });
 
+test("a tie shows the cases for the first rule to earn the best score", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openGame(guest);
+  await submit(gameId, "Take as many umbrellas as you like.", guest);
+  await submit(gameId, "Never take an umbrella.", guest);
+  const result = await (await play(gameId, guest, { confirmGiveUp: true })).json();
+  expect(result.history).toMatchObject([{ score: 5 }, { score: 5 }]);
+  expect(result.finish).toMatchObject({
+    bestIndex: 0,
+    cases: practice.cases.map(({ situation }) => ({ situation, verdict: "allowed" })),
+  });
+});
+
 test("bypassing the editor cannot submit a banned, unsafe or over-limit rule", async () => {
   const { gameId } = await openGame();
   for (const invalid of ["", "BORROW/it", "returning", "go ".repeat(16), "a".repeat(121), "go\u0000", "<b>go</b>"]) {
@@ -170,10 +183,10 @@ test("5, 9, 7 finishes on the second rule and restores all ten of its verdicts",
     history: [{ score: 5 }, { score: 9, rule: nine.rule }, { score: 7 }],
     finish: { bestIndex: 1 },
   });
-  expect(result.finish.cases).toEqual(practice.cases.map(({ situation, target }, i) => {
-    const { verdict, reason } = nine.judgment.verdicts[i];
-    return { situation, target, verdict, reason };
-  }));
+  const readings = new Map(nine.judgment.verdicts.map(({ caseId, ...reading }) => [caseId, reading]));
+  expect(result.finish.cases).toEqual(practice.cases.map(({ id, situation, target }) => ({
+    situation, target, ...readings.get(id),
+  })));
   expect(JSON.stringify(result)).not.toContain(practice.winning.rule);
   expect((await submit(gameId, practice.winning.rule, guest)).status).toBe(409);
   expect((await openGame(guest)).progress).toEqual(result);
@@ -213,13 +226,13 @@ test("only a finished guest can request the verified example for this daily game
   expect((await play(gameId, guest, reveal)).status).toBe(409);
   await submit(gameId, rule, guest);
   expect((await play(gameId, guest, reveal)).status).toBe(409);
-  const finish = await (await play(gameId, guest, { confirmGiveUp: true })).json();
-  expect(finish.finish.cases).toHaveLength(10);
+  const progress = await (await play(gameId, guest, { confirmGiveUp: true })).json();
+  expect(progress.finish.cases).toHaveLength(10);
   expect((await play(gameId, randomUUID(), reveal)).status).toBe(409);
   const response = await play(gameId, guest, reveal);
   expect(response.headers.get("cache-control")).toContain("no-store");
   expect(await response.json()).toEqual({ rule: practice.winning.rule });
-  expect((await openGame(guest)).progress).toEqual(finish);
+  expect((await openGame(guest)).progress).toEqual(progress);
   expect((await play(randomUUID(), guest, reveal)).status).toBe(409);
 });
 

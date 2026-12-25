@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { Progress } from "../src/server/game.ts";
+import type { Progress } from "../src/game/progress.ts";
 
 type Props = {
   history: Progress["history"];

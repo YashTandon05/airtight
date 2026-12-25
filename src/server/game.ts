@@ -1,17 +1,17 @@
+import { z } from "zod";
+import { bestScore, type Progress, type ScoredTry } from "../game/progress.ts";
 import { checkRule } from "../game/rule.ts";
-import { answerSchema, scoreAnswer, type ScoreFeedback, type Verdict } from "../game/score.ts";
+import { answerSchema, scoreAnswer } from "../game/score.ts";
 import { dailyGame, openToday, type DailyGame } from "./daily.ts";
 import { demoView } from "./demo.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
-type ScoredTry = { rule: string } & ScoreFeedback;
-type CaseResult = { situation: string; target: Verdict; verdict: Verdict; reason: string };
-export type Progress = {
-  triesLeft: number;
-  history: ScoredTry[];
-  finish?: { bestIndex: number; cases: CaseResult[] };
-};
-export type PlayAction = { rule: string } | { confirmGiveUp: true } | { revealExample: true };
+export const playRequest = z.union([
+  z.strictObject({ gameId: z.uuidv4(), rule: z.string() }),
+  z.strictObject({ gameId: z.uuidv4(), confirmGiveUp: z.literal(true) }),
+  z.strictObject({ gameId: z.uuidv4(), revealExample: z.literal(true) }),
+]);
+export type PlayRequest = z.infer<typeof playRequest>;
 
 async function progress(db: Connection, game: DailyGame, guest?: string): Promise<Progress> {
   if (!guest) return { triesLeft: 3, history: [] };
@@ -27,13 +27,13 @@ async function progress(db: Connection, game: DailyGame, guest?: string): Promis
   const history = rows.map(({ rule, score, allowedInError, bannedInError }) => ({
     rule, score, allowedInError, bannedInError,
   }));
-  const bestScore = Math.max(...history.map((entry) => entry.score));
-  if (history.length < 3 && bestScore !== 10 && !rows[0]?.surrendered) {
+  const best = bestScore(history);
+  if (history.length < 3 && best !== 10 && !rows[0]?.surrendered) {
     return { triesLeft: 3 - history.length, history };
   }
 
   // Show the first tied best rule, using the judgment that earned the score.
-  const bestIndex = history.findIndex((entry) => entry.score === bestScore);
+  const bestIndex = history.findIndex((entry) => entry.score === best);
   const { verdicts } = answerSchema.parse(rows[bestIndex].answer);
   const cases = game.pack.cases.map(({ id, situation, target }) => {
     const { verdict, reason } = verdicts.find((entry) => entry.caseId === id)!;
@@ -49,7 +49,7 @@ export function openGame(guest?: string) {
   });
 }
 
-export function playGame(guest: string, action: PlayAction & { gameId: string }) {
+export function playGame(guest: string, action: PlayRequest) {
   return transaction(async (db) => {
     const { gameId } = action;
     const game = await dailyGame(db);

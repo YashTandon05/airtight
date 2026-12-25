@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { bestScore, type Progress } from "../src/game/progress.ts";
 import { checkRule, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
-import type { PlayAction, Progress } from "../src/server/game.ts";
+import type { PlayRequest } from "../src/server/game.ts";
 import { Feedback } from "./feedback.tsx";
 import { Result } from "./result.tsx";
 
@@ -17,7 +18,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
   const [{ history, triesLeft, finish }, setProgress] = useState(initial);
   const [rule, setRule] = useState("");
   const [example, setExample] = useState<string>();
-  const [pending, setPending] = useState<PlayAction>();
+  const [pending, setPending] = useState<PlayRequest>();
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const result = useRef<HTMLElement>(null);
@@ -35,7 +36,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
     setError("");
   }
 
-  async function play(action: PlayAction) {
+  async function play(action: PlayRequest) {
     if (pending) return;
     setPending(action);
     setError("");
@@ -43,7 +44,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
       const response = await fetch("/api/tries", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ gameId, ...action }),
+        body: JSON.stringify(action),
       });
       const data = await response.json();
       if (!response.ok) return setError(data.error);
@@ -70,7 +71,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
                 <p>{example}</p>
               </>
             ) : (
-              <button type="button" disabled={!!pending} onClick={() => play({ revealExample: true })}>
+              <button type="button" disabled={!!pending} onClick={() => play({ gameId, revealExample: true })}>
                 {pending ? "Loading…" : "Reveal a verified 10/10 rule"}
               </button>
             )}
@@ -89,7 +90,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
       </div>
       <form method="post" onSubmit={(event) => {
         event.preventDefault();
-        if (!problem) void play({ rule });
+        if (!problem) void play({ gameId, rule });
       }}>
         <input type="hidden" name="gameId" value={gameId} />
         <div className="editor">
@@ -139,14 +140,14 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
             {pending && "confirmGiveUp" in pending ? "Finishing…" : "Give up"}
           </button>
           <dialog ref={dialog} aria-labelledby="confirm" aria-describedby="consequence">
-            <h3 id="confirm">Finish with {Math.max(...history.map((entry) => entry.score))}/10?</h3>
+            <h3 id="confirm">Finish with {bestScore(history)}/10?</h3>
             <p id="consequence">
               You’ll give up {triesLeft === 1 ? "your last try" : "both remaining tries"} and see all ten cases.
               You can’t undo this.
             </p>
             <form className="actions" method="dialog">
               <button type="submit" className="secondary">Cancel</button>
-              <button type="submit" onClick={() => play({ confirmGiveUp: true })}>Finish now</button>
+              <button type="submit" onClick={() => play({ gameId, confirmGiveUp: true })}>Finish now</button>
             </form>
           </dialog>
         </>
