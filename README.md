@@ -16,6 +16,7 @@ The AI reads a player's rule the way a stranger would. The judge never sees the 
 
 ## Start here
 
+- [Portfolio evidence and release checklist](docs/portfolio.md)
 - [Implementation specification and release criteria](docs/first-build.md)
 - [All 40 decisions from the design interviews](docs/decisions.md)
 - [Examples of scoring, feedback, sharing and the demo](docs/play-examples.md)
