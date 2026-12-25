@@ -131,6 +131,21 @@ test("simultaneous guests share the first ten verdicts but keep separate histori
   expect(fresh.history).toMatchObject([{ score: 5, rule: paraphrase }]);
 });
 
+test("guests who submit new wording together both score", async ({ onTestFinished }) => {
+  const { gameId } = await openGame();
+  const wordings = Array.from({ length: 10 }, (_, round) => `Take at most ${round + 1} umbrellas. Never give or sell them.`);
+  onTestFinished(() => setExamples(practice.examples));
+  await setExamples(wordings.map((rule) => ({ ...practice.examples[1], rule })));
+  // The first round only opens a second connection. Later rounds truly collide.
+  for (const wording of wordings) {
+    const replies = await Promise.all([submit(gameId, wording), submit(gameId, wording)]);
+    expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+    const [first, second] = await Promise.all(replies.map((reply) => reply.json()));
+    expect(first).toMatchObject({ triesLeft: 2, history: [{ score: 7, rule: wording }] });
+    expect(second).toEqual(first);
+  }
+});
+
 test("a different judge version or Pacific date needs a fresh reading", async ({ onTestFinished }) => {
   vi.setSystemTime(new Date("2026-07-05T06:59:59Z"));
   onTestFinished(async () => {

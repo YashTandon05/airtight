@@ -4,8 +4,8 @@ import { Client } from "pg";
 import { afterAll } from "vitest";
 
 // Each test file gets an empty database. PGlite runs one transaction at a time,
-// so set TEST_DATABASE_URL to race real connections. That server's existing
-// tables stay untouched, because each file works in a schema of its own.
+// so `npm run test:postgres` sets TEST_DATABASE_URL to race real connections.
+// Any server will do. Each file works in a schema of its own.
 const server = process.env.TEST_DATABASE_URL;
 if (server) {
   const schema = `test_${randomUUID().replaceAll("-", "")}`;

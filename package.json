@@ -11,6 +11,7 @@
     "start": "next start",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
+    "test:postgres": "node scripts/test-postgres.ts",
     "check:private": "node scripts/check-private.ts",
     "test:build": "next build && vitest run --config vitest.build.config.ts",
     "read": "node scripts/read.ts",

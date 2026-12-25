@@ -14,3 +14,8 @@
 - [ ] Keep the demo available without a paid request. Exercise the fallback when a reviewed puzzle returns. Simulate all provider traffic in these checks.
 
 **Decisions** · Q11, Q19, Q27, Q31 · ADRs 4, 6
+
+## Comments
+
+- **From ticket 08.** A paid call can't run inside [`playGame`](../../../src/server/game.ts)'s transaction. [`dispatch`](../../../src/server/spending.ts) has to commit its reservation in a transaction of its own, and opening one inside another throws. Judge outside the transaction, then recheck the dated game, tries and submission before saving the score.
+- **From ticket 05.** The locks for one guest and for shared wording end with that transaction, so they won't cover a call made outside it.

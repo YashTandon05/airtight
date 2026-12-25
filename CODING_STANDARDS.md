@@ -10,3 +10,4 @@ Judgement calls for reviewers. `npm run check` and the pre-push hook cover the r
 ## Tests
 
 - **Puzzle IDs come from the puzzle.** Test data uses `puzzle.id`, because a reworded puzzle gets a new ID.
+- **Race tests go red without the lock.** Delete the lock and run `npm run test:postgres`. Embedded Postgres takes turns, and fresh connections rarely collide on the first round, so open the connections first and repeat the race.
