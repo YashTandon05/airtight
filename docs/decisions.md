@@ -1,10 +1,10 @@
-# Airtight design
+# Airtight decision record
 
 ## Direction
 
 Build a daily game people enjoy thinking about and a portfolio project that demonstrates AI engineering. Start with a playable build before asking friends to test it. Read each rule the way an ordinary stranger would.
 
-The December 24 build plan supplies examples and proposals. The decisions below take precedence. Implementation starts once the design is confirmed.
+The six interviews below establish the product decisions. They take precedence over suggestions in the December 24 build plan. The [implementation specification](first-build.md) translates them into build steps and acceptance checks.
 
 ## Round 1 decisions
 
@@ -70,31 +70,27 @@ The [play examples](play-examples.md) cover a canceled surrender, a tie, an expi
 | Q26. Which architecture? | Use [one Next.js and TypeScript project](adr/0006-shared-judge.md) for the game, server and judge tests. Keep shared state in Postgres. |
 | Q27. Who gets paid judging during the pilot? | Anyone with the public link can play. Apply request limits and the $20 cap. No invitation code. |
 | Q28. May a provider process player rules? | Yes. Give a brief notice before play. Only explicit “I disagree” reports can contribute player wording to Airtight's evaluation set. |
-| Q29. How much human evidence? | Begin with 10 varied rules and 100 human case decisions. Expand to 50 rules and 500 decisions before public release. Q33 resolves when to distribute the pilot link. |
+| Q29. How much human evidence? | Begin with 10 varied rules and 100 human case decisions for the unlisted pilot. Expand to 50 rules and 500 decisions before broad promotion. |
 | Q30. How do we choose a judge? | Allocate $5 to setup and tests and $15 to play. Compare a small and a stronger model and choose the cheapest that passes. The active cap stays at $20. |
 | Q31. How do failures affect play? | Only a completed score uses a try. Preserve earlier scores, allow confirmed surrender after a score and keep the demo separate. |
 | Q32. Which puzzles come first? | Complete one puzzle end to end, then bring the total to five reviewed puzzles and rotate them until more are ready. |
 
 See the [first build plan](first-build.md) for the request flow, spending controls and pilot checks. A further $30 is a possibility if the evidence justifies it. It is outside the current cap.
 
-## Round 6 questions
+## Round 6 decisions
 
-These are recommendations for discussion. The first decision separates access to the pilot from the point at which we promote it.
-
-| Decision | Suggested approach |
+| Decision | Agreed direction |
 | --- | --- |
-| Q33. When do we distribute the link? | Share an unlisted, publicly accessible pilot after 100 human checks. Complete 500 before promoting it widely. |
-| Q34. What should the game look like? | Choose between an illustrated daily puzzle, a ruled notebook and a retro arcade. Start with the illustrated direction. |
-| Q35. What do we play first? | Try “The last slice,” a pizza puzzle where guests may decline their first slice. |
-| Q36. What counts as a word? | Split hyphens, slashes and number–letter boundaries. Count “atleast” as two words. Use explicit banned forms and a 120-character cap. |
-| Q37. What happens on a duplicate? | Ignore extra spaces but preserve case and punctuation. Show that player's prior result and clues without charging another try. |
-| Q38. What happens to a pending judgment at midnight? | Show the late score once without issuing a share link. Never subtract a try from the new day. |
-| Q39. How accurate should the judge be before wider release? | Use the first 100 decisions for development. Require 396 correct verdicts on 400 unseen decisions and report complete ten-case agreement separately. |
-| Q40. Which providers should we try first? | Vercel for hosting, Neon for Postgres and a small and a stronger OpenAI model for comparison. |
+| Q33. When do we distribute the link? | Share the unlisted link after 100 human checks. Anyone with it can play. Complete all 500 checks and meet Q39 before promoting it widely. |
+| Q34. What should the game look like? | Use illustrations that change with the puzzle. Airtight must remain recognizable across different settings. Save the detailed identity work for a later Impeccable session. |
+| Q35. What do we play first? | The office fridge. Protect individual lunches while allowing people to share food. |
+| Q36. What counts as a word? | Split at hyphens, slashes and boundaries between letters and digits. Count “atleast” as two words. Check explicit banned forms and enforce both 15 words and 120 characters. |
+| Q37. What happens on a duplicate? | Every deliberate submission that earns a score spends a try, even when its judgment is reused. Retrying the delivery of one submission cannot spend another try. |
+| Q38. What happens to a pending judgment at midnight? | Show the old day's score once. No new share link is available for it. Preserve all of the new day's tries. |
+| Q39. How accurate should the judge be before wider release? | Require at least 388/400 correct verdicts (97%) on the unseen set, a visible beta label and public examples of judge errors. |
+| Q40. Which providers do we target? | Vercel for hosting, Neon for Postgres and a comparison between a small and a stronger OpenAI model. |
 
-### Puzzle idea for discussion
-
-In “The last slice,” each guest should have a chance at pizza before anyone takes seconds. A guest can pass. The four-word rule “One slice per person” blocks early seconds but also prevents a guest from taking another slice after everyone else has eaten or passed. This is an illustrative design example, separate from the sealed cases.
+The [judge checks](judge-checks.md) distinguish human agreement from player scores. The [play examples](play-examples.md) cover repeat submissions, network retries and the last seconds of the day.
 
 ## Portfolio evidence
 
@@ -102,7 +98,7 @@ Keep the [target, verdict and reference verdict](../GLOSSARY.md) distinct. Compa
 
 The [judge checks](judge-checks.md) show how two fresh readings can give the same score while disagreeing on four cases. No live judge results, costs or timing measurements are available yet.
 
-For the portfolio, consider collecting four kinds of evidence before choosing numerical targets.
+The portfolio should answer four questions with measured results.
 
 | Question | Evidence to collect |
 | --- | --- |

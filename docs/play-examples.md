@@ -2,6 +2,30 @@
 
 These examples describe agreed behavior. They use invented situations and the [Airtight glossary](../GLOSSARY.md). They have not been run against a model.
 
+## Validating a rule
+
+| Input | Expected behavior |
+| --- | --- |
+| `no-bags/no-naps` | Four words. Both hyphens and slashes split words. |
+| `atleast 50mins` | Four words. The spelling exception and the digit-to-letter boundary each add a word. |
+| `desk2` | Two words. Letter-to-digit boundaries split too. |
+| `shortbread` with only `short` banned | Allowed by the word filter. A substring is insufficient. |
+| `studying` listed as a banned form | Highlight it while typing and reject it before judging. |
+| 15 words and 120 characters, with no banned forms | Within both limits. |
+| 16 words or 121 characters | Reject without scoring, spending a try or calling the judge. |
+
+## Sending the same words twice
+
+Alex submits a rule and earns 7/10. Alex has two tries left.
+
+| What happens next | Score history | Tries left | Additional judgments needed |
+| --- | --- | ---: | ---: |
+| The response was lost and the browser resends the original submission | 7 | 2 | 0 |
+| Alex deliberately submits the same rule again | 7, 7 | 1 | 0 |
+| The second submission's reply is retried | 7, 7 | 1 | 0 |
+
+If Bea deliberately submits the same rule for her first try, she also gets 7/10 and has two tries left. Sharing a judgment does not combine players' histories.
+
 ## What a player learns
 
 Every rule faces five cases that should be allowed and five that should be banned. Each match earns a point. While a player can revise, each example they see includes a reason. Unused space for one kind of miss cannot be filled with more examples of the other kind.
@@ -33,9 +57,9 @@ Progress belongs to the browser that played. Refreshing the page in that browser
 
 Every way of finishing reveals all ten cases and how the player's best rule did. A verified 10/10 example stays behind an optional reveal. The friend's actual wording is a separate choice made by the sender.
 
-## Playing through the public link
+## Playing through the unlisted link
 
-Anyone with the pilot link can play without entering an invitation code. Before the first submission, the page tells the player that an external AI service will read their rule.
+Anyone with the pilot link can play without entering an invitation code. Before the first submission, the page tells the player that OpenAI will read their rule.
 
 | Situation | Expected result |
 | --- | --- |
@@ -89,9 +113,11 @@ A link preview must also respect the reveal condition. If Alex shares only a sco
 
 ## Daily reset and review
 
+- **Late score.** At 11:59:59 p.m. Pacific the server accepts Alex's submission. The score arrives at 12:00:02 a.m. Alex sees that score once, with no new sharing link. The new puzzle still has three tries. Reopening yesterday's game or replaying the response cannot reveal it again.
 - **Late link.** Alex shares at 11:59 p.m. Pacific. Bea finishes before midnight and opens the link after midnight. Neither Alex's scores nor the rule are available through that link.
 - **Returning puzzle.** The same puzzle appears again next week. The original link stays expired. Having finished an earlier appearance cannot unlock a new shared rule.
 - **Separate permissions.** Alex shares one 9-point rule and reports a different try through “I disagree.” Only the reported example may enter the review collection. If Alex merely opens the report form and cancels, no example is kept for review.
+- **Public errors.** An actual player report reveals a bug. Reproduce the failure with an original example before describing it publicly. The player's wording and the private puzzle cases stay out of the write-up.
 - **Statistics.** After reset, a performance record can say how long judging took and how much it cost. It cannot retain the wording through a quoted phrase or a copied explanation.
 
 ## Keeping the daily puzzle available

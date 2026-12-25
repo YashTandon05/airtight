@@ -1,22 +1,47 @@
-# First build plan
+# Airtight implementation specification
 
-The [design decisions](design.md) define the first playable version. The pilot link has no invitation code. Anyone who receives it can play, including someone who received a forwarded link. The hosting and model vendors, link distribution date and release thresholds remain open.
+Build one end-to-end daily puzzle first. A player writes a short rule, discovers what slipped through or got blocked, then improves the rule and compares results with a friend. The portfolio should demonstrate how reliably the AI reads those rules.
 
-## One complete game first
+The [40 decisions](decisions.md) establish product behavior. The technical details below describe how to implement it. The [play examples](play-examples.md) and [judge checks](judge-checks.md) give concrete acceptance tests.
 
-Start with one original puzzle whose author can explain every case. Prepare five allowed and five banned targets, a verified winning rule, sample rules for the demo and human readings for judge tests. Keep the public library walkthrough as an illustration. Its missing cases make it unsuitable as a live puzzle.
+## First playable puzzle
 
-Use [one Next.js project with TypeScript](adr/0006-shared-judge.md) for the browser, server and judge checks. Both live play and evaluation call the same judging function. The live path reuses the first valid judgment. Evaluation bypasses reuse without maintaining a second prompt or scoring implementation.
+**The office fridge.** Protect individual lunches while allowing people to share food. Use the office fridge to test both sides of the goal. A blanket ban on taking a colleague's food also blocks a lunch that colleague explicitly offered.
 
-Postgres holds today's puzzle, judgments, guest progress, expiring results, submitted disagreements and the spending ledger. Complete the first puzzle before authoring four more. Rotate the five reviewed puzzles until new ones are ready.
+Prepare an original setting, a player-facing goal, explicit banned forms, ten sealed cases with five allowed and five banned targets, a verified 10/10 rule and pre-scored demo examples. Keep the targets, unseen cases and winning rule private during play. The earlier manual walkthroughs are examples only. This puzzle needs its own reviewed cases.
+
+Use illustrations that change with the daily subject while keeping Airtight recognizable across settings. Defer detailed branding to a separate Impeccable session. Finish the first puzzle before authoring four more. Rotate the five reviewed puzzles until new ones are ready. Accounts, an archive, monetization and automated puzzle generation are outside the first build.
+
+## Architecture
+
+| Responsibility | First build |
+| --- | --- |
+| Browser and server | [One Next.js and TypeScript project](adr/0006-shared-judge.md) on Vercel. Use the same word checks in the browser and on the server. |
+| Shared state | Neon Postgres for puzzles, dated games, progress, judgments, submissions, expiring links, reports and spending. |
+| Judge | Compare a small and a stronger OpenAI model. Use one judge version throughout a daily puzzle. Live play and tests share validation and scoring. Fresh tests bypass saved judgments. |
+| Pilot | Unlisted and accessible to anyone with the link. No invitation code or account. Apply request limits separately from the three scored tries. |
+
+Keep these identities separate. A dated game is one appearance of a puzzle. A judgment belongs to the date, puzzle, judge version and rule. A submission belongs to one player's deliberate action. A scored try points to both a submission and a judgment. This lets different tries reuse a judgment without merging their histories.
+
+## What the player sees
+
+1. **Play.** Show today's setting, goal, banned words, remaining tries and a brief AI notice. Highlight banned forms and update the word count as the player types. Allow at most 15 words and 120 characters. Split hyphens, slashes and letter–digit boundaries in either direction. Count “atleast” as two words. Match listed forms as whole words.
+2. **Revise.** Show the score out of ten and a reason for at most one miss in each direction. After one scored try the player may confirm giving up the rest. Canceling leaves the game untouched.
+3. **Finish.** End on a perfect score, a third scored try or confirmed surrender. Show how the best rule did on all ten cases and offer a separate reveal of a verified winning rule.
+4. **Share.** Show the scores in order and highlight the best. If the sender chooses to include a rule, let them select any tied best rule. Reveal it only after the recipient finishes the same daily game. A different browser starts fresh.
+5. **Report.** Let the player explicitly send a disputed verdict for review. Keep issued scores unchanged. Use confirmed mistakes to improve future games.
 
 ## Follow one try
 
-1. The server determines the current date in `America/Los_Angeles`. It sends the setting, goal, banned words and progress to the browser. Keep unseen cases and targets on the server.
-2. A guest identifier in a browser cookie points to progress for this date. Check the rule on the server. Enforce paid request limits separately from the three scored tries, including for people who start again in a new browser.
-3. Look for a valid judgment for this day's puzzle, judge version and matching rule. If two players arrive at once, coordinate one judgment. A repeated submission caused by a network retry must never spend two tries.
-4. Before a paid call, reserve its maximum possible cost against the common budget. Send the judge only the setting, rule, case facts and judging instructions. Check that each of the ten cases receives exactly one valid verdict. Code compares those verdicts with the targets.
-5. Save the completed try and return its score. While play continues, reveal at most one miss of each kind with reasons. Finishing unlocks the full comparison for the best rule and the optional example solution.
+1. Determine the date in `America/Los_Angeles` when the server accepts a submission. Bind the guest's progress to that date. Reject a stale page's rule for the wrong puzzle before making a paid call.
+2. Give each deliberate submission a unique identifier. A delivery retry reuses that identifier and its original result. Check remaining tries, completion state, input limits, banned forms and safety before judging.
+3. Reuse the first valid judgment for matching wording on this puzzle. Coordinate simultaneous requests for the same rule. Deliberately submitting it again spends another try when scored, even if no new call is needed.
+4. Before any paid call, reserve its maximum possible cost. Send the judge the setting, player's rule, case facts and general judging instructions. Keep the goal and targets out of the request. Require one allowed or banned verdict per case ID with supporting reasons. Code awards one point for each match against the targets.
+5. Record the score once for this submission. Serialize changes to the player's progress so concurrent requests cannot create a fourth try. Return only the feedback the player has unlocked.
+
+### At midnight Pacific
+
+Everyone gets the new daily game at the same instant. Expire the previous day's links, even on days when a puzzle repeats. If a score from a previously accepted submission arrives late, show the score once to the submitting player. Give it no new link, no access to expired results and no effect on today's tries. Keep the outstanding cost reservation until billing is settled.
 
 ### If judging fails
 
@@ -26,7 +51,7 @@ An unsuccessful call can still cost money. Record the charge independently of th
 
 ## Where the information goes
 
-| Purpose | Proposed handling |
+| Purpose | Handling |
 | --- | --- |
 | Resume a game | Keep the guest's tries for the active Pacific date. A new browser can start fresh. |
 | Share with a friend | Use a link containing an opaque identifier. Check the date on every read. Release selected wording only to a browser that finished the same daily puzzle. Keep the wording out of URLs and previews. |
@@ -36,11 +61,11 @@ An unsuccessful call can still cost money. Record the charge independently of th
 
 ### Before the first submission
 
-Give players a short notice and link to the selected provider's data policy. Suggested wording follows.
+Give players a short notice and link to the provider's data policy. Suggested wording follows.
 
-> An AI service reads your rule. Leave out personal details. Airtight keeps your wording for review only if you submit an “I disagree” report.
+> OpenAI reads your rule. Leave out personal details. Airtight keeps your wording for review only if you submit an “I disagree” report.
 
-[OpenAI's data controls](https://developers.openai.com/api/docs/guides/your-data) allow standard abuse-monitoring logs to contain inputs and outputs for up to 30 days, with exceptions. [Anthropic's API policy](https://privacy.claude.com/en/articles/7996866-how-long-do-you-store-my-organization-s-data) also describes a 30-day window with exceptions. Airtight controls when a link expires. It cannot promise that an external provider erases all copies then.
+[OpenAI's data controls](https://developers.openai.com/api/docs/guides/your-data) allow standard abuse-monitoring logs to contain inputs and outputs for up to 30 days, with exceptions. Airtight controls when a link expires. It cannot promise that an external provider erases all copies then.
 
 ## Testing inside the $20 cap
 
@@ -50,7 +75,7 @@ For example, with three cents left for play, two simultaneous requests that each
 
 For a sizing example, give each of two models the same 10 rules with three independent readings per rule. One call handles all ten cases. That is 60 calls. At the original plan's assumed 1,200 input and 1,500 output tokens per call, the estimated total is **$0.55** using the standard short-context rates for GPT-6 Luna and GPT-6.2 Sol on [OpenAI's pricing page](https://developers.openai.com/api/docs/pricing). This estimate excludes retries, setup and any extra calls. The hard stop must use a cost bound even if the average looks cheap.
 
-Compare a small model and a stronger model using the same human readings. Select the least expensive one meeting the agreed quality bar. Use [fresh readings](judge-checks.md) for the tests. If neither passes, improve the judge or cases and check them again within the remaining allowance.
+Compare the two models using the same initial human readings. Prefer the less expensive model if it performs well enough. Freeze the candidate before the [independent evaluation](judge-checks.md). If it falls short, keep the pilot unlisted and diagnose the failures within the remaining allowance.
 
 ### When would another $30 help?
 
@@ -61,5 +86,5 @@ The additional amount is outside the current budget. Before proposing an increas
 1. Author one complete puzzle and reference readings. Replay it with fixed verdicts so the scoring, feedback and demo can be checked without spending money.
 2. Add the budget guard and live judge behind the same interface. Test simultaneous submissions, partial results and a provider timeout.
 3. Complete play in two guest browsers. Exercise a tie, confirmed surrender, sharing, a report, midnight expiry and the budget fallback.
-4. Check 10 varied rules against 100 human decisions. Verify the public-link safeguards with concurrent requests and a nearly exhausted budget.
-5. Bring the collection to five reviewed puzzles. Expand to 50 rules and 500 human decisions before wider release. Resolve the pilot link timing in Q33. Review actual disagreements and timings before automating puzzle generation.
+4. **Unlisted pilot.** Check 10 varied rules against 100 human decisions. Verify concurrent requests and a nearly exhausted budget. Share the unlisted public link after these checks.
+5. **Wider beta.** Bring the collection to five reviewed puzzles. Add 40 fresh rules, bringing the total to 500 human decisions. Promote widely only after at least 388 of the 400 unseen decisions match human readings, the beta label is visible and the public error examples are ready. Use authored examples for publication and protect player wording.

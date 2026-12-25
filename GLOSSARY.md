@@ -27,11 +27,15 @@ The player's exact wording of what people in the setting may or may not do.
 _Avoid_: Prompt, policy
 
 **Banned word**:
-A word the player cannot use in a rule for this puzzle.
+A word or listed form the player cannot use in a rule for this puzzle.
 _Avoid_: Banned action
 
+**Submission**:
+A player's decision to have a rule judged. A player can submit the same rule more than once.
+_Avoid_: Judgment, try
+
 **Try**:
-One scored submission of a rule. A player gets up to three tries at the daily puzzle.
+One submission that received a score. A player gets up to three tries at the daily puzzle, even when two tries use the same rule.
 _Avoid_: Round, life
 
 **Finish**:
@@ -69,7 +73,7 @@ What the judge says a particular rule allows or bans in a case.
 _Avoid_: Target, score
 
 **Judgment**:
-The ten verdicts for a single rule on a puzzle. Different judgments can produce the same score.
+The ten verdicts for a single rule on a puzzle. Multiple tries can share one judgment.
 _Avoid_: Verdict, score
 
 **Reference verdict**:

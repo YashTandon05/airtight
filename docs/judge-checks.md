@@ -14,7 +14,7 @@ This is an invented example. Each row lists the cases marked banned. The remaini
 
 The readings agree on cases 1–6 and differ on 7–10. That gives 6/10 agreement despite equal scores. To decide which reading is more accurate, we need a human interpretation of the rule for each case. The puzzle targets alone cannot tell us.
 
-## Proposed checks
+## What to measure
 
 | Question | How to check | What to report |
 | --- | --- | --- |
@@ -23,19 +23,39 @@ The readings agree on cases 1–6 and differ on 7–10. That gives 6/10 agreemen
 | Does the judge read the rule correctly? | Have humans record [reference verdicts](../GLOSSARY.md) before seeing any model output. Separate examples where the readers disagree. | Agreement with the references by case and the fraction of whole judgments with all ten verdicts correct. |
 | Does rewording change the reading? | Have a person verify that two versions mean the same thing. Judge each independently against the same cases. | Cases that changed, how often scores changed and examples of the differences. |
 
-## Building the reference set
+## Two stages of human review
 
-Begin with ten varied rules. For each one, record how a human reads it against ten cases before looking at any model output. Include at least one rule that allows too much, one that bans too much, explicit setup, a missing fact and a rule that should earn a perfect score. That gives 100 human decisions.
+### Unlisted pilot
 
-Expand to 50 rules and 500 human decisions in total. Repeating a model call three times measures consistency against the same ten decisions. It does not create 30 new human decisions.
+Have a person label ten varied rules against ten cases each before seeing the models' answers. Include rules that allow too much, rules that ban too much, explicit setup, missing facts and a rule that should earn a perfect score. The reference for each case is how the rule reads, even when that differs from what the puzzle author wants.
 
-The proposed split for Q39 keeps the next 40 rules out of development. Select the prompt and model on the initial examples, then freeze both for the 400 unseen decisions. If the target is 99%, the judge must match at least 396. Also report how many of the 40 rules had no wrong verdicts. If the results motivate another round of tuning, disclose that reuse and collect new unseen examples before claiming an independent result.
+These 100 human decisions are for development. Compare a small and a stronger OpenAI model on identical inputs. Record cost, response time, missing or invalid answers, agreement with humans and differences across fresh runs. Use these results to choose a candidate and fix errors. The unlisted link may be shared after the 100 checks and the [pilot checks](first-build.md) are complete.
+
+### Wider beta
+
+Add 40 rules with ten human decisions each, keeping those 400 rule–case pairs out of development. Keep closely related paraphrases together so development examples cannot reveal the held-out answers. Resolve ambiguous references with a second reader before running the evaluation. This brings the total to 50 rules and 500 decisions.
+
+Record the model, settings, judging instructions and scoring version before the held-out run. Use one fresh judgment per rule for the primary result. Each of the 400 decisions counts once. Repeats, stored judgments and the first 100 decisions cannot improve this numerator. Missing verdicts cannot count as matches or shrink the denominator.
+
+| Evidence | Condition for broad promotion |
+| --- | --- |
+| Human agreement | At least **388 of 400** held-out verdicts agree with the reference readings. 388 passes at 97%. 387 falls short. |
+| Beta status | The player can see that the game is in beta. |
+| Public error examples | Show verified failures using original, publishable examples. Explain the expected reading, what the judge did and what changed or remains open. |
+
+Meet all three conditions before broad promotion. Also publish how many of the 40 judgments matched humans on all ten cases. With 12 mistakes spread over 12 different rules, even 388 correct verdicts could mean only 28 completely correct judgments.
+
+If the result falls short, keep the pilot unlisted. After tuning against a failure, collect fresh unseen examples for the next independent evaluation. Preserve the original result in the evaluation history.
+
+## Public examples and player privacy
+
+Use an authored example that actually reproduces the error. A player who submits “I disagree” permits review. Publishing their text is outside that permission. Exclude private case descriptions, share links and player identifiers. If the final run has no errors, report that accurately and distinguish any verified examples from earlier judge versions.
 
 ## Evidence boundaries
 
 - Send the judge the setting, rule, case facts and judging instructions. Keep the puzzle goal, targets, human reference verdicts and earlier judgments out of the request.
 - Use the [agreed examples](play-examples.md) as checks when revising the judge. Only player examples explicitly submitted through “I disagree” may be kept for later evaluation. Sharing a result grants no such permission. Review a report before treating it as evidence of an error.
 - Keep examples used for tuning separate from unseen examples used to estimate accuracy. Report the number of rules, cases and fresh runs alongside any percentages.
-- Count paid evaluation calls against the same $20 budget as live play. Run repeatability checks separately from the player's submission. A stored result contributes no new evidence about model repeatability.
+- Count paid evaluation calls against the $5 testing allowance within the $20 cap. Run repeatability checks separately from the player's submission. A stored result contributes no new evidence about model repeatability.
 
 These checks have not run against a live model. Neither the illustrative table nor the [library walkthrough](library-example.md) is a measured judge result.
