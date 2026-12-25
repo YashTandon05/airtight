@@ -54,7 +54,7 @@ Testing has $5 and play has $15. Neither resets or borrows from the other. Befor
 | --- | --- |
 | Two 2¢ requests arrive with 3¢ left | One is sent. The other is refused before it reaches the provider. |
 | The provider reports usage, even for a failed call | The actual cost, once |
-| The call times out or reports no usage | The full reservation, until someone records the bill |
+| The call times out, reports no usage or its bill can’t be saved | The full reservation, until someone records the bill |
 | The caller retries | A second reservation. If it doesn't fit, nothing is sent. |
 | The server restarts after midnight Pacific | Everything spent or reserved so far |
 

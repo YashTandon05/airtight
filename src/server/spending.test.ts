@@ -6,18 +6,18 @@ import { transaction } from "./postgres.ts";
 import { budgetLeft, dispatch, settle, type Allowance, type Outcome, type PaidRequest, type Price, type Provider, type Usage } from "./spending.ts";
 
 type Reply = { answer?: string; usage?: Usage };
-type Simulated = Provider<string, Reply> & { sent: PaidRequest<string>[] };
+type Simulated = Provider<Reply> & { sent: PaidRequest[] };
 
-// 498 characters, two quotes and 500 tokens of framing reserve 1,000 input
-// tokens. With 1,000 output tokens, "2¢" can cost at most 2¢.
+// 500 characters and 500 tokens of framing reserve 1,000 input tokens. With
+// 1,000 output tokens, "2¢" can cost at most 2¢.
 const full = { inputTokens: 1000, outputTokens: 1000 };
-function costing(cents: number): PaidRequest<string> {
-  return { model: `${cents}¢`, input: "x".repeat(498), maxOutputTokens: 1000 };
+function costing(cents: number): PaidRequest {
+  return { model: `${cents}¢`, input: "x".repeat(500), maxOutputTokens: 1000 };
 }
 
 /** Prices "2¢" at $10 per million tokens, "3¢" at $15 and so on. No network, key or charge. */
 function simulate(respond: () => Reply | Promise<Reply> = () => ({ answer: "ten verdicts", usage: full })): Simulated {
-  const sent: PaidRequest<string>[] = [];
+  const sent: PaidRequest[] = [];
   const price = (model: string) => ({ input: parseFloat(model) * 5, output: parseFloat(model) * 5 });
   return {
     sent,
@@ -48,6 +48,7 @@ function callId(outcome: Outcome<Reply>) {
   return outcome.callId;
 }
 
+const unreachable = "postgres://nobody@127.0.0.1:1/none";
 const openLedger = () => transaction((db) => db.query("insert into ledger default values"));
 
 beforeEach(async () => {
@@ -59,7 +60,7 @@ beforeEach(async () => {
 const rounds = Array.from({ length: 20 }, (_, round) => round);
 
 test("with 3¢ left, only one of two simultaneous 2¢ requests is sent", async () => {
-  expect(await spend("play", 1497)).toMatchObject({ status: "sent" });
+  expect(await spend("play", 1497)).toMatchObject({ status: "settled" });
   for (const _ of rounds) {
     expect(await budgetLeft("play")).toBe(30_000);
     const provider = simulate(timeOut);
@@ -76,6 +77,7 @@ test("without a ledger, no call is sent", async () => {
   const provider = simulate();
   expect(await spend("testing", 1, provider)).toEqual({ status: "refused", reason: "no ledger" });
   expect(await spend("play", 1, provider)).toEqual({ status: "refused", reason: "no ledger" });
+  expect(await budgetLeft("play")).toBe(0);
   expect(provider.sent).toEqual([]);
 });
 
@@ -93,8 +95,8 @@ test.each([
 });
 
 test.each([
-  ["16,001 bytes of input", { input: "x".repeat(15_999) }],
-  ["multibyte input over the limit", { input: "é".repeat(8000) }],
+  ["16,001 bytes of input", { input: "x".repeat(16_001) }],
+  ["multibyte input over the limit", { input: "é".repeat(8001) }],
   ["4,001 output tokens", { maxOutputTokens: 4001 }],
   ["no output limit", { maxOutputTokens: Infinity }],
   ["an unset output limit", { maxOutputTokens: undefined as unknown as number }],
@@ -106,8 +108,8 @@ test.each([
 });
 
 test("a call at both size limits is sent", async () => {
-  const request = { model: "1¢", input: "x".repeat(15_998), maxOutputTokens: 4000 };
-  expect(await dispatch("testing", simulate(), request)).toMatchObject({ status: "sent" });
+  const request = { model: "1¢", input: "x".repeat(16_000), maxOutputTokens: 4000 };
+  expect(await dispatch("testing", simulate(), request)).toMatchObject({ status: "settled" });
 });
 
 test("known usage replaces the reservation, so the rest of it can be spent again", async () => {
@@ -119,7 +121,7 @@ test("known usage replaces the reservation, so the rest of it can be spent again
 
 test("a failed call that reports usage is charged", async () => {
   const failed = simulate(() => ({ usage: { inputTokens: 1000, outputTokens: 0 } }));
-  expect(await spend("play", 2, failed)).toEqual({ status: "sent", reply: { usage: { inputTokens: 1000, outputTokens: 0 } } });
+  expect(await spend("play", 2, failed)).toEqual({ status: "settled", reply: { usage: { inputTokens: 1000, outputTokens: 0 } } });
   expect(await budgetLeft("play")).toBe(14_990_000);
 });
 
@@ -169,6 +171,40 @@ test("only a known bill can settle a call", async () => {
   expect(await budgetLeft("play")).toBe(14_980_000);
 });
 
+test("the reservation is saved before the call is sent", async () => {
+  const provider = simulate(async () => {
+    expect(await budgetLeft("play")).toBe(14_980_000);
+    return { usage: full };
+  });
+  expect(await spend("play", 2, provider)).toMatchObject({ status: "settled" });
+});
+
+test("changing a request after it was measured can't change what is sent", async () => {
+  const provider = simulate();
+  const request = costing(2);
+  const outcome = dispatch("play", provider, request);
+  Object.assign(request, { model: "1500¢", input: "x".repeat(1_000_000), maxOutputTokens: 128_000 });
+  expect(await outcome).toMatchObject({ status: "settled" });
+  expect(provider.sent).toEqual([costing(2)]);
+});
+
+test("a bill that can't be recorded comes back with its call and answer", async () => {
+  const reply = { answer: "ten verdicts", usage: full };
+  const provider = simulate(async () => {
+    vi.stubEnv("DATABASE_URL", unreachable);
+    await restart();
+    return reply;
+  });
+  try {
+    expect(await spend("play", 2, provider)).toMatchObject({
+      status: "unconfirmed", callId: expect.any(String), reply, error: expect.any(Error),
+    });
+  } finally {
+    vi.unstubAllEnvs();
+    await restart();
+  }
+});
+
 test("each retry needs a reservation of its own, and nothing retries by itself", async () => {
   await spend("play", 1497);
   const provider = simulate(timeOut);
@@ -187,7 +223,7 @@ test("testing and play can't borrow from each other, even when both ask at once"
     spend("testing", 2, provider), spend("play", 1497, provider),
     spend("testing", 2, provider), spend("play", 3, provider),
   ]);
-  expect(outcomes.map(({ status }) => status).toSorted()).toEqual(["refused", "sent", "sent", "sent"]);
+  expect(outcomes.map(({ status }) => status).toSorted()).toEqual(["refused", "settled", "settled", "settled"]);
   expect([await budgetLeft("testing"), await budgetLeft("play")]).toEqual([0, 0]);
   expect(await spend("testing", 1, provider)).toEqual({ status: "refused", reason: "over budget" });
   expect(await spend("play", 1, provider)).toEqual({ status: "refused", reason: "over budget" });
@@ -197,7 +233,7 @@ test("testing and play can't borrow from each other, even when both ask at once"
 test("an exhausted testing allowance leaves play alone", async () => {
   await spend("testing", 500);
   expect(await spend("testing", 1)).toEqual({ status: "refused", reason: "over budget" });
-  expect(await spend("play", 1500)).toMatchObject({ status: "sent" });
+  expect(await spend("play", 1500)).toMatchObject({ status: "settled" });
 });
 
 test("a second ledger can't be opened to get the money back", async () => {
@@ -220,7 +256,7 @@ test("the balance and an unknown bill survive a restart across Pacific midnight"
     expect(await budgetLeft("play")).toBe(10_000);
     expect(await spend("play", 2)).toEqual({ status: "refused", reason: "over budget" });
     expect(await settle(late, { inputTokens: 0, outputTokens: 0 })).toBe(true);
-    expect(await spend("play", 3)).toMatchObject({ status: "sent" });
+    expect(await spend("play", 3)).toMatchObject({ status: "settled" });
   } finally {
     vi.useRealTimers();
     vi.unstubAllEnvs();
@@ -230,7 +266,7 @@ test("the balance and an unknown bill survive a restart across Pacific midnight"
 });
 
 test("an unreachable ledger blocks the call", async () => {
-  vi.stubEnv("DATABASE_URL", "postgres://nobody@127.0.0.1:1/none");
+  vi.stubEnv("DATABASE_URL", unreachable);
   const provider = simulate();
   try {
     await restart();

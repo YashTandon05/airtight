@@ -18,6 +18,7 @@ async function connect() {
   const { Pool } = await import("pg");
   const pool = new Pool({ connectionString });
   return {
+    close: () => pool.end(),
     async transaction<T>(run: (client: Connection) => Promise<T>) {
       const client = await pool.connect();
       try {

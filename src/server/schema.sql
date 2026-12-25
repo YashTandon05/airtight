@@ -40,8 +40,9 @@ create table if not exists scored_tries (
   banned_in_error jsonb
 );
 
--- One row, inserted by hand once for the whole project. Without it no paid call
--- starts, so an empty or replaced database can't quietly grant another $20.
+-- One row, inserted by hand once for the whole project, opens the ledger. Its
+-- entries are in paid_calls. Without the row no paid call starts, so an empty or
+-- replaced database can't quietly grant another $20.
 create table if not exists ledger (
   only_row boolean primary key default true check (only_row),
   opened_at timestamptz not null default now()

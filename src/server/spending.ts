@@ -5,7 +5,7 @@ const ALLOWANCES = { testing: 5_000_000, play: 15_000_000 };
 const TOTAL = 20_000_000;
 export type Allowance = keyof typeof ALLOWANCES;
 
-// One judgment reads a rule and ten short cases, so a larger call is a mistake.
+// The judge reads a rule and ten short cases, so a larger call is a mistake.
 const MAX_INPUT_BYTES = 16_000;
 const MAX_OUTPUT_TOKENS = 4_000;
 // Room for the tokens a provider adds around the input.
@@ -15,43 +15,46 @@ const FRAMING_TOKENS = 500;
 export type Price = { input: number; output: number };
 export type Usage = { inputTokens: number; outputTokens: number };
 
-/** `input` holds everything the model reads, including instructions and any answer schema. */
-export type PaidRequest<Input> = { model: string; input: Input; maxOutputTokens: number };
+/** `input` is the full text the model reads, including instructions and any answer schema. */
+export type PaidRequest = { model: string; input: string; maxOutputTokens: number };
 
-export type Provider<Input, Reply extends { usage?: Usage }> = {
+export type Provider<Reply extends { usage?: Usage }> = {
   prices: Record<string, Price>;
   /**
    * Makes one billable request. Turn off the client's own retries, because each
    * retry needs its own reservation. Return usage whenever the provider reports
    * it, even with an error or an incomplete answer. Throw if the bill is unknown.
    */
-  send(request: PaidRequest<Input>): Promise<Reply>;
+  send(request: PaidRequest): Promise<Reply>;
 };
 
 type Refusal = "too large" | "unknown price" | "no ledger" | "over budget";
 export type Outcome<Reply> =
   | { status: "refused"; reason: Refusal }
-  | { status: "sent"; reply: Reply }
-  // Sent, but the bill is unknown. The full reservation stays until settle() records one.
+  | { status: "settled"; reply: Reply }
+  // Sent, but no bill was recorded. The full reservation stays until settle() records one.
   | { status: "unconfirmed"; callId: string; reply?: Reply; error?: unknown };
 
-/** What can still be reserved, in millionths of a dollar. */
+/** What can still be reserved, in millionths of a dollar. Nothing can without a ledger. */
 export function budgetLeft(allowance: Allowance) {
-  return transaction((db) => remaining(db, allowance));
+  return transaction(async (db) => {
+    const { rows: [ledger] } = await db.query("select 1 from ledger");
+    return ledger ? remaining(db, allowance) : 0;
+  });
 }
 
 /**
  * The only way to make a paid call. Commits the most it could cost before
  * sending it, so a crash or timeout can't lose track of the money.
  */
-export async function dispatch<Input, Reply extends { usage?: Usage }>(
+export async function dispatch<Reply extends { usage?: Usage }>(
   allowance: Allowance,
-  provider: Provider<Input, Reply>,
-  request: PaidRequest<Input>,
+  provider: Provider<Reply>,
+  // Copied on arrival, so what is sent is exactly what was measured.
+  { model, input, maxOutputTokens }: PaidRequest,
 ): Promise<Outcome<Reply>> {
-  const { model, input, maxOutputTokens } = request;
   // A token covers at least one byte, so the byte count bounds the input tokens.
-  const inputBytes = Buffer.byteLength(JSON.stringify(input));
+  const inputBytes = Buffer.byteLength(input);
   if (inputBytes > MAX_INPUT_BYTES || !(maxOutputTokens > 0 && maxOutputTokens <= MAX_OUTPUT_TOKENS)) {
     return { status: "refused", reason: "too large" };
   }
@@ -74,18 +77,18 @@ export async function dispatch<Input, Reply extends { usage?: Usage }>(
   if ("reason" in reserved) return { status: "refused", ...reserved };
 
   const { callId } = reserved;
-  let reply: Reply;
+  let reply: Reply | undefined;
   try {
-    reply = await provider.send(request);
+    reply = await provider.send({ model, input, maxOutputTokens });
+    if (!isKnown(reply.usage)) return { status: "unconfirmed", callId, reply };
+    await settle(callId, reply.usage);
+    return { status: "settled", reply };
   } catch (error) {
-    return { status: "unconfirmed", callId, error };
+    return { status: "unconfirmed", callId, reply, error };
   }
-  if (!isKnown(reply.usage)) return { status: "unconfirmed", callId, reply };
-  await settle(callId, reply.usage);
-  return { status: "sent", reply };
 }
 
-/** Records what a call cost. Returns false if its bill was already recorded. */
+/** Records the bill of a call that has ended. Returns false if no reservation is waiting under this ID. */
 export async function settle(callId: string, usage: Usage): Promise<boolean> {
   if (!isKnown(usage)) throw new RangeError("Usage must be whole numbers of tokens");
   return transaction(async (db) => {
