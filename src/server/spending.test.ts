@@ -281,6 +281,26 @@ test("the balance and an unknown bill survive a restart across Pacific midnight"
   }
 });
 
+test("the first paid call after Pacific midnight deletes the networks kept from the day before", async () => {
+  const call = (network: string) => dispatch({ allowance: "play", network }, simulate(), costing(1));
+  // Nothing else shows what is kept, so read the table.
+  const kept = () => transaction(async (db) => {
+    const { rows } = await db.query<{ network: string }>("select network from daily_calls order by network");
+    return rows.map(({ network }) => network);
+  });
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-26T07:59:59Z") });
+  try {
+    await call("first");
+    await call("second");
+    expect(await kept()).toEqual(["first", "second"]);
+    vi.setSystemTime(new Date("2026-12-26T08:00:01Z"));
+    await call("third");
+    expect(await kept()).toEqual(["third"]);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("an unreachable ledger blocks the call", async () => {
   vi.stubEnv("DATABASE_URL", unreachable);
   const provider = simulate();
