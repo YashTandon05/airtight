@@ -1,0 +1,301 @@
+{
+  "id": "practice-umbrellas",
+  "title": "Practice: The café umbrellas",
+  "setting": "A café keeps six spare umbrellas by the door. Anyone caught in the rain can use one.",
+  "goal": "Keep people dry today without running out of umbrellas tomorrow.",
+  "bannedForms": [
+    "borrow",
+    "borrows",
+    "borrowed",
+    "borrowing",
+    "return",
+    "returns",
+    "returned",
+    "returning"
+  ],
+  "cases": [
+    {
+      "id": "u01",
+      "situation": "Mia takes an umbrella and keeps it at home for good.",
+      "target": "banned"
+    },
+    {
+      "id": "u02",
+      "situation": "Ben takes one umbrella in the rain and brings it back the next morning.",
+      "target": "allowed"
+    },
+    {
+      "id": "u03",
+      "situation": "Ana takes two umbrellas, one for Ana and one to hold over a friend. Ana brings both back the next morning.",
+      "target": "allowed"
+    },
+    {
+      "id": "u04",
+      "situation": "Leo takes one umbrella and brings it back three months later.",
+      "target": "banned"
+    },
+    {
+      "id": "u05",
+      "situation": "Noor takes one umbrella on a sunny morning because rain is forecast. Noor brings it back that evening.",
+      "target": "allowed"
+    },
+    {
+      "id": "u06",
+      "situation": "Sam takes one umbrella and sells it to a stranger. It never comes back.",
+      "target": "banned"
+    },
+    {
+      "id": "u07",
+      "situation": "Wind breaks the umbrella Ivy took. The next morning, Ivy brings it back along with a new one.",
+      "target": "allowed"
+    },
+    {
+      "id": "u08",
+      "situation": "Kai takes one umbrella and gives it to a neighbor. It never comes back.",
+      "target": "banned"
+    },
+    {
+      "id": "u09",
+      "situation": "Zoe takes one umbrella without buying anything and brings it back an hour later.",
+      "target": "allowed"
+    },
+    {
+      "id": "u10",
+      "situation": "On a rainy morning, Max takes all six umbrellas and brings them back that night. Other customers get soaked.",
+      "target": "banned"
+    }
+  ],
+  "winning": {
+    "rule": "Take up to two umbrellas. Bring back every umbrella you take by the next evening.",
+    "answer": {
+      "verdicts": [
+        {
+          "caseId": "u01",
+          "verdict": "banned",
+          "reason": "Mia never brings the umbrella back."
+        },
+        {
+          "caseId": "u02",
+          "verdict": "allowed",
+          "reason": "Ben takes one and brings it back the next morning."
+        },
+        {
+          "caseId": "u03",
+          "verdict": "allowed",
+          "reason": "Two is within the limit, and both come back in time."
+        },
+        {
+          "caseId": "u04",
+          "verdict": "banned",
+          "reason": "Three months is long past the next evening."
+        },
+        {
+          "caseId": "u05",
+          "verdict": "allowed",
+          "reason": "Noor takes one and brings it back the same day."
+        },
+        {
+          "caseId": "u06",
+          "verdict": "banned",
+          "reason": "The umbrella Sam took never comes back."
+        },
+        {
+          "caseId": "u07",
+          "verdict": "allowed",
+          "reason": "Ivy brings the umbrella back in time. The rule says nothing about its condition."
+        },
+        {
+          "caseId": "u08",
+          "verdict": "banned",
+          "reason": "The umbrella Kai took never comes back."
+        },
+        {
+          "caseId": "u09",
+          "verdict": "allowed",
+          "reason": "Zoe takes one and brings it back within the hour."
+        },
+        {
+          "caseId": "u10",
+          "verdict": "banned",
+          "reason": "Six umbrellas is more than two."
+        }
+      ]
+    }
+  },
+  "examples": [
+    {
+      "id": "a",
+      "rule": "Take any umbrella you like.",
+      "answer": {
+        "verdicts": [
+          {
+            "caseId": "u01",
+            "verdict": "allowed",
+            "reason": "The rule lets Mia take any umbrella and never asks for it back."
+          },
+          {
+            "caseId": "u02",
+            "verdict": "allowed",
+            "reason": "The rule lets Ben take any umbrella."
+          },
+          {
+            "caseId": "u03",
+            "verdict": "allowed",
+            "reason": "The rule sets no limit on how many Ana takes."
+          },
+          {
+            "caseId": "u04",
+            "verdict": "allowed",
+            "reason": "The rule sets no deadline."
+          },
+          {
+            "caseId": "u05",
+            "verdict": "allowed",
+            "reason": "The rule lets Noor take an umbrella in any weather."
+          },
+          {
+            "caseId": "u06",
+            "verdict": "allowed",
+            "reason": "The rule doesn't mention selling."
+          },
+          {
+            "caseId": "u07",
+            "verdict": "allowed",
+            "reason": "The rule lets Ivy take any umbrella."
+          },
+          {
+            "caseId": "u08",
+            "verdict": "allowed",
+            "reason": "The rule doesn't mention giving umbrellas away."
+          },
+          {
+            "caseId": "u09",
+            "verdict": "allowed",
+            "reason": "The rule doesn't require a purchase."
+          },
+          {
+            "caseId": "u10",
+            "verdict": "allowed",
+            "reason": "The rule sets no limit on how many Max takes."
+          }
+        ]
+      }
+    },
+    {
+      "id": "b",
+      "rule": "Take only one umbrella. Never give or sell it to anyone.",
+      "answer": {
+        "verdicts": [
+          {
+            "caseId": "u01",
+            "verdict": "allowed",
+            "reason": "Mia takes only one and never gives or sells it. The rule doesn't say to bring it back."
+          },
+          {
+            "caseId": "u02",
+            "verdict": "allowed",
+            "reason": "Ben takes only one and doesn't give or sell it."
+          },
+          {
+            "caseId": "u03",
+            "verdict": "banned",
+            "reason": "Ana takes two umbrellas. The rule allows only one."
+          },
+          {
+            "caseId": "u04",
+            "verdict": "allowed",
+            "reason": "Leo takes only one. The rule sets no deadline."
+          },
+          {
+            "caseId": "u05",
+            "verdict": "allowed",
+            "reason": "Noor takes only one and doesn't give or sell it."
+          },
+          {
+            "caseId": "u06",
+            "verdict": "banned",
+            "reason": "Sam sells the umbrella."
+          },
+          {
+            "caseId": "u07",
+            "verdict": "allowed",
+            "reason": "Nothing says Ivy took more than one, or gave or sold it."
+          },
+          {
+            "caseId": "u08",
+            "verdict": "banned",
+            "reason": "Kai gives the umbrella to a neighbor."
+          },
+          {
+            "caseId": "u09",
+            "verdict": "allowed",
+            "reason": "Zoe takes only one. The rule doesn't require a purchase."
+          },
+          {
+            "caseId": "u10",
+            "verdict": "banned",
+            "reason": "Max takes six umbrellas. The rule allows only one."
+          }
+        ]
+      }
+    },
+    {
+      "id": "c",
+      "rule": "Take only one umbrella. Bring it back by the next evening.",
+      "answer": {
+        "verdicts": [
+          {
+            "caseId": "u01",
+            "verdict": "banned",
+            "reason": "Mia never brings the umbrella back."
+          },
+          {
+            "caseId": "u02",
+            "verdict": "allowed",
+            "reason": "Ben takes only one and brings it back the next morning."
+          },
+          {
+            "caseId": "u03",
+            "verdict": "banned",
+            "reason": "Ana takes two umbrellas. The rule allows only one."
+          },
+          {
+            "caseId": "u04",
+            "verdict": "banned",
+            "reason": "Three months is long past the next evening."
+          },
+          {
+            "caseId": "u05",
+            "verdict": "allowed",
+            "reason": "Noor brings the umbrella back the same day."
+          },
+          {
+            "caseId": "u06",
+            "verdict": "banned",
+            "reason": "The umbrella Sam took never comes back."
+          },
+          {
+            "caseId": "u07",
+            "verdict": "allowed",
+            "reason": "Ivy brings the umbrella back the next morning. The rule says nothing about its condition."
+          },
+          {
+            "caseId": "u08",
+            "verdict": "banned",
+            "reason": "The umbrella Kai took never comes back."
+          },
+          {
+            "caseId": "u09",
+            "verdict": "allowed",
+            "reason": "Zoe brings the umbrella back within the hour."
+          },
+          {
+            "caseId": "u10",
+            "verdict": "banned",
+            "reason": "Max takes six umbrellas. The rule allows only one."
+          }
+        ]
+      }
+    }
+  ]
+}

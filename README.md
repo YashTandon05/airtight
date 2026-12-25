@@ -14,6 +14,19 @@ Share your scores with friends and, if you choose, let them see one of your best
 
 The AI reads a player's rule the way a stranger would. The judge never sees the goal or the answer key. Code awards the points, and separate tests measure how well the judge agrees with human readers.
 
+## Run the demo
+
+You need Node 22.18 or newer. No account, key or paid request is involved.
+
+```sh
+npm install
+npm run dev
+```
+
+Open http://localhost:3000 and pick an example rule. A clone shows a practice puzzle about café umbrellas. The office fridge puzzle stays private so nobody can read its cases here.
+
+`npm test` checks scoring, puzzle authoring and the demo endpoint. `npm run test:build` builds the site and checks that no hidden case, target or winning rule reaches the page or the browser's scripts.
+
 ## Start here
 
 - [Portfolio evidence and release checklist](docs/portfolio.md)
@@ -33,4 +46,4 @@ The AI reads a player's rule the way a stranger would. The judge never sees the 
 - [Why a shared rule stays out of the judge's test set](docs/adr/0005-sharing-and-review.md)
 - [Why the game and judge tests use the same TypeScript code](docs/adr/0006-shared-judge.md)
 
-This repository contains the design and acceptance examples. The app and live model evaluation have yet to be built.
+The demo replays judgments written in advance. Live play and the AI judge have yet to be built.
