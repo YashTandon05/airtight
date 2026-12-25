@@ -20,14 +20,18 @@ If a player scores 5, 9 and 7 on three tries, their best score is 9/10. They can
 
 ## Finishing without an account
 
+Progress belongs to the browser that played. Refreshing the page in that browser restores the current game. A different browser can start fresh. The separate limit on paid requests still applies.
+
 | What the player does | What happens |
 | --- | --- |
+| Opens the game without a scored try | Cannot give up to reveal a friend's rule. |
 | Scores 10 on the first try | Finishes with 10/10. |
 | Scores 6 and then 8, with one try left | Can still revise. A friend's shared rule stays hidden. |
-| Scores 6 and then 8, then gives up | Finishes with 8/10. The unused try is gone. |
+| Scores 6, asks to give up and cancels | Keeps two tries. No new cases or shared wording appear. |
+| Scores 6 and then 8, then confirms giving up | Finishes with 8/10. The unused try is gone. |
 | Scores 6, 8 and 7 | Finishes with 8/10. |
 
-In every finished example the friend must have included the rule for it to become visible. The case of giving up before any scored try remains open.
+Every way of finishing reveals all ten cases and how the player's best rule did. A verified 10/10 example stays behind an optional reveal. The friend's actual wording is a separate choice made by the sender.
 
 ## Reading a rule
 
@@ -54,11 +58,13 @@ These are interpretations of one rule. Without a puzzle goal and targets, they s
 
 ### A confirmed mistake
 
-The judge mistakenly permits Sam to take Jo's labeled lunch. A reviewer confirms the error after the player has shared a score of 9/10. The result remains 9/10. The corrected reading becomes an example to check before using an improved judge in a future game.
+The judge mistakenly permits Sam to take Jo's labeled lunch. The player shares a score of 9/10 and explicitly submits the case through “I disagree.” A reviewer confirms the error. The result remains 9/10. The reported example can help check an improved judge in a future game.
 
 ## Sharing a result
 
-Alex scores 9/10 and sends a result to Bea. Whether Bea has finished refers to the same puzzle Alex played.
+Alex scores 7, 9 and 9 and sends a result to Bea. The result shows all three scores in order, with 9 highlighted as the best. Alex can choose either 9-point rule to include, or share just the scores. The 7-point rule cannot be selected.
+
+While the link is active, Bea must finish that day's game in the browser opening the link.
 
 | Alex included the rule | Bea has finished | Bea sees the score | Bea can see the rule |
 | --- | --- | --- | --- |
@@ -68,6 +74,13 @@ Alex scores 9/10 and sends a result to Bea. Whether Bea has finished refers to t
 | Yes | Yes | Yes | Yes |
 
 A link preview must also respect the reveal condition. If Alex shares only a score, finishing never unlocks Alex's wording.
+
+## Daily reset and review
+
+- **Late link.** Alex shares at 11:59 p.m. Pacific. Bea finishes before midnight and opens the link after midnight. Neither Alex's scores nor the rule are available through that link.
+- **Returning puzzle.** The same puzzle appears again next week. The original link stays expired. Having finished an earlier appearance cannot unlock a new shared rule.
+- **Separate permissions.** Alex shares one 9-point rule and reports a different try through “I disagree.” Only the reported example may enter the review collection. If Alex merely opens the report form and cancels, no example is kept for review.
+- **Statistics.** After reset, a performance record can say how long judging took and how much it cost. It cannot retain the wording through a quoted phrase or a copied explanation.
 
 ## Keeping the daily puzzle available
 

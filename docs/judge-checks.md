@@ -26,7 +26,7 @@ The readings agree on cases 1–6 and differ on 7–10. That gives 6/10 agreemen
 ## Evidence boundaries
 
 - Send the judge the setting, rule, case facts and judging instructions. Keep the puzzle goal, targets, human reference verdicts and earlier judgments out of the request.
-- Use the [agreed examples](play-examples.md) as checks when revising the judge. A confirmed error provides a case to test again, subject to the player's permission to retain their wording. A disagreement alone does not establish an error.
+- Use the [agreed examples](play-examples.md) as checks when revising the judge. Only player examples explicitly submitted through “I disagree” may be kept for later evaluation. Sharing a result grants no such permission. Review a report before treating it as evidence of an error.
 - Keep examples used for tuning separate from unseen examples used to estimate accuracy. Report the number of rules, cases and fresh runs alongside any percentages.
 - Count paid evaluation calls against the same $20 budget as live play. Run repeatability checks separately from the player's submission. A stored result contributes no new evidence about model repeatability.
 

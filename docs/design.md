@@ -49,19 +49,33 @@ The [play examples](play-examples.md) turn these decisions into checks for a fut
 
 Q9 and Q13 work together. A required setup supplies facts about the world. A condition for permission alone supplies no evidence that anyone fulfilled it. See the [worked examples](play-examples.md).
 
-## Round 4 questions
+## Round 4 decisions
 
-These are proposals. The answers determine how the game remembers guests, protects shared rules and handles the daily reset.
+| Decision | Agreed direction |
+| --- | --- |
+| Q19. How is a guest recognized? | Remember progress in one browser. Accept fresh starts elsewhere and limit paid requests separately. |
+| Q20. Can someone give up before playing? | Require at least one scored try and explicit confirmation before giving up the rest. |
+| Q21. What does the finished view show? | All ten cases with the best rule's results, plus an optional reveal of one verified 10/10 rule. This also applies after giving up. |
+| Q22. What gets shared after a tie? | Show the score sequence and highlight the best score. Let the sender optionally include one of the tied best rules. |
+| Q23. What defines a day? | One worldwide reset at midnight Pacific time. |
+| Q24. What happens to yesterday's link? | Expire the whole link at reset. Neither the score nor the rule remains available through it. |
+| Q25. Which rules may be kept for judge improvement? | Retain only examples explicitly submitted through “I disagree.” Keep other performance statistics without rule text. [Sharing and review are separate permissions.](adr/0005-sharing-and-review.md) |
 
-| Decision | Recommended starting point | What it changes |
-| --- | --- | --- |
-| Q19. How is a guest recognized? | Remember progress in one browser. Accept fresh starts elsewhere and limit paid requests separately. | Cross-device play and budget protection |
-| Q20. Can someone give up before playing? | Require one scored try, then ask for confirmation before ending play early. | When the friend can first reveal an included rule |
-| Q21. What does the finished view show? | All ten cases with the best rule's results, plus an optional reveal of a verified perfect rule. | How players learn from the puzzle and what authors must supply |
-| Q22. What gets shared after a tie? | Show the sequence of scores and highlight the best. Let the sender optionally include one of the tied best rules. | Which wording can appear in a shared result |
-| Q23. What defines a day? | A single daily reset at midnight Pacific time for everyone. | When tries reset and which puzzle a visitor sees |
-| Q24. What happens to yesterday's link? | Keep it for seven days. Show the score, preserve the finish requirement for that day's rule and offer today's puzzle. | Link expiry, repeat puzzles and retaining opted-in wording |
-| Q25. Which rules may be kept for judge improvement? | Retain text only when a player explicitly submits an example for review. Keep other performance statistics without the wording. | How to build a test set while respecting the difference between sharing and review |
+The [play examples](play-examples.md) cover a canceled surrender, a tie, an expired link, a repeated puzzle and a player sharing one rule while reporting another.
+
+## Round 5 questions
+
+The [first build proposal](first-build.md) gives the reasoning and open trade-offs behind these recommendations. None of the choices in this round has been confirmed yet.
+
+| Decision | Suggested approach |
+| --- | --- |
+| Q26. Which architecture? | Use a single Next.js and TypeScript project. Run the live judge and tests through the same code. Keep shared state in Postgres. |
+| Q27. Who gets paid judging during the pilot? | Invite a small group with one access code and separate request limits. |
+| Q28. May a provider process player rules? | Disclose hosted processing before play, distinguish provider retention from Airtight's own records and minimize saved data. |
+| Q29. How many human readings before inviting friends? | Start with 10 rules covering 100 decisions. Expand to 50 rules and 500 decisions before a public release. |
+| Q30. How do we choose a judge? | Limit setup and tests to $5 of the $20. Compare a small and a stronger model and keep $15 available for play. |
+| Q31. How do failures affect play? | Charge a try only for a completed score. Preserve earlier scores and the ability to give up after a score. Keep demo play separate. |
+| Q32. Which puzzles come first? | Build one fully worked puzzle, then prepare five reviewed puzzles in total and rotate them until more are ready. |
 
 ## Later decisions
 
@@ -82,6 +96,6 @@ For the portfolio, consider collecting four kinds of evidence before choosing nu
 
 ### Delivery
 
-- **Play.** Settle word counting, banned forms, what counts as identical wording, feedback selection and how invalid or failed submissions affect tries.
-- **Publishing.** Decide how to select repeats, how to prepare examples for each daily puzzle and what a player mid-game sees if the budget runs out.
-- **Engineering.** Once those choices are clear, choose the smallest architecture that supports them and define the tests for the first build.
+- **Play.** Settle word counting, banned forms, what counts as identical wording, feedback selection and the treatment of a submission still being judged at reset.
+- **Publishing.** Agree on the first settings, the visual direction and the checks for approving a new or returning puzzle.
+- **Engineering.** Choose the hosting and judge candidates, the evaluation thresholds and the checks required before expanding access.

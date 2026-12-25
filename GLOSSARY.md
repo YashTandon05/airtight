@@ -11,8 +11,12 @@ The challenge of writing a rule to achieve a goal in a particular setting.
 _Avoid_: Level, prompt
 
 **Daily puzzle**:
-The single puzzle available to play on a given day. A previously reviewed puzzle can return as the daily puzzle.
+The single puzzle available to everyone between two consecutive midnights in Pacific time. A returning puzzle counts as a new day's game.
 _Avoid_: Daily level, daily pack
+
+**Daily reset**:
+Midnight Pacific time, when everyone gets a new game and all links to the previous day's results expire.
+_Avoid_: Rolling 24-hour window, local midnight
 
 **Goal**:
 The outcome the puzzle asks the player to achieve.
@@ -31,7 +35,7 @@ One opportunity to submit a rule for a score. A player gets three tries at the d
 _Avoid_: Round, life
 
 **Finish**:
-The point at which the player earns a perfect score, uses the third try or gives up all remaining tries.
+The point at which the player earns a perfect score, uses the third scored try or confirms they are giving up after at least one scored try.
 _Avoid_: Pause, close the page
 
 **Loophole**:
@@ -80,6 +84,10 @@ _Avoid_: Judge error
 A verdict that misreads the player's rule under the agreed judging principles. A mistaken verdict can happen to match a target and earn a point.
 _Avoid_: Miss, disagreement
 
+**Disagreement**:
+A player's explicit request to review a verdict they question. Review may confirm the original reading.
+_Avoid_: Confirmed error
+
 ### Results
 
 **Score**:
@@ -95,7 +103,7 @@ A result in which the rule matches the target for every sealed case. The rule ma
 _Avoid_: Proof, guarantee
 
 **Shared result**:
-A score a player sends to a friend. The sender can include the rule for the friend to see after finishing the puzzle.
+A player's scores in order with the best score highlighted. The sender can include one rule that earned the best score for friends to see after they finish that day's puzzle.
 _Avoid_: Public submission
 
 **Demo**:
