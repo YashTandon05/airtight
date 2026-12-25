@@ -1,0 +1,16 @@
+# 12: Compare two OpenAI judges
+
+**What to build:** Compare fresh readings against the same references. Select the cheapest suitable model.
+
+**Blocked by:** 02 Record 100 human readings · 08 Enforce the $20 cap with simulated calls · 11 Rehearse fresh judge checks offline
+
+**Status:** ready-for-agent
+
+## Acceptance criteria
+
+- [ ] Before enabling calls, demonstrate the guarded provider boundary with a simulated transport. Bound prices and tokens, project testing costs including the later holdout, and stop if funds or a safe bound are unavailable.
+- [ ] Use the same ten development rules with independent readings per model, one request per ten cases. Record the run count and compare against 100 blinded decisions. Three readings each would be 60 calls before retries. Charge every attempt to the $5 allowance.
+- [ ] Report human agreement and disagreement, complete judgments, repeatability, paraphrase changes, missing or invalid answers, response times and actual total cost. Use the same checks for both candidates and document consequential errors.
+- [ ] Record why the chosen candidate is the cheapest adequate option or why neither is suitable. Do not invent a numeric pilot threshold or spend beyond the cap. Preserve the comparison for future review.
+
+**Decisions** · Q4, Q26, Q29–30, Q33, Q40 · ADRs 3–4, 6

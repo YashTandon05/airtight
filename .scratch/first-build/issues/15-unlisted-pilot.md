@@ -1,0 +1,16 @@
+# 15: Verify the unlisted pilot
+
+**What to build:** Run two browsers through the fridge on Vercel and Neon before distributing a link.
+
+**Blocked by:** 10 Cross Pacific midnight safely · 14 Measure real play without rule text
+
+**Status:** ready-for-agent
+
+## Acceptance criteria
+
+- [ ] Verify an unlisted deployment accepts anyone with the link, without accounts or invitation codes. Confirm the 100 human checks and the two-model comparison have evidence, with one pinned candidate.
+- [ ] Play through two independent guest browsers. Exercise retries, simultaneous identical wording, a race for the last try, a tie, canceled and confirmed surrender, a friend’s gated reveal and a separate disagreement.
+- [ ] Exercise a nearly depleted allowance, provider failure, demo fallback, midnight expiry and a late result with controlled conditions. Verify the cumulative ledger and privacy checks without draining real balances.
+- [ ] Record a go or hold decision with reproducible results. Only a passing build is eligible to share as an unlisted pilot. Distribution is a separate action.
+
+**Decisions** · Q4, Q26–33, Q37–38, Q40 · ADRs 1–6

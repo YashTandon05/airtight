@@ -1,0 +1,15 @@
+# 06: Compare results with a friend
+
+**What to build:** Show scores immediately and optionally reveal a best rule after the recipient finishes.
+
+**Blocked by:** 04 Revise, finish and reveal
+
+**Status:** ready-for-agent
+
+## Acceptance criteria
+
+- [ ] For 7, 9, 9 show scores in order and highlight the best. Allow either 9-point rule or scores alone. Reject any attempt to include the 7-point rule.
+- [ ] Use an opaque link. In a second browser verify all four combinations of sender inclusion and recipient finish. Scores appear while the link is valid. Wording appears only when both conditions hold.
+- [ ] Keep wording out of URLs, previews and unauthorized responses. Check the Pacific date on every read. Neither a demo nor a previous appearance of the puzzle unlocks a rule.
+
+**Decisions** · Q8, Q18, Q22–24 · ADR 5

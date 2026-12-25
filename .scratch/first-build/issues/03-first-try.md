@@ -1,0 +1,17 @@
+# 03: Submit and resume a first try
+
+**What to build:** Type a rule, see live checks, earn one fixed score in local play and recover it after refreshing.
+
+**Blocked by:** 01 Replay one office fridge rule
+
+**Status:** ready-for-agent
+
+## Acceptance criteria
+
+- [ ] Open the single daily puzzle without an account. Show the goal, banned forms and three tries. Count words and highlight listed whole forms as the player types. Disclose fixed readings in local play.
+- [ ] Use identical browser and server checks. “no-bags/no-naps” and “atleast 50mins” each count as four words, “desk2” as two. Banning “short” leaves “shortbread” valid. Explicitly listed “studying” is rejected.
+- [ ] A valid 15-word, 120-character rule passes both limits. Reject 16 words, 121 characters, listed forms, unsafe requests and stale puzzle submissions even if the browser is bypassed. Reject before judging or spending a try.
+- [ ] Use Postgres for puzzles, dated games and guest progress. The server binds acceptance to today in America/Los_Angeles. Track the submission separately from its judgment and scored try. Local play can score only a matching fixed rule. Unrecognized wording receives no fabricated score.
+- [ ] A 7/10 try leaves two tries. Restoring the browser shows its history and limited feedback, while another browser starts fresh. No external model is required.
+
+**Decisions** · Q6–7, Q19, Q23, Q26, Q31, Q36 · ADRs 3, 6
