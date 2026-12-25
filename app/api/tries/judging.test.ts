@@ -3,21 +3,14 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../../../src/server/game.ts";
-import { transaction } from "../../../src/server/postgres.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
-import { play, submit } from "../../../tests/play.ts";
-import { leaveInPlay, openPaidGame, simulateJudge, usage, verdictsFor } from "../../../tests/simulated-judge.ts";
+import { pick, play, submit } from "../../../tests/play.ts";
+import { leaveInPlay, openPaidGame, runOut, simulateJudge, usage, verdictsFor } from "../../../tests/simulated-judge.ts";
 
 const [, seven, nine, , , eight] = practice.examples.map(({ rule }) => rule);
 
-let judge: ReturnType<typeof simulateJudge>;
-beforeEach(async () => {
-  await transaction(async (db) => {
-    await db.query("truncate daily_games, ledger, paid_calls, daily_calls cascade");
-    await db.query("insert into ledger default values");
-  });
-  judge = simulateJudge();
-});
+let judge: Awaited<ReturnType<typeof simulateJudge>>;
+beforeEach(async () => void (judge = await simulateJudge()));
 afterEach(() => void vi.useRealTimers());
 
 /** Holds the next answer back until the test releases it. */
@@ -54,12 +47,11 @@ test("a judge is given the setting, the rule and the cases, but not the goal or 
 
 const failures: [string, () => unknown, { sent: number; budget: number }][] = [
   // Two readings at 1.5¢ each.
-  ["returns nine answers", () => { judge.reply = (rule) => ({ answer: { verdicts: verdictsFor(rule).slice(0, 9) }, usage }); },
+  ["returns nine verdicts", () => { judge.reply = (rule) => ({ answer: { verdicts: verdictsFor(rule).slice(0, 9) }, usage }); },
     { sent: 2, budget: 14_970_000 }],
   // One reading at 1.5¢ and 5¢ held for a bill nobody has seen.
   ["times out", () => { judge.reply = () => Promise.reject(new Error("timed out")); }, { sent: 2, budget: 14_935_000 }],
-  // A reading reserves 5¢.
-  ["can't be afforded", () => leaveInPlay(49_999), { sent: 1, budget: 49_999 }],
+  ["can't be afforded", runOut, { sent: 1, budget: 49_999 }],
 ];
 
 test.each(failures)("a judge that %s after 8/10 leaves 8/10 and two tries, and the player can give up", async (_, fail, { sent, budget }) => {
@@ -81,11 +73,57 @@ test.each(failures)("a judge that %s after 8/10 leaves 8/10 and two tries, and t
   expect(finished.finish.cases).toHaveLength(10);
 });
 
-test("a player who runs out of money is told why, not that their rule was the problem", async () => {
+test("once the budget is spent, players hear that instead of a problem with their rule", async () => {
   const { gameId } = await openPaidGame();
-  await leaveInPlay(49_999);
+  await runOut();
   const refused = await submit(gameId, eight);
   expect(await refused.json()).toEqual({ error: "Airtight has spent its budget for scoring new rules. No try used." });
+});
+
+test("money held for a running reading isn't spent, so play stays open and the perfect example hidden", async () => {
+  const { gameId } = await openPaidGame();
+  await leaveInPlay(70_000); // A running reading holds 5¢ of this 7¢, then costs 1.5¢.
+  const answer = holdAnswer();
+  const first = submit(gameId, eight);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
+
+  const second = await submit(gameId, nine);
+  expect(second.status).toBe(503);
+  expect(await second.json()).toEqual({ error: expect.stringContaining("Try again in a minute.") });
+  expect((await openGame()).outOfBudget).toBe(false);
+  expect((await pick(gameId, { perfect: true })).status).toBe(409);
+
+  answer();
+  expect((await first).status).toBe(200);
+  expect((await submit(gameId, nine)).status).toBe(200);
+  expect((await openGame()).outOfBudget).toBe(true);
+});
+
+test("a bill nobody has seen counts as spent once its reading must be over", async () => {
+  vi.setSystemTime(new Date("2026-07-05T20:00:00Z"));
+  const { gameId } = await openPaidGame();
+  await leaveInPlay(70_000);
+  judge.reply = () => Promise.reject(new Error("timed out"));
+  await submit(gameId, eight);
+  expect((await openGame()).outOfBudget).toBe(false);
+  vi.setSystemTime(new Date("2026-07-05T20:01:16Z"));
+  expect((await openGame()).outOfBudget).toBe(true);
+});
+
+test("once the longest rule is unaffordable, a shorter one isn't read either", async () => {
+  vi.setSystemTime(new Date("2026-07-05T20:00:00Z"));
+  judge = await simulateJudge({ padded: false });
+  const { gameId } = await openPaidGame();
+  judge.reply = () => Promise.reject(new Error("timed out"));
+  await submit(gameId, eight);
+  const held = 15_000_000 - await budgetLeft("play");
+  vi.setSystemTime(new Date("2026-07-05T20:01:16Z"));
+  await leaveInPlay(held); // Exactly enough to read a rule of this length again.
+
+  expect((await openGame()).outOfBudget).toBe(true);
+  const refused = await submit(gameId, eight);
+  expect(await refused.json()).toEqual({ error: expect.stringContaining("spent its budget") });
+  expect(judge.sent).toHaveLength(1);
 });
 
 test("guests who submit the same new rule together share one paid reading", async () => {
@@ -162,9 +200,24 @@ test("giving up during a reading finishes the game, and the late verdicts add no
   answer();
   expect((await late).status).toBe(409);
   expect((await openGame(guest)).progress).toEqual(finished);
+  expect(await budgetLeft("play")).toBe(14_970_000); // Both readings are paid for.
 });
 
-test("a reading lost in a crash frees its rule, and a very late answer can't replace the first judgment", async () => {
+test("a submission ID stays with its guest while the rule is being read", async () => {
+  const { gameId } = await openPaidGame();
+  judge.reply = async (rule) => {
+    await sleep(20);
+    return { answer: { verdicts: verdictsFor(rule) }, usage };
+  };
+  for (let round = 1; round <= 10; round++) {
+    const submissionId = randomUUID();
+    const rivals = [1, 2].map((guest) => play(gameId, randomUUID(), { submissionId, rule: `Guest ${guest} takes umbrella ${round}.` }));
+    expect((await Promise.all(rivals)).map(({ status }) => status).toSorted()).toEqual([200, 409]);
+    expect(judge.sent).toHaveLength(round);
+  }
+});
+
+test("a rule stays claimed for as long as its reading can take, and a very late answer can't replace the next one", async () => {
   vi.setSystemTime(new Date("2026-07-05T20:00:00Z"));
   const { gameId } = await openPaidGame();
   const { reply } = judge;
@@ -172,10 +225,16 @@ test("a reading lost in a crash frees its rule, and a very late answer can't rep
   const lost = submit(gameId, eight);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
 
-  // The second reading of the same rule disagrees with the one still to come.
+  // A reading gets a minute and its try is saved soon after. Until then nobody else pays for this rule.
   judge.reply = () => ({ answer: { verdicts: verdictsFor(nine) }, usage });
+  vi.setSystemTime(new Date("2026-07-05T20:01:05Z"));
+  const next = submit(gameId, eight);
+  await sleep(600);
+  expect(judge.sent).toHaveLength(1);
+
+  // By now the first reading must have been lost in a crash. The second one disagrees with it.
   vi.setSystemTime(new Date("2026-07-05T20:01:16Z"));
-  expect(await (await submit(gameId, eight)).json()).toMatchObject({ history: [{ score: 9 }] });
+  expect(await (await next).json()).toMatchObject({ history: [{ score: 9 }] });
   answer();
   expect(await (await lost).json()).toMatchObject({ history: [{ score: 9 }] });
   judge.reply = reply;
@@ -217,7 +276,7 @@ test("an unsafe, stale or finished submission never reaches the provider", async
   expect(await budgetLeft("play")).toBe(14_985_000);
 });
 
-test("one network can pay for 60 readings a day, however many browsers it opens", async () => {
+test("one network can cause 60 paid readings a day, however many browsers it opens", async () => {
   vi.setSystemTime(new Date("2026-07-05T20:00:00Z"));
   const guest = randomUUID();
   const { gameId } = await openPaidGame();

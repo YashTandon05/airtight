@@ -18,4 +18,5 @@
 ## Comments
 
 - **From ticket 09.** A reading that ends after midnight already scores the game that accepted it and comes back once, and a later request for that game gets a 409. The response is ordinary progress, so a late third try includes all ten cases. Decide whether that counts as an expired result.
-- `daily_calls` rows go with the next day's first paid call, and expired `pending_readings` rows go with the next submission. On a quiet day both stay until then, so cleanup should delete them too. A claim holds a plain hash of the wording.
+- `daily_calls` rows go only with a paid call on a later day, so they stay for good once the money runs out. Expired `pending_readings` rows go with the next submission. Cleanup should delete both. A `daily_calls` row holds a keyed hash of an address, and a claim holds a plain hash of the wording.
+- A submission that never scored now keeps its row in `submissions`. The row holds only IDs.

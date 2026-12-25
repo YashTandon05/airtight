@@ -5,7 +5,7 @@ import { checkRule } from "../game/rule.ts";
 import { answerSchema, scoreAnswer } from "../game/score.ts";
 import { currentGame, openToday, type DailyGame, type Refusal } from "./daily.ts";
 import { demoView } from "./demo.ts";
-import { judges, judgmentOrClaim, letGo, readRule } from "./judge.ts";
+import { isOutOfBudget, judgmentOrClaim, letGo, readRule } from "./judge.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
 export const playRequest = z.union([
@@ -60,14 +60,13 @@ export async function openGame(guest?: string) {
     const game = await openToday(db);
     return { game, progress: await loadProgress(db, game, guest) };
   });
-  const outOfBudget = await judges[game.judgeVersion].outOfBudget(game);
-  return { gameId: game.id, ...demoView(game.pack), progress, outOfBudget };
+  return { gameId: game.id, ...demoView(game.pack), progress, outOfBudget: await isOutOfBudget(game) };
 }
 
 const POLL_MS = 250;
 type Reply = { data: Progress | { rule: string } } | Refusal;
-/** An unjudged rule comes with a claim when this request is the one that should have it read. */
-type Turn = Reply | { unjudged: string; claim?: string };
+/** A rule without a judgment. It comes with a claim if this request is the one that should have it read. */
+type Unjudged = { unjudged: string; claim?: string };
 
 export async function playGame(guest: string, network: string, action: PlayRequest): Promise<Reply> {
   // Accepting a request settles its date. A reading that ends after midnight still belongs to this game.
@@ -76,12 +75,12 @@ export async function playGame(guest: string, network: string, action: PlayReque
   let claim: string | undefined;
   try {
     for (;;) {
-      const turn = await takeTurn(game, guest, action);
-      if (!("unjudged" in turn)) return turn;
-      claim = turn.claim;
+      const outcome = await carryOut(game, guest, action);
+      if (!("unjudged" in outcome)) return outcome;
+      claim = outcome.claim;
       if (claim) {
-        // A judge can take seconds, so it reads outside the transaction. The next turn checks everything again.
-        const refusal = await readRule(game, turn.unjudged, network);
+        // A judge can take seconds, so it reads outside the transaction. Then carryOut checks the tries again.
+        const refusal = await readRule(game, outcome.unjudged, network);
         if (refusal) return refusal;
       } else {
         await sleep(POLL_MS); // This rule, or this guest's last one, is still being read.
@@ -94,7 +93,7 @@ export async function playGame(guest: string, network: string, action: PlayReque
 }
 
 /** Carries out one action, unless its rule needs a judgment first. */
-function takeTurn(game: DailyGame, guest: string, action: PlayRequest): Promise<Turn> {
+function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<Reply | Unjudged> {
   return transaction(async (db) => {
     // A score and a surrender must never race past the same remaining try.
     await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, guest]);
@@ -128,20 +127,17 @@ function takeTurn(game: DailyGame, guest: string, action: PlayRequest): Promise<
     const { rule, submissionId } = action;
     const { problem } = checkRule(rule, bannedForms);
     if (problem) return { error: problem, status: 400 };
-
-    // Claim the ID before a conflicting request can create a shared judgment.
-    const submitted = await db.query(
-      `insert into submissions (id, game_id, guest_id) values ($1, $2, $3)
-       on conflict (id) do nothing returning id`,
-      [submissionId, game.id, guest],
-    );
-    if (!submitted.rows.length) return { error: "That submission ID is already in use.", status: 409 };
-    const judgment = await judgmentOrClaim(db, game, guest, rule);
-    if (!("answer" in judgment)) {
-      // Leave the ID available for another delivery if the judge can't score this one.
-      await db.query("delete from submissions where id = $1", [submissionId]);
-      return { unjudged: rule, claim: judgment.claim };
+    if (game.perfectExampleShown && rule === winning.rule) {
+      return { error: "The demo has shown this 10/10 rule, so it can't score today. No try used.", status: 409 };
     }
+
+    // The ID stays with this guest if the judge fails, so they can retry it and nobody else can use it.
+    const owner = [submissionId, game.id, guest];
+    await db.query("insert into submissions (id, game_id, guest_id) values ($1, $2, $3) on conflict (id) do nothing", owner);
+    const { rows: [own] } = await db.query("select 1 from submissions where id = $1 and game_id = $2 and guest_id = $3", owner);
+    if (!own) return { error: "That submission ID is already in use.", status: 409 };
+    const judgment = await judgmentOrClaim(db, game, guest, rule);
+    if (!("answer" in judgment)) return { unjudged: rule, claim: judgment.claim };
     const result = scoreAnswer(cases, judgment.answer);
     if (result.status === "rejected") throw new Error("A saved judgment has no score");
     await db.query(

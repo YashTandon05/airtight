@@ -28,20 +28,14 @@ export default async function Page() {
         </ul>
       </section>
 
-      {outOfBudget && progress.history.length === 0 ? (
-        <p className="notice">
-          Airtight has spent its budget for scoring new rules. You can still explore today’s puzzle in the demo.
-        </p>
-      ) : (
-        <Play
-          key={gameId}
-          gameId={gameId}
-          bannedForms={bannedForms}
-          examples={examples}
-          initial={progress}
-          outOfBudget={outOfBudget}
-        />
-      )}
+      <Play
+        key={gameId}
+        gameId={gameId}
+        bannedForms={bannedForms}
+        examples={examples}
+        progress={progress}
+        outOfBudget={outOfBudget}
+      />
       <Demo key={`demo ${gameId}`} gameId={gameId} examples={examples} offerPerfect={outOfBudget} />
     </main>
   );

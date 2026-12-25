@@ -1,15 +1,16 @@
+import type { Puzzle } from "../game/puzzle.ts";
 import { MAX_CHARACTERS } from "../game/rule.ts";
 import { scoreAnswer } from "../game/score.ts";
 import type { DailyGame, Refusal } from "./daily.ts";
 import { transaction, type Connection } from "./postgres.ts";
-import { canAfford, dispatch, TIME_LIMIT_MS, type PaidRequest, type Provider, type Usage } from "./spending.ts";
+import { CALL_ENDS_WITHIN_MS, dispatch, isSpent, type PaidRequest, type Provider, type Usage } from "./spending.ts";
 
 const unscored: Refusal = { error: "This rule couldn't be scored. No try used.", status: 503 };
 
 export type Judge = {
   /** Reads one rule for a visitor on this network. The answer comes back unchecked, because scoring validates it. */
   read(game: DailyGame, rule: string, network: string): Promise<{ answer: unknown } | Refusal>;
-  /** Whether there's too little money for another reading. A rule that was already read still scores. */
+  /** Whether it can never pay for another reading. A rule that was already read still scores. */
   outOfBudget(game: DailyGame): Promise<boolean>;
 };
 
@@ -25,8 +26,15 @@ const fixedReadings: Judge = {
 /** Judges by version. A daily game keeps the version it opened with, so leave each one here until its last day is over. */
 export const judges: Record<string, Judge> = { "fixed-v1": fixedReadings };
 
-/** Everything a judge may know. ADR 3 keeps the goal and targets out. */
+/** Whether nobody can have a new rule read in this game any more. */
+export const isOutOfBudget = (game: DailyGame) => judges[game.judgeVersion].outOfBudget(game);
+
+/** Everything the model is sent about a puzzle and a rule. ADR 3 keeps the goal and targets out. */
 export type JudgeInput = { setting: string; rule: string; cases: { id: string; situation: string }[] };
+
+function judgeInput({ setting, cases }: Puzzle, rule: string): JudgeInput {
+  return { setting, rule, cases: cases.map(({ id, situation }) => ({ id, situation })) };
+}
 
 // No character takes more than four bytes, so no rule costs more to read.
 const LONGEST_RULE = "\u{20000}".repeat(MAX_CHARACTERS);
@@ -36,15 +44,19 @@ export function paidJudge(
   provider: Provider<{ answer?: unknown; usage?: Usage }>,
   prepare: (input: JudgeInput) => PaidRequest,
 ): Judge {
-  const requestFor = ({ pack: { setting, cases } }: DailyGame, rule: string) =>
-    prepare({ setting, rule, cases: cases.map(({ id, situation }) => ({ id, situation })) });
+  const outOfBudget = ({ pack }: DailyGame) =>
+    isSpent("play", provider.prices, prepare(judgeInput(pack, LONGEST_RULE)));
   return {
-    outOfBudget: async (game) => !await canAfford("play", provider.prices, requestFor(game, LONGEST_RULE)),
+    outOfBudget,
     async read(game, rule, network) {
-      const outcome = await dispatch({ allowance: "play", network }, provider, requestFor(game, rule));
-      if (outcome.status !== "refused") return { answer: outcome.reply?.answer };
-      if (outcome.reason === "over budget" || outcome.reason === "no ledger") {
+      // Holds for every rule or none, so a short one can't be read after the demo has given the puzzle away.
+      if (await outOfBudget(game)) {
         return { error: "Airtight has spent its budget for scoring new rules. No try used.", status: 503 };
+      }
+      const outcome = await dispatch({ allowance: "play", network }, provider, prepare(judgeInput(game.pack, rule)));
+      if (outcome.status !== "refused") return { answer: outcome.reply?.answer };
+      if (outcome.reason === "over budget") {
+        return { error: "Airtight can't pay for another reading until the current ones end. No try used. Try again in a minute.", status: 503 };
       }
       if (outcome.reason === "too many calls") {
         return { error: "Your network has reached today's limit for scoring new rules. No try used. Come back for tomorrow's puzzle.", status: 429 };
@@ -53,9 +65,6 @@ export function paidJudge(
     },
   };
 }
-
-// A claim outlasts the longest reading by enough time to save the try.
-const CLAIM_MS = TIME_LIMIT_MS + 15_000;
 
 export type Judgment = { id: string; answer: unknown };
 
@@ -67,9 +76,9 @@ export async function judgmentOrClaim(
   await db.query("delete from pending_readings where expires_at < $1", [new Date(now)]);
   // Claim before looking. A reader saves its judgment before letting go, so a claim that succeeds can't miss one.
   const { rows: [claimed] } = await db.query<{ claim: string }>(
-    `insert into pending_readings (game_id, guest_id, wording, expires_at) values ($1, $2, hashtextextended($3, 0), $4)
+    `insert into pending_readings (game_id, guest_id, wording_hash, expires_at) values ($1, $2, hashtextextended($3, 0), $4)
      on conflict do nothing returning id as claim`,
-    [game.id, guest, rule, new Date(now + CLAIM_MS)],
+    [game.id, guest, rule, new Date(now + CALL_ENDS_WITHIN_MS)],
   );
   const { rows: [judgment] } = await db.query<Judgment>(
     "select id, answer from judgments where game_id = $1 and judge_version = $2 and rule = $3",

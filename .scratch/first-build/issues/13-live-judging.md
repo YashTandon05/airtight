@@ -20,3 +20,5 @@
 - **From ticket 09.** Wrap the chosen provider in [`paidJudge`](../../../src/server/judge.ts), register it in `judges` under its version and have `openToday` open games with that version. `paidJudge` already leaves the goal and targets out. Keep an old version registered until its last day is over, because the page asks it whether the money ran out.
 - `dispatch` gives up after 60 seconds, so set the client's own timeout below that. Nothing logs a failed call yet, and a provider's error message may quote the rule.
 - The editor still says that local play uses fixed readings. The notice before the first submission has to replace that.
+- Live readings are slow enough for a player to reload during one. The page then shows the old tries and has lost the submission ID, so submitting the same rule again spends a second try. Fixed readings are too fast to show this.
+- Guests who submit the same new wording take turns. If the provider hangs, each one waits a minute for the last, so the fifth passes the 300 seconds [Vercel allows by default](https://vercel.com/docs/functions/configuring-functions/duration). Nobody loses a try, but every turn holds a reservation.

@@ -10,6 +10,10 @@ create table if not exists daily_games (
   judge_version text not null
 );
 
+-- Once the demo has shown a game's 10/10 rule, that rule can't score in it any more.
+alter table daily_games add column if not exists perfect_example_shown boolean not null default false;
+
+-- An ID belongs to the first guest who sends it, even before it has a score.
 create table if not exists submissions (
   id uuid primary key default gen_random_uuid(),
   game_id uuid not null references daily_games,
@@ -38,16 +42,15 @@ create unique index if not exists judgment_per_rule on judgments (game_id, judge
 
 -- A row claims one rule for one guest until the judge has read it and the try is
 -- saved, because no transaction can stay open that long. Each guest has one
--- reading at a time, and so does each rule. The wording is only a hash. A claim
--- left by a crash expires.
+-- reading at a time, and so does each rule. A claim left by a crash expires.
 create table if not exists pending_readings (
   id uuid primary key default gen_random_uuid(),
   game_id uuid not null references daily_games,
   guest_id uuid not null,
-  wording bigint not null,
+  wording_hash bigint not null,
   expires_at timestamptz not null,
   unique (game_id, guest_id),
-  unique (game_id, wording)
+  unique (game_id, wording_hash)
 );
 
 create table if not exists scored_tries (
@@ -81,7 +84,7 @@ create table if not exists paid_calls (
 );
 
 -- How many paid calls each network has caused today. The network is a keyed hash
--- of the visitor's address, and the next day's first call deletes these rows.
+-- of the visitor's address. Only a paid call on a later day deletes these rows.
 create table if not exists daily_calls (
   day date not null,
   network text not null,

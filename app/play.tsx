@@ -12,12 +12,14 @@ type Props = {
   gameId: string;
   bannedForms: string[];
   examples: { id: string; rule: string }[];
-  initial: Progress;
+  progress: Progress;
   outOfBudget: boolean;
 };
 
-export function Play({ gameId, bannedForms, examples, initial, outOfBudget }: Props) {
-  const [{ history, triesLeft, finish }, setProgress] = useState(initial);
+export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: Props) {
+  const [reply, setReply] = useState(progress);
+  // A refreshed page can know more than the last reply, for example if another tab scored a try.
+  const { history, triesLeft, finish } = progress.triesLeft < reply.triesLeft ? progress : reply;
   const [rule, setRule] = useState("");
   const [example, setExample] = useState<string>();
   const [pending, setPending] = useState<PlayRequest>();
@@ -29,11 +31,11 @@ export function Play({ gameId, bannedForms, examples, initial, outOfBudget }: Pr
   const { words, characters, banned, problem } = checkRule(rule, bannedForms);
 
   useEffect(() => {
-    if (finish && !initial.finish) {
+    if (finish && !progress.finish) {
       result.current?.focus({ preventScroll: true });
       result.current?.scrollIntoView({ block: "start" });
     }
-  }, [finish, initial.finish]);
+  }, [finish, progress.finish]);
 
   function edit(text: string) {
     if (text === rule) return;
@@ -64,7 +66,7 @@ export function Play({ gameId, bannedForms, examples, initial, outOfBudget }: Pr
         return setError(data.error);
       }
       if ("revealExample" in action) return setExample(data.rule);
-      setProgress(data);
+      setReply(data);
       edit("");
     } catch {
       if ("rule" in action) {
@@ -101,14 +103,19 @@ export function Play({ gameId, bannedForms, examples, initial, outOfBudget }: Pr
     );
   }
 
+  const notice = outOfBudget && (
+    <p className="notice">
+      Airtight has spent its budget for scoring new rules.{" "}
+      {history.length > 0
+        ? `Your scores and tries are safe. Give up to finish with ${bestScore(history)}/10, or explore the demo below.`
+        : "You can still explore today’s puzzle in the demo."}
+    </p>
+  );
+  if (notice && history.length === 0) return notice;
+
   return (
     <section className="play" aria-labelledby="play">
-      {outOfBudget && (
-        <p className="notice">
-          Airtight has spent its budget for scoring new rules. Your scores and tries are safe.
-          Give up to finish with {bestScore(history)}/10, or explore the demo below.
-        </p>
-      )}
+      {notice}
       <div className="row">
         <h2 id="play"><label htmlFor="rule">Your rule</label></h2>
         <strong aria-live="polite">{`${triesLeft} ${triesLeft === 1 ? "try" : "tries"} left`}</strong>

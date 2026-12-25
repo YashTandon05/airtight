@@ -5,8 +5,7 @@ import practice from "../../../puzzles/practice-umbrellas.json" with { type: "js
 import { openGame } from "../../../src/server/game.ts";
 import { judges } from "../../../src/server/judge.ts";
 import { transaction } from "../../../src/server/postgres.ts";
-import { origin, play, submit } from "../../../tests/play.ts";
-import { POST as demo } from "../demo/route.ts";
+import { origin, pick, play, submit } from "../../../tests/play.ts";
 import { POST } from "./route.ts";
 
 const rule = "Take only one umbrella. Never give or sell it to anyone.";
@@ -118,21 +117,6 @@ test("simultaneous guests share the first ten verdicts but keep separate histori
   expect(b.finish.cases).toEqual(a.finish.cases);
   const fresh = await (await submit(gameId, paraphrase)).json();
   expect(fresh.history).toMatchObject([{ score: 5, rule: paraphrase }]);
-});
-
-test("guests who submit new wording together both score", async ({ onTestFinished }) => {
-  const { gameId } = await openGame();
-  const wordings = Array.from({ length: 10 }, (_, round) => `Take at most ${round + 1} umbrellas. Never give or sell them.`);
-  onTestFinished(() => setExamples(practice.examples));
-  await setExamples(wordings.map((rule) => ({ ...practice.examples[1], rule })));
-  // The first round only opens a second connection. Later rounds truly collide.
-  for (const wording of wordings) {
-    const replies = await Promise.all([submit(gameId, wording), submit(gameId, wording)]);
-    expect(replies.map(({ status }) => status)).toEqual([200, 200]);
-    const [first, second] = await Promise.all(replies.map((reply) => reply.json()));
-    expect(first).toMatchObject({ triesLeft: 2, history: [{ score: 7, rule: wording }] });
-    expect(second).toEqual(first);
-  }
 });
 
 test("a different judge version or Pacific date needs a fresh reading", async ({ onTestFinished }) => {
@@ -401,9 +385,7 @@ test("demo and play keep using today's puzzle from Postgres after the source fil
   const game = await openGame();
   vi.stubEnv("AIRTIGHT_PUZZLE_FILE", "unavailable.json");
   try {
-    const response = await demo(new Request(`${origin}/api/demo`, {
-      method: "POST", body: JSON.stringify({ gameId: game.gameId, exampleId: "b" }),
-    }));
+    const response = await pick(game.gameId, { exampleId: "b" });
     expect(await response.json()).toMatchObject({ score: 7 });
     expect(response.headers.get("set-cookie")).toBeNull();
     expect((await openGame()).gameId).toEqual(game.gameId);

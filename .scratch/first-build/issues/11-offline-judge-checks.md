@@ -14,3 +14,7 @@
 - [ ] Report per-case and whole-judgment agreement with humans, agreement across fresh readings, verified paraphrase verdict and score changes, invalid readings, cost and time. Identify synthetic results explicitly and keep them out of measured evidence.
 
 **Decisions** · Q4, Q9, Q12–16, Q26 · ADRs 2–4, 6
+
+## Comments
+
+- **From ticket 09.** `judgeInput` in [`judge.ts`](../../../src/server/judge.ts) builds what a model is sent about a puzzle and a rule, without the goal or targets. Only `paidJudge` uses it, and that always spends the play allowance and counts against a network. Fresh checks need a way in that shares the input and `prepare` with play (ADR 6) but spends the testing allowance.

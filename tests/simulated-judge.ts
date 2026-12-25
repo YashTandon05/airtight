@@ -16,8 +16,15 @@ export function verdictsFor(rule: string) {
   return (known ?? practice.examples[1]).judgment.verdicts;
 }
 
-/** Puts a paid judge behind a simulated provider. No network, key or charge. */
-export function simulateJudge() {
+/**
+ * Starts with a full ledger and no games, and puts a simulated provider behind
+ * a paid judge. No network, key or charge. Without padding, a longer rule reserves more.
+ */
+export async function simulateJudge({ padded = true } = {}) {
+  await transaction(async (db) => {
+    await db.query("truncate daily_games, ledger, paid_calls, daily_calls cascade");
+    await db.query("insert into ledger default values");
+  });
   const simulated = {
     /** The full input of each request that reached the provider. */
     sent: [] as string[],
@@ -34,17 +41,18 @@ export function simulateJudge() {
     (input) => {
       const text = JSON.stringify(input);
       // 3,500 bytes and 500 tokens of framing reserve 4,000 input tokens.
-      return { model: "simulated", input: text + " ".repeat(3500 - Buffer.byteLength(text)), maxOutputTokens: 1000 };
+      const padding = padded ? " ".repeat(3500 - Buffer.byteLength(text)) : "";
+      return { model: "simulated", input: text + padding, maxOutputTokens: 1000 };
     },
   );
   return simulated;
 }
 
 /** Opens today's game with the simulated judge instead of fixed readings. */
-export async function openPaidGame(guest?: string) {
+export async function openPaidGame() {
   const { gameId } = await openGame();
   await transaction((db) => db.query("update daily_games set judge_version = 'simulated-v1' where id = $1", [gameId]));
-  return openGame(guest);
+  return openGame();
 }
 
 /** Spends the play allowance down to this many millionths of a dollar. */
@@ -56,3 +64,6 @@ export async function leaveInPlay(left: number) {
   };
   await dispatch({ allowance: "play", network: randomUUID() }, provider, { model: "earlier", input: "", maxOutputTokens: 1 });
 }
+
+/** Leaves just too little for another reading. */
+export const runOut = () => leaveInPlay(49_999);

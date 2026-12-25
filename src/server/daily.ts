@@ -2,7 +2,7 @@ import type { Puzzle } from "../game/puzzle.ts";
 import { loadPuzzle } from "./load-puzzle.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
-export type DailyGame = { id: string; judgeVersion: string; pack: Puzzle };
+export type DailyGame = { id: string; judgeVersion: string; pack: Puzzle; perfectExampleShown: boolean };
 /** What the browser is told when the server turns a request down. */
 export type Refusal = { error: string; status: number };
 
@@ -11,7 +11,7 @@ export const pacificDay = () => pacific.format(new Date());
 
 export async function dailyGame(db: Connection, day = pacificDay()): Promise<DailyGame | undefined> {
   const { rows } = await db.query<DailyGame>(
-    `select g.id, g.judge_version as "judgeVersion", p.pack
+    `select g.id, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown"
        from daily_games g join puzzles p on p.id = g.puzzle_id where g.day = $1`,
     [day],
   );

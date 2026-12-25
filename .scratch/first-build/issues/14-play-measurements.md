@@ -16,4 +16,4 @@
 
 ## Comments
 
-- **From ticket 09.** Nothing records a failed reading or a refusal yet. `paidJudge` in [`judge.ts`](../../../src/server/judge.ts) is the one place that sees both.
+- **From ticket 09.** Nothing records a failed reading or a refusal yet. `readRule` in [`judge.ts`](../../../src/server/judge.ts) is the one place that sees both. Count tries in `scored_tries`, because `submissions` now keeps failed ones too.

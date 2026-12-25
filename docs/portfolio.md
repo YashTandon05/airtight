@@ -24,11 +24,12 @@ sequenceDiagram
     B->>S: Open the puzzle
     S-->>B: Daily game ID and guest cookie
     B->>S: Submit rule with game ID, submission ID A and cookie
-    S->>P: Lock this guest's progress. Check today's game, the rule and the tries
+    S->>P: Check that this is still today's game
+    S->>P: Lock this guest's progress. Check the tries and the rule
     S->>P: Claim this wording if it has no judgment yet
     S->>S: Have the judge read it, with no transaction open
     S->>P: Save the ten verdicts as the judgment
-    S->>P: Lock and check again, then link the judgment to A in one try
+    S->>P: Lock and check the tries again, then link the judgment to A in one try
     P-->>S: Commit the score
     S->>P: Give up the claim
     S--xB: Lost reply
@@ -58,7 +59,7 @@ The [server](../src/server/game.ts) reads the verdicts from the judgment that ea
 
 ### Holding the $20 cap
 
-Testing has $5 and play has $15. Neither resets or borrows from the other. Before a paid call goes out, the [spending guard](../src/server/spending.ts) commits the most it could cost to a [ledger in Postgres](../src/server/schema.sql). Nothing is sent if the call is too large, its price is unknown, the ledger is missing or the money isn't there.
+Testing has $5 and play has $15. Neither resets or borrows from the other. Before a paid call goes out, the [spending guard](../src/server/spending.ts) commits the most it could cost to a [ledger in Postgres](../src/server/schema.sql). Nothing is sent if the call is too large, its price is unknown, the ledger is missing or the money isn't there. Play also has a daily limit for each network, and nothing is sent beyond it.
 
 | What happens | What the ledger counts |
 | --- | --- |
@@ -79,12 +80,16 @@ Only ten valid verdicts spend a try. Each row starts from a player with 8/10 and
 | The judge returns nine verdicts | 8/10 and two tries | The actual cost |
 | The judge doesn't answer within a minute | 8/10 and two tries | The full reservation |
 | The money can't cover another reading | 8/10 and two tries | Nothing, because no call is sent |
-| Their network has paid for 60 readings today | 8/10 and two tries | Nothing, because no call is sent |
+| Their network has caused 60 paid readings today | 8/10 and two tries | Nothing, because no call is sent |
 | They give up while a reading is running | A finish with 8/10 | The actual cost. The late verdicts add no try. |
 
-The [judging tests](../app/api/tries/judging.test.ts) reproduce these rows through the submission route with a simulated judge. They also cover a retry after a failure, a reading lost in a crash and one that ends after midnight. The limit sits inside the [spending guard](../src/server/spending.ts), so a new browser can't get around it. The guard stores only a keyed hash of the network's address, and the next day's first paid call deletes it.
+The [judging tests](../app/api/tries/judging.test.ts) reproduce these rows through the submission route with a simulated judge. They also cover a retry after a failure, a reading lost in a crash and one that ends after midnight. The [spending tests](../src/server/spending.test.ts) check the one-minute limit.
 
-When the money runs out, [a new visitor](../app/page.tsx) gets a notice and the labeled demo in place of the editor. A player keeps their scores, tries and **Give up**. Both can reveal one 10/10 example, which the [server](../src/server/demo.ts) refuses while anyone can still pay for a reading. The demo never reads the guest cookie, so it can't change anyone's score or finish their game. The [page tests](../app/page.test.ts) repeat this when a puzzle returns two days later.
+The daily limit sits inside the [spending guard](../src/server/spending.ts), so a new browser can't get around it. The guard stores a keyed hash of the network's address. The first paid call on a later day deletes it, and ticket 10 still has to clean up when no such call comes.
+
+When the money runs out, [a new visitor](../app/page.tsx) gets a notice and the labeled demo in place of the editor. A player keeps their scores, tries and **Give up**. Both can reveal one 10/10 example. The demo never reads the guest cookie, so it can't change anyone's score or finish their game. The [page tests](../app/page.test.ts) repeat this when a puzzle returns two days later.
+
+That example is the puzzle's winning rule, so it must never help a live score. The [server](../src/server/demo.ts) shows it only once the money can't cover any new rule. Money held by a running reading may come back, so it doesn't count as spent. From then on the rule can't score in that day's game, even if someone had it read earlier. A player who already scored with it keeps that score. Review found four ways around an earlier version of this, and the [demo tests](../app/api/demo/route.test.ts) and judging tests now cover each one.
 
 Racing two tabs for the last try on PostgreSQL 17 exposed a bug that the embedded database had hidden. The server gave up its claim before it saved the try, so the second tab could pay for a reading it couldn't use. The claim now lasts until the try is saved. The [race tests](../app/api/tries/judging.test.ts) fail without that order or without either of the claim's unique keys.
 

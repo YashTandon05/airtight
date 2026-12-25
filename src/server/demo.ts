@@ -2,7 +2,8 @@ import { z } from "zod";
 import type { Puzzle } from "../game/puzzle.ts";
 import { scoreAnswer, type ScoreFeedback } from "../game/score.ts";
 import { currentGame, type Refusal } from "./daily.ts";
-import { judges } from "./judge.ts";
+import { isOutOfBudget } from "./judge.ts";
+import { transaction } from "./postgres.ts";
 
 export const demoRequest = z.union([
   z.object({ gameId: z.uuidv4(), exampleId: z.string() }),
@@ -12,16 +13,18 @@ export type DemoRequest = z.infer<typeof demoRequest>;
 /** The page already lists every other example's rule, so only the perfect one comes with its wording. */
 export type DemoScore = ScoreFeedback & { rule?: string };
 
-/** Scores one example's fixed judgment. Knows no guest, creates no try and calls no provider. */
+/** Scores one example's fixed judgment. It never learns which guest is asking, creates no try and calls no provider. */
 export async function replayExample(choice: DemoRequest): Promise<{ data: DemoScore } | Refusal> {
   const game = await currentGame(choice.gameId);
   if ("error" in game) return game;
   const { cases, examples, winning } = game.pack;
   if ("perfect" in choice) {
-    // It gives the puzzle away, so it waits until nobody can play for a new score.
-    if (!await judges[game.judgeVersion].outOfBudget(game)) {
+    // It gives the puzzle away, so it waits until no new rule can be read.
+    if (!await isOutOfBudget(game)) {
       return { error: "Today's puzzle is open again. Refresh to play it.", status: 409 };
     }
+    // Saved before the rule goes out, because someone may have had it read already. Playing it back must not score.
+    await transaction((db) => db.query("update daily_games set perfect_example_shown = true where id = $1", [game.id]));
     return { data: { rule: winning.rule, ...replay(cases, winning.judgment) } };
   }
   const example = examples.find(({ id }) => id === choice.exampleId);

@@ -18,7 +18,9 @@ const MAX_OUTPUT_TOKENS = 4_000;
 // Room for the tokens a provider adds around the input.
 const FRAMING_TOKENS = 500;
 // How long to wait for an answer. After that nobody knows the bill.
-export const TIME_LIMIT_MS = 60_000;
+const TIME_LIMIT_MS = 60_000;
+/** Long enough for any call to end and its result to be saved, unless the server crashed. */
+export const CALL_ENDS_WITHIN_MS = TIME_LIMIT_MS + 15_000;
 
 /** Dollars per million tokens, which is also millionths of a dollar per token. */
 export type Price = { input: number; output: number };
@@ -37,9 +39,9 @@ export type Provider<Reply extends { usage?: Usage }> = {
   send(request: PaidRequest): Promise<Reply>;
 };
 
-type Refusal = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls";
+type RefusalReason = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls";
 export type Outcome<Reply> =
-  | { status: "refused"; reason: Refusal }
+  | { status: "refused"; reason: RefusalReason }
   | { status: "settled"; reply: Reply }
   // Sent, but no bill was recorded. The full reservation stays until settle() records one.
   | { status: "unconfirmed"; callId: string; reply?: Reply; error?: unknown };
@@ -52,10 +54,18 @@ export function budgetLeft(allowance: Allowance) {
   });
 }
 
-/** Whether an allowance could pay for this request now. Nothing is held for it until dispatch. */
-export async function canAfford(allowance: Allowance, prices: Record<string, Price>, request: PaidRequest) {
+/**
+ * Whether an allowance can never cover this request again, unless a person raises
+ * it or settles an old call. A running call may still give back part of what it holds.
+ */
+export async function isSpent(allowance: Allowance, prices: Record<string, Price>, request: PaidRequest) {
   const bound = mostItCosts(prices, request);
-  return "most" in bound && bound.most <= await budgetLeft(allowance);
+  if ("reason" in bound) return false;
+  return transaction(async (db) => {
+    const { rows: [ledger] } = await db.query("select 1 from ledger");
+    const running = new Date(Date.now() - CALL_ENDS_WITHIN_MS);
+    return !!ledger && bound.most > await remaining(db, allowance, running);
+  });
 }
 
 /**
@@ -72,16 +82,16 @@ export async function dispatch<Reply extends { usage?: Usage }>(
   if ("reason" in bound) return { status: "refused", ...bound };
   const { price, most } = bound;
 
-  const reserved = await transaction(async (db): Promise<{ callId: string } | { reason: Refusal }> => {
+  const reserved = await transaction(async (db): Promise<{ callId: string } | { reason: RefusalReason }> => {
     // Reservations queue on this row, so each one counts all the earlier ones.
     const { rows: [ledger] } = await db.query("select 1 from ledger for update");
     if (!ledger) return { reason: "no ledger" };
     if (most > await remaining(db, payer.allowance)) return { reason: "over budget" };
     if (payer.allowance === "play" && !await countCall(db, payer.network)) return { reason: "too many calls" };
     const { rows: [call] } = await db.query<{ callId: string }>(
-      `insert into paid_calls (allowance, model, input_price, output_price, reserved)
-       values ($1, $2, $3, $4, $5) returning id as "callId"`,
-      [payer.allowance, model, price.input, price.output, most],
+      `insert into paid_calls (allowance, model, input_price, output_price, reserved, reserved_at)
+       values ($1, $2, $3, $4, $5, $6) returning id as "callId"`,
+      [payer.allowance, model, price.input, price.output, most, new Date()],
     );
     return call;
   });
@@ -101,7 +111,7 @@ export async function dispatch<Reply extends { usage?: Usage }>(
 
 function mostItCosts(
   prices: Record<string, Price>, { model, input, maxOutputTokens }: PaidRequest,
-): { price: Price; most: number } | { reason: Refusal } {
+): { price: Price; most: number } | { reason: RefusalReason } {
   // A token covers at least one byte, so the byte count bounds the input tokens.
   const inputBytes = Buffer.byteLength(input);
   if (inputBytes > MAX_INPUT_BYTES || !(maxOutputTokens > 0 && maxOutputTokens <= MAX_OUTPUT_TOKENS)) {
@@ -152,12 +162,13 @@ async function countCall(db: Connection, network: string) {
   return rows.length > 0;
 }
 
-async function remaining(db: Connection, allowance: Allowance) {
+/** What an allowance has left. With a cutoff, unsettled calls that were reserved after it count as free. */
+async function remaining(db: Connection, allowance: Allowance, cutoff: Date | "infinity" = "infinity") {
   const { rows: [spent] } = await db.query<{ own: number; total: number }>(
     `select coalesce(sum(coalesce(charged, reserved)) filter (where allowance = $1), 0)::float8 as own,
             coalesce(sum(coalesce(charged, reserved)), 0)::float8 as total
-       from paid_calls`,
-    [allowance],
+       from paid_calls where charged is not null or reserved_at <= $2`,
+    [allowance, cutoff],
   );
   return Math.min(ALLOWANCES[allowance] - spent.own, TOTAL - spent.total);
 }

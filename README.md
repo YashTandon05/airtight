@@ -51,7 +51,7 @@ By default a single Next.js process runs embedded Postgres with PGlite in the ig
 
 Nothing makes a paid call yet. The [spending guard](src/server/spending.ts) is ready for when something does, and [its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/portfolio.md#holding-the-20-cap).
 
-One network can pay for 60 readings per Pacific day, however many browsers it opens. That is 20 full games. Submitting wording that was already read that day costs nothing and doesn't count.
+One network can cause 60 paid readings per Pacific day, however many browsers it opens. That is 20 full games. Submitting wording that was already read that day costs nothing and doesn't count.
 
 Once the money can't cover another reading, a new visitor gets only the demo. A player keeps their scores and tries and can still give up. The $15 for play never refills by itself. Local play spends nothing, so you won't see this in a clone. See [what happens when judging fails](docs/portfolio.md#when-judging-fails).
 

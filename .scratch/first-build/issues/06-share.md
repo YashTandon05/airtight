@@ -16,4 +16,4 @@
 
 ## Comments
 
-- **From ticket 09.** The demo never reads the guest cookie, so neither an example nor the revealed 10/10 rule creates a try or a finish. If sharing and unlocking depend on the guest's own finished game, the demo can't reach them.
+- **From ticket 09.** The demo never reads the guest cookie, so neither an example nor the revealed 10/10 rule creates a try or a finish. If sharing and unlocking depend on the guest's own finished game, the demo can't reach them. Once the demo has shown the 10/10 rule, submitting it gets a 409 for the rest of that day, but a score someone already earned with it stands.
