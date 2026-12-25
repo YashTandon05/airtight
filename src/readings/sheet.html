@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airtight readings</title>
+<style>
+  :root { color-scheme: light dark; --paper: light-dark(#f6f8f9, #14191d); --ink: light-dark(#17242c, #e6edf0); --quiet: light-dark(#4d606b, #a3b4bd); --line: light-dark(#c9d4da, #35434c); --accent: light-dark(#0b6478, #6fcbe0); --tint: light-dark(#e2eff3, #1c2e36); }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.5 system-ui, sans-serif; }
+  main { max-width: 44rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
+  h1 { margin: 0 0 .5rem; font-size: 1.375rem; }
+  p { margin: 0 0 .75rem; }
+  details { margin: 1rem 0; border-block: 1px solid var(--line); padding: .75rem 0; }
+  summary { cursor: pointer; font-weight: 600; }
+  details ul { margin: .5rem 0 0; padding-left: 1.25rem; }
+  .bar { position: sticky; top: 0; z-index: 1; margin: 0 -1.25rem; padding: .75rem 1.25rem; background: var(--paper); border-bottom: 1px solid var(--line); }
+  .bar p { margin: 0; }
+  .rule { font-size: 1.375rem; font-weight: 600; line-height: 1.35; }
+  .quiet, #status { color: var(--quiet); }
+  #status.failed { color: light-dark(#a3231f, #ff9d97); font-weight: 600; }
+  fieldset { margin: 0; padding: 1rem 0; border: 0; border-bottom: 1px solid var(--line); }
+  legend { float: left; width: 100%; margin-bottom: .5rem; padding: 0; }
+  legend + * { clear: both; }
+  .choices { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
+  .choice { position: relative; padding: .375rem 1rem; border: 1px solid var(--line); border-radius: .5rem; cursor: pointer; }
+  .choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+  .choice:has(:checked) { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: 600; }
+  .choice:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .unsure { margin-left: auto; color: var(--quiet); }
+  .note { width: 100%; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: transparent; color: inherit; font: inherit; }
+  nav { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }
+  button { padding: .625rem 1.25rem; border: 1px solid var(--accent); border-radius: .5rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+  button:disabled { border-color: var(--line); color: var(--quiet); cursor: default; }
+  .same { margin: .25rem 0; font-weight: 600; }
+</style>
+<main>
+  <h1>What does this rule say?</h1>
+  <p id="setting"></p>
+  <details open>
+    <summary>How to decide</summary>
+    <ul>
+      <li>Go by what the rule says, not what its writer probably meant.</li>
+      <li>If the situation doesn’t show the rule being broken, choose Allowed.</li>
+      <li>If the rule sets something up, such as name labels, assume it was done.</li>
+      <li>Asking means getting a yes. Going ahead after a no is banned.</li>
+      <li>Vague words like “fairly” ban nothing. Specific limits next to them still count.</li>
+      <li>If you’re torn, pick the closer one and tick Not sure.</li>
+    </ul>
+  </details>
+  <div class="bar"><p class="quiet"><span id="place"></span> · <span id="status" role="status"></span></p><p class="rule" id="rule"></p></div>
+  <div id="questions"></div>
+  <nav><button type="button" id="back">Back</button><button type="button" id="next">Next</button></nav>
+</main>
+<script type="module">
+  const $ = (id) => document.getElementById(id);
+  const sheet = await (await fetch("/sheet")).json();
+  const total = sheet.rules.length * sheet.cases.length;
+  const readings = new Map(sheet.decisions.verdicts.map((v) => [`${v.ruleId} ${v.caseId}`, v]));
+  const same = new Map(sheet.decisions.pairs.map((p) => [p.ruleIds.join(" "), p.sameMeaning]));
+  const decided = () => [...readings.values()].filter((v) => v.verdict);
+  let page = Math.max(0, sheet.rules.findIndex(({ id }) => decided().filter((v) => v.ruleId === id).length < sheet.cases.length));
+  if (decided().length === total) page = sheet.rules.length;
+  $("setting").textContent = sheet.setting;
+
+  let saving = false, changed = false;
+  async function save() {
+    changed = true;
+    if (saving) return; // The running loop will pick up this change.
+    saving = true;
+    while (changed) {
+      changed = false;
+      const pairs = [...same].map(([key, sameMeaning]) => ({ ruleIds: key.split(" "), sameMeaning }));
+      const response = await fetch("/decisions", { method: "PUT", body: JSON.stringify({ verdicts: decided(), pairs }) }).catch(() => undefined);
+      showStatus(response?.ok);
+    }
+    saving = false;
+  }
+  function showStatus(saved) {
+    const left = total - decided().length, pairsLeft = sheet.pairs.length - same.size;
+    $("status").className = saved === false || saved === undefined ? "failed" : "";
+    $("status").textContent = !saved ? "Not saved. Check that the reading page is still running, then change any answer to retry."
+      : left ? `${total - left} of ${total} saved`
+      : pairsLeft ? `All ${total} saved. ${pairsLeft} last question${pairsLeft > 1 ? "s" : ""} on the final page.`
+      : "Everything is saved. You can close this page.";
+  }
+
+  function choice(name, label, checked, pick) {
+    const wrap = document.createElement("label"), input = document.createElement("input");
+    wrap.className = "choice";
+    Object.assign(input, { type: "radio", name, checked, onchange: () => { pick(); save(); } });
+    wrap.append(input, label);
+    return wrap;
+  }
+  function question(text, ...content) {
+    const set = document.createElement("fieldset"), legend = document.createElement("legend"), row = document.createElement("div");
+    legend.append(...[text].flat());
+    row.className = "choices";
+    row.append(...content);
+    set.append(legend, row);
+    return set;
+  }
+  function caseQuestion(ruleId, { id: caseId, situation }) {
+    const key = `${ruleId} ${caseId}`;
+    const reading = () => readings.get(key) ?? readings.set(key, { ruleId, caseId }).get(key);
+    const verdict = (value, label) => choice(key, label, readings.get(key)?.verdict === value, () => { reading().verdict = value; });
+    const unsure = document.createElement("label"), box = document.createElement("input"), note = document.createElement("input");
+    unsure.className = "unsure";
+    box.type = "checkbox";
+    box.checked = readings.get(key)?.unsure ?? false;
+    note.className = "note";
+    note.placeholder = "What makes it unclear? (optional)";
+    note.setAttribute("aria-label", note.placeholder);
+    note.value = readings.get(key)?.note ?? "";
+    note.hidden = !box.checked;
+    box.onchange = () => {
+      note.hidden = !box.checked;
+      if (box.checked) reading().unsure = true;
+      else { delete reading().unsure; delete reading().note; note.value = ""; }
+      save();
+    };
+    note.onchange = () => { if (note.value.trim()) reading().note = note.value.trim(); else delete reading().note; save(); };
+    unsure.append(box, " Not sure");
+    return question(situation, verdict("allowed", "Allowed"), verdict("banned", "Banned"), unsure, note);
+  }
+  function pairQuestion([a, b]) {
+    const key = `${a} ${b}`;
+    const wording = [a, b].map((id) => Object.assign(document.createElement("p"), { className: "same", textContent: sheet.rules.find((r) => r.id === id).rule }));
+    const answer = (value, label) => choice(key, label, same.get(key) === value, () => { same.set(key, value); });
+    return question(["Do these two rules mean the same thing?", ...wording], answer(true, "Yes, the same"), answer(false, "No, different"));
+  }
+
+  function show() {
+    const rule = sheet.rules[page];
+    const gaps = sheet.rules.flatMap(({ id }, i) => (decided().filter((v) => v.ruleId === id).length < sheet.cases.length ? [i + 1] : []));
+    $("place").textContent = rule ? `Rule ${page + 1} of ${sheet.rules.length}`
+      : gaps.length ? `Last page. Go back to finish rule ${gaps.join(", ")}` : "Last page";
+    $("rule").textContent = rule ? rule.rule : "Compare the rules";
+    $("questions").replaceChildren(...(rule ? sheet.cases.map((c) => caseQuestion(rule.id, c)) : sheet.pairs.map(pairQuestion)));
+    $("back").disabled = page === 0;
+    $("next").disabled = page === sheet.rules.length;
+    showStatus(true);
+  }
+  const go = (step) => { page += step; show(); document.querySelector(".bar").previousElementSibling.open = false; scrollTo(0, 0); };
+  $("back").onclick = () => go(-1);
+  $("next").onclick = () => go(1);
+  show();
+</script>
+</html>

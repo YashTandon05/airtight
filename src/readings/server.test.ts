@@ -1,0 +1,94 @@
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { afterEach, beforeEach, expect, test } from "vitest";
+import practice from "../../puzzles/practice-umbrellas.json" with { type: "json" };
+import { puzzleSchema } from "../game/puzzle.ts";
+import { createReadingServer } from "./server.ts";
+
+const puzzle = puzzleSchema.parse(practice);
+const ruleSet = {
+  puzzleId: "practice-umbrellas",
+  rules: [
+    { id: "r01", rule: "Bring umbrellas back dry.", covers: "Private reason one" },
+    { id: "r02", rule: puzzle.winning.rule, covers: "Private reason two" },
+  ],
+  pairs: [["r01", "r02"] as [string, string]],
+};
+
+let folder: string;
+let stop: () => Promise<unknown>;
+
+beforeEach(() => void (folder = mkdtempSync(join(tmpdir(), "readings-"))));
+afterEach(async () => {
+  await stop();
+  rmSync(folder, { recursive: true });
+});
+
+async function open() {
+  const server = createReadingServer({ puzzle, ruleSet, file: join(folder, "new", "reader-1.json"), reader: "reader-1", seenBefore: "Nothing" });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  stop = () => new Promise((resolve) => server.close(resolve));
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  return {
+    get: (path: string) => fetch(origin + path),
+    save: (body: string) => fetch(`${origin}/decisions`, { method: "PUT", body }),
+  };
+}
+
+test("the reader gets the setting, situations and exact rules, without the goal, targets or fixed readings", async () => {
+  const { get } = await open();
+  const sheet = await (await get("/sheet")).json();
+  expect(Object.keys(sheet).toSorted()).toEqual(["cases", "decisions", "pairs", "rules", "setting"]);
+  expect(sheet.setting).toBe("A café keeps six spare umbrellas by the door. Anyone caught in the rain can use one.");
+  expect(sheet.cases).toHaveLength(10);
+  expect(sheet.cases[0]).toEqual({ id: "u01", situation: "Mia takes an umbrella and keeps it at home for good." });
+  expect(sheet.rules).toEqual([
+    { id: "r01", rule: "Bring umbrellas back dry." },
+    { id: "r02", rule: "Take up to two umbrellas. Bring back every umbrella you take by the next evening." },
+  ]);
+  expect(sheet.decisions).toEqual({ verdicts: [], pairs: [] });
+});
+
+test("saved decisions come back after closing and reopening the page's server", async () => {
+  const decisions = {
+    verdicts: [
+      { ruleId: "r01", caseId: "u01", verdict: "banned" },
+      { ruleId: "r01", caseId: "u02", verdict: "allowed", unsure: true, note: "Was it wet?" },
+    ],
+    pairs: [{ ruleIds: ["r01", "r02"], sameMeaning: false }],
+  };
+  expect((await (await open()).save(JSON.stringify(decisions))).status).toBe(204);
+  await stop();
+  const sheet = await (await (await open()).get("/sheet")).json();
+  expect(sheet.decisions).toEqual(decisions);
+});
+
+test("the saved record says who read, what they had seen and that it is development evidence", async () => {
+  const { save } = await open();
+  await save(JSON.stringify({ verdicts: [], pairs: [] }));
+  expect(JSON.parse(readFileSync(join(folder, "new", "reader-1.json"), "utf8"))).toMatchObject({
+    puzzleId: "practice-umbrellas",
+    reader: "reader-1",
+    stage: "development",
+    seenBefore: "Nothing",
+  });
+});
+
+test.each(["", "{}", '{"verdicts":[{"ruleId":"r01","caseId":"u01","verdict":"maybe"}],"pairs":[]}'])(
+  "the invalid save %j is refused and keeps earlier decisions",
+  async (body) => {
+    const { get, save } = await open();
+    const earlier = { verdicts: [{ ruleId: "r01", caseId: "u01", verdict: "banned" }], pairs: [] };
+    await save(JSON.stringify(earlier));
+    expect((await save(body)).status).toBe(400);
+    expect((await (await get("/sheet")).json()).decisions).toEqual(earlier);
+  },
+);
+
+test("the home page is HTML and other paths don't exist", async () => {
+  const { get } = await open();
+  expect((await get("/")).headers.get("content-type")).toBe("text/html; charset=utf-8");
+  expect((await get("/private/puzzles/office-fridge.json")).status).toBe(404);
+});

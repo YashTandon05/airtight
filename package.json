@@ -12,7 +12,9 @@
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "check:private": "node scripts/check-private.ts",
-    "test:build": "next build && vitest run --config vitest.build.config.ts"
+    "test:build": "next build && vitest run --config vitest.build.config.ts",
+    "read": "node scripts/read.ts",
+    "check:readings": "node scripts/check-readings.ts"
   },
   "dependencies": {
     "next": "^16.5.3",
