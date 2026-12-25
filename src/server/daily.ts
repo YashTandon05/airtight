@@ -2,12 +2,13 @@ import type { Puzzle } from "../game/puzzle.ts";
 import { loadPuzzle } from "./load-puzzle.ts";
 import type { Connection } from "./postgres.ts";
 
-export type DailyGame = { id: string; pack: Puzzle };
+export type DailyGame = { id: string; judgeVersion: string; pack: Puzzle };
 const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
 
 export async function dailyGame(db: Connection, day = pacific.format(new Date())): Promise<DailyGame | undefined> {
   const { rows } = await db.query<DailyGame>(
-    "select g.id, p.pack from daily_games g join puzzles p on p.id = g.puzzle_id where g.day = $1",
+    `select g.id, g.judge_version as "judgeVersion", p.pack
+       from daily_games g join puzzles p on p.id = g.puzzle_id where g.day = $1`,
     [day],
   );
   return rows[0];

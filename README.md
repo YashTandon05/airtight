@@ -8,7 +8,7 @@ Airtight is a daily puzzle game about finding gaps like that one. You have three
 
 Play without an account. This browser remembers your progress. While you can still revise, you see up to two examples with reasons. One shows what slipped through and the other shows what your rule blocked by mistake.
 
-Local play uses fixed readings. Only an exact match can earn a score. Refresh the page to resume that day’s game. A different browser starts fresh. Everyone gets a new game at midnight Pacific time.
+Local play uses fixed readings. Only an exact match can earn a score. If a reply gets lost, choose **Retry submission** to recover it without spending another try. Deliberately submitting the same words again uses another try. Refresh to resume that day’s game. A different browser starts fresh. Everyone gets a new game at midnight Pacific time.
 
 Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Sharing and live AI judging are still planned.
 
@@ -30,6 +30,7 @@ To practice in a checkout that also has a private puzzle, start a separate sessi
 1. In **Your rule**, type `Borrow one umbrella.` on the practice puzzle. The editor highlights the banned word and counts three words.
 2. Choose the second rule under **Load an example**, then **Submit rule**. It scores 7/10. Read one reason for each kind of miss.
 3. Refresh. Two tries remain. A private window with separate cookies starts with three. Changing the example to unrecognized wording earns no score and costs no try.
+4. Submit the second example again in the original window. Your scores are 7 and 7 with one try left. The same example in the private window earns 7 with two tries left.
 
 ## Finish the practice puzzle
 
@@ -42,7 +43,7 @@ Choose **Reveal a verified 10/10 rule** to see one way to match all ten targets.
 
 ## Storage and checks
 
-By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. For a separate Postgres server, apply [the schema](src/server/schema.sql), put its connection string in `DATABASE_URL` in `.env.local`, then start Next.js. Reapply the schema to an existing installation to add new tables. The first visit pins the puzzle for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, apply the schema and put its connection string in `DATABASE_URL` in `.env.local` before starting Next.js. Reapply the schema when upgrading an existing database. It keeps previous scores and marks existing fixed judgments as `fixed-v1`. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
 
 `npm run check` runs everything below, and CI runs it on every push. `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions and finishes. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI also runs `npm test` against a real Postgres server. To do the same, set `TEST_DATABASE_URL` to any Postgres server. Each test file works in a temporary schema of its own.
 

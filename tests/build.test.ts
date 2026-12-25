@@ -65,10 +65,10 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     const cookie = setCookie!.split(";")[0];
     const gameId = (await firstPage.text()).match(/name="gameId"[^>]*value="([a-f0-9-]+)"/)?.[1];
     expect(gameId).toBeDefined();
-    const submit = (rule: string) => fetch(`${origin}/api/tries`, {
+    const submit = (rule: string, submissionId = crypto.randomUUID()) => fetch(`${origin}/api/tries`, {
       method: "POST",
       headers: { origin, cookie, "Content-Type": "application/json" },
-      body: JSON.stringify({ gameId, rule }),
+      body: JSON.stringify({ gameId, submissionId, rule }),
     });
     const refresh = async () => (await fetch(origin, { headers: { cookie } })).text();
     return { submit, refresh };
@@ -103,6 +103,27 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     expect(html.includes("Reveal a verified 10/10 rule")).toBe(true);
     expect(findSecrets(puzzle, html).filter((label) => label.startsWith("case "))).toHaveLength(10);
     expect(findSecrets(puzzle, page)).not.toContain("winning rule");
+  });
+
+  test.runIf(file === PRACTICE_PUZZLE)("concurrent deliveries and a lost final reply recover the same tries", async () => {
+    const { submit, refresh } = await newBrowser();
+    const rule = puzzle.examples[1].rule;
+    const first = crypto.randomUUID();
+    const replies = await Promise.all([submit(rule, first), submit(rule, first)]);
+    expect(replies.map(({ status }) => status)).toEqual([200, 200]);
+    expect(await replies[0].json()).toEqual(await replies[1].json());
+    expect((await refresh()).includes("2 tries left")).toBe(true);
+
+    const second = crypto.randomUUID();
+    await submit(rule, second);
+    const recovered = await (await submit(rule, second)).json();
+    expect(recovered).toMatchObject({ triesLeft: 1, history: [{ score: 7 }, { score: 7 }] });
+    const last = crypto.randomUUID();
+    const finished = await (await submit(rule, last)).json();
+    expect(finished.finish.cases).toHaveLength(10);
+    expect(await (await submit(rule, last)).json()).toEqual(finished);
+    expect((await submit(rule)).status).toBe(409);
+    expect((await refresh()).includes("Best score 7/10")).toBe(true);
   });
 
   test.runIf(file === PRACTICE_PUZZLE)("a new browser can recover both first submissions from concurrent tabs", async () => {

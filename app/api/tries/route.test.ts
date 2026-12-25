@@ -3,6 +3,7 @@ import { NextRequest } from "next/server";
 import { expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../../../src/server/game.ts";
+import { transaction } from "../../../src/server/postgres.ts";
 import { POST as demo } from "../demo/route.ts";
 import { POST } from "./route.ts";
 
@@ -10,7 +11,7 @@ const origin = "http://localhost";
 const rule = "Take only one umbrella. Never give or sell it to anyone.";
 
 function submit(gameId: string, wording: string, guest: string = randomUUID()) {
-  return play(gameId, guest, { rule: wording });
+  return play(gameId, guest, { submissionId: randomUUID(), rule: wording });
 }
 
 function play(gameId: string, guest: string, action: object) {
@@ -45,6 +46,131 @@ test("a guest scores 7, resumes with two tries and gets only one miss each way",
   expect(await response.json()).toEqual(progress);
   expect((await openGame(guest)).progress).toEqual(progress);
   expect((await openGame()).progress).toEqual({ triesLeft: 3, history: [] });
+});
+
+test("a lost reply costs no extra try, even for a deliberate repeat of the same rule", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openGame(guest);
+  const first = { submissionId: randomUUID(), rule };
+  const repeat = { submissionId: randomUUID(), rule };
+
+  await play(gameId, guest, first);
+  const recovered = await (await play(gameId, guest, first)).json();
+  expect(recovered).toMatchObject({ triesLeft: 2, history: [{ score: 7, rule }] });
+
+  await play(gameId, guest, repeat);
+  const twice = await (await play(gameId, guest, repeat)).json();
+  expect(twice).toEqual({ triesLeft: 1, history: [recovered.history[0], recovered.history[0]] });
+  expect((await openGame(guest)).progress).toEqual(twice);
+});
+
+test("a submission ID cannot change rules or recover a different guest's score", async () => {
+  const { gameId } = await openGame();
+  const guest = randomUUID();
+  const other = randomUUID();
+  const action = { submissionId: randomUUID(), rule };
+  const first = await (await play(gameId, guest, action)).json();
+  expect((await play(gameId, guest, { ...action, rule: practice.winning.rule })).status).toBe(409);
+  const conflict = await play(gameId, other, action);
+  expect(conflict.status).toBe(409);
+  expect(await conflict.json()).toEqual({ error: expect.any(String) });
+  expect((await openGame(guest)).progress).toEqual(first);
+  expect((await openGame(other)).progress).toEqual({ triesLeft: 3, history: [] });
+});
+
+// Vary the fixed reader's answer without changing the sealed cases or consulting a model.
+async function setExamples(examples: typeof practice.examples) {
+  await transaction((db) => db.query("update puzzles set pack = $1 where id = $2", [
+    { ...practice, examples }, practice.id,
+  ]));
+}
+
+test("another guest's submission ID cannot establish a judgment for new wording", async ({ onTestFinished }) => {
+  const { gameId } = await openGame();
+  const submissionId = randomUUID();
+  expect((await play(gameId, randomUUID(), { submissionId, rule })).status).toBe(200);
+
+  const wording = "Take no more than one umbrella. Never sell it or give it away.";
+  const [five, seven] = practice.examples;
+  onTestFinished(() => setExamples(practice.examples));
+  await setExamples([{ ...five, rule: wording }]);
+  const other = randomUUID();
+  expect((await play(gameId, other, { submissionId, rule: wording })).status).toBe(409);
+  await setExamples([{ ...seven, rule: wording }]);
+  const accepted = await (await submit(gameId, wording, other)).json();
+  expect(accepted).toMatchObject({ triesLeft: 2, history: [{ score: 7, rule: wording }] });
+});
+
+test("simultaneous guests share the first ten verdicts but keep separate histories", async ({ onTestFinished }) => {
+  const { gameId } = await openGame();
+  const alex = randomUUID();
+  const bea = randomUUID();
+  const wording = "Take at most one umbrella. Never give or sell it.";
+  const [five, seven] = practice.examples;
+  onTestFinished(() => setExamples(practice.examples));
+  await setExamples([{ ...seven, rule: wording }]);
+
+  const replies = await Promise.all([submit(gameId, wording, alex), submit(gameId, wording, bea)]);
+  const first = await replies[0].json();
+  expect(first).toMatchObject({ triesLeft: 2, history: [{ score: 7, rule: wording }] });
+  expect(await replies[1].json()).toEqual(first);
+
+  // A fresh reading would now score 5. Only a paraphrase should get that reading.
+  const paraphrase = "Take one umbrella at most. Never sell it or give it away.";
+  await setExamples([{ ...five, rule: wording }, { ...seven, rule: paraphrase, judgment: five.judgment }]);
+  const repeat = await (await submit(gameId, wording, alex)).json();
+  expect(repeat).toEqual({ triesLeft: 1, history: [first.history[0], first.history[0]] });
+  expect((await openGame(bea)).progress).toEqual(first);
+
+  const finish = { confirmGiveUp: true };
+  const a = await (await play(gameId, alex, finish)).json();
+  const b = await (await play(gameId, bea, finish)).json();
+  expect(a.finish.cases).toHaveLength(10);
+  expect(b.finish.cases).toEqual(a.finish.cases);
+  const fresh = await (await submit(gameId, paraphrase)).json();
+  expect(fresh.history).toMatchObject([{ score: 5, rule: paraphrase }]);
+});
+
+test("a different judge version or Pacific date needs a fresh reading", async ({ onTestFinished }) => {
+  vi.setSystemTime(new Date("2026-07-05T06:59:59Z"));
+  onTestFinished(async () => {
+    vi.useRealTimers();
+    await setExamples(practice.examples);
+  });
+  const { gameId } = await openGame();
+  const [five, seven, nine] = practice.examples;
+  await setExamples([seven]);
+  expect((await (await submit(gameId, rule)).json()).history).toMatchObject([{ score: 7 }]);
+
+  // Change only the version in this fixture. Play pins one version for the entire day.
+  await transaction((db) => db.query("update daily_games set judge_version = 'fixed-v2' where id = $1", [gameId]));
+  await setExamples([{ ...five, rule }]);
+  expect((await (await submit(gameId, rule)).json()).history).toMatchObject([{ score: 5 }]);
+
+  vi.setSystemTime(new Date("2026-07-05T07:00:00Z"));
+  const tomorrow = await openGame();
+  await setExamples([{ ...nine, rule }]);
+  expect((await (await submit(tomorrow.gameId, rule)).json()).history).toMatchObject([{ score: 9 }]);
+});
+
+test("nine verdicts spend no try and leave the next guest free to get a complete judgment", async ({ onTestFinished }) => {
+  const guest = randomUUID();
+  const { gameId } = await openGame();
+  const wording = "Never sell or give away an umbrella. Take only one.";
+  const seven = { ...practice.examples[1], rule: wording };
+  const action = { submissionId: randomUUID(), rule: wording };
+  const before = await (await submit(gameId, practice.examples[0].rule, guest)).json();
+  onTestFinished(() => setExamples(practice.examples));
+  await setExamples([{ ...seven, judgment: { verdicts: seven.judgment.verdicts.slice(0, 9) } }]);
+  expect((await play(gameId, guest, action)).status).toBe(503);
+  expect((await openGame(guest)).progress).toEqual(before);
+
+  await setExamples([seven]);
+  const other = await (await submit(gameId, wording)).json();
+  expect(other).toMatchObject({ triesLeft: 2, history: [{ score: 7 }] });
+  await setExamples([]);
+  const retry = await (await play(gameId, guest, action)).json();
+  expect(retry).toEqual({ triesLeft: 1, history: [...before.history, ...other.history] });
 });
 
 test("allowing everything then banning everything exposes only two cases across both tries", async () => {
@@ -102,7 +228,8 @@ test("bypassing the editor cannot submit a banned, unsafe or over-limit rule", a
 
 test("only a small same-origin JSON request can spend a try", async () => {
   const { gameId } = await openGame();
-  const body = JSON.stringify({ gameId, rule: "Take as many umbrellas as you like." });
+  const submission = { gameId, submissionId: randomUUID(), rule };
+  const body = JSON.stringify(submission);
   const post = (text: string, headers = {}) => POST(new NextRequest(`${origin}/api/tries`, {
     method: "POST",
     headers: { origin, "content-type": "application/json", cookie: `airtight-guest=${randomUUID()}`, ...headers },
@@ -113,7 +240,9 @@ test("only a small same-origin JSON request can spend a try", async () => {
   expect((await post(body.padEnd(4096))).status).toBe(413);
   expect((await post(body, { cookie: "" })).status).toBe(400);
   expect((await post(body, { cookie: "airtight-guest=invalid" })).status).toBe(400);
-  expect((await post(JSON.stringify({ gameId, rule, score: 10 }))).status).toBe(400);
+  expect((await post(JSON.stringify({ ...submission, score: 10 }))).status).toBe(400);
+  expect((await post(JSON.stringify({ gameId, rule }))).status).toBe(400);
+  expect((await post(JSON.stringify({ ...submission, submissionId: "invalid" }))).status).toBe(400);
   for (const malformed of ["", "{", "null", "{}", '{"rule":4}', '{"gameId":"yesterday","rule":"eat"}']) {
     expect((await post(malformed)).status).toBe(400);
   }
@@ -124,9 +253,10 @@ test("a repeated puzzle gets a fresh game at Pacific midnight and refuses the st
     vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
     const guest = randomUUID();
     const previous = await openGame(guest);
-    expect((await submit(previous.gameId, rule, guest)).status).toBe(200);
+    const action = { submissionId: randomUUID(), rule };
+    expect((await play(previous.gameId, guest, action)).status).toBe(200);
     vi.setSystemTime(new Date("2026-07-02T07:00:00Z"));
-    expect((await submit(previous.gameId, rule, guest)).status).toBe(409);
+    expect((await play(previous.gameId, guest, action)).status).toBe(409);
     const today = await openGame(guest);
     expect(today.gameId).not.toBe(previous.gameId);
     expect(today.title).toBe(previous.title);
@@ -154,6 +284,32 @@ test("another guest can score the same rule and only complete scores spend their
   expect(progress.triesLeft).toBe(0);
   const other = await openGame(first);
   expect(other.progress.triesLeft).toBe(2);
+});
+
+test("two submissions and a surrender competing for the last try persist only one finish", async () => {
+  const { gameId } = await openGame();
+  const [five, seven, nine, ban] = practice.examples;
+  for (const i of [0, 1, 2]) {
+    const actions = [
+      { submissionId: randomUUID(), rule: nine.rule },
+      { submissionId: randomUUID(), rule: ban.rule },
+      { confirmGiveUp: true },
+    ];
+    const guest = randomUUID();
+    await submit(gameId, five.rule, guest);
+    await submit(gameId, seven.rule, guest);
+    const attempts = actions.slice(i).concat(actions.slice(0, i));
+    const replies = await Promise.all(attempts.map((action) => play(gameId, guest, action)));
+    expect(replies.map(({ status }) => status).sort()).toEqual([200, 409, 409]);
+    const winner = replies.findIndex((reply) => reply.ok);
+    const lastRule = attempts[winner].rule;
+    const result = await replies[winner].json();
+    const history = [{ rule: five.rule, score: 5 }, { rule: seven.rule, score: 7 }];
+    if (lastRule) history.push({ rule: lastRule, score: lastRule === nine.rule ? 9 : 5 });
+    expect(result).toMatchObject({ triesLeft: 0, history, finish: { bestIndex: lastRule === nine.rule ? 2 : 1 } });
+    expect((await submit(gameId, rule, guest)).status).toBe(409);
+    expect((await openGame(guest)).progress).toEqual(result);
+  }
 });
 
 test("a perfect score reveals ten matches and a later loophole cannot change the result", async () => {
