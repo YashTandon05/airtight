@@ -9,7 +9,7 @@ import { createReadingServer } from "./server.ts";
 
 const puzzle = puzzleSchema.parse(practice);
 const ruleSet = {
-  puzzleId: "practice-umbrellas",
+  puzzleId: puzzle.id,
   rules: [
     { id: "r01", rule: "Bring umbrellas back dry.", covers: "Private reason one" },
     { id: "r02", rule: puzzle.winning.rule, covers: "Private reason two" },
@@ -69,7 +69,7 @@ test("the saved record says who read, what they had seen and that it is developm
   const { save } = await open();
   await save(JSON.stringify({ verdicts: [], pairs: [] }));
   expect(JSON.parse(readFileSync(join(folder, "new", "reader-1.json"), "utf8"))).toMatchObject({
-    puzzleId: "practice-umbrellas",
+    puzzleId: puzzle.id,
     reader: "reader-1",
     stage: "development",
     seenBefore: "Nothing",

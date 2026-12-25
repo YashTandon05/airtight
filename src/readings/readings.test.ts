@@ -9,7 +9,7 @@ const caseIds = ["u01", "u02", "u03", "u04", "u05", "u06", "u07", "u08", "u09", 
 
 function ruleSet() {
   return ruleSetSchema.parse({
-    puzzleId: "practice-umbrellas",
+    puzzleId: puzzle.id,
     rules: ruleIds.map((id) => ({ id, rule: id === "r10" ? puzzle.winning.rule : `Rule ${id}`, covers: "Made up" })),
     pairs: [["r03", "r08"]],
   });
@@ -17,7 +17,7 @@ function ruleSet() {
 
 function completeReadings() {
   return readingsSchema.parse({
-    puzzleId: "practice-umbrellas",
+    puzzleId: puzzle.id,
     reader: "reader-1",
     stage: "development",
     seenBefore: "Nothing",
