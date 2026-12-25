@@ -12,6 +12,7 @@ Each item belongs to the numbered first-build tickets below. When completing tho
 - [ ] **03–05** Show one submission from browser to server to Postgres in a small diagram. Explain why a delivery retry, deliberate repeat and second guest produce different histories. Link the tests that prove it.
   - Ticket 03 covers [saving a try](#saving-a-try) and [resuming in one browser](../tests/build.test.ts). Ticket 04 covers [finishing and revealing cases](#finishing-and-revealing-cases). Ticket 05 still needs to prove that a delivery retry recovers the original submission while a deliberate repeat creates a new one.
 - [ ] **08–10** Run offline tests and typechecking in CI without production secrets. Link a passing run showing the three-cent race, uncertain billing, incomplete verdicts and a late score across Pacific midnight.
+  - Ticket 08 covers [the three-cent race and uncertain billing](#holding-the-20-cap). Still to do are the link to a passing CI run, incomplete verdicts (ticket 09) and the late score (ticket 10).
 
 ### Saving a try
 
@@ -44,6 +45,20 @@ A deliberate repeat should add a try. A delivery retry should recover the origin
 [Try the public practice puzzle](../README.md#finish-the-practice-puzzle). The [game checks](../app/api/tries/route.test.ts) cover limited feedback, all three ways to finish, rejected submissions after finishing and who can reveal the verified example. The [production checks](../tests/build.test.ts) verify that a refresh after 5, 9 and 7 shows all ten cases for try 2 while the example stays out of the response.
 
 The [server](../src/server/game.ts) reads the verdicts from the judgment that earned the best score. It uses the first tied best rule for the case list. Confirming surrender takes the same guest lock as scoring a try. Canceling sends no request. The example requires a separate request from a browser that finished today’s puzzle, and the server checks its score against all ten targets before sending the wording.
+
+### Holding the $20 cap
+
+Testing has $5 and play has $15. Neither resets or borrows from the other. Before a paid call goes out, the [spending guard](../src/server/spending.ts) commits the most it could cost to a [ledger in Postgres](../src/server/schema.sql). Nothing is sent if the call is too large, its price is unknown, the ledger is missing or the money isn't there.
+
+| What happens | What the ledger counts |
+| --- | --- |
+| Two 2¢ requests arrive with 3¢ left | One is sent. The other is refused before it reaches the provider. |
+| The provider reports usage, even for a failed call | The actual cost, once |
+| The call times out or reports no usage | The full reservation, until someone records the bill |
+| The caller retries | A second reservation. If it doesn't fit, nothing is sent. |
+| The server restarts after midnight Pacific | Everything spent or reserved so far |
+
+The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. On PostgreSQL 17 the repeated race fails without the lock. These are rehearsals. No model has been called and no money spent.
 
 ## Inspect the AI engineering
 

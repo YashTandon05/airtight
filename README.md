@@ -42,9 +42,15 @@ Choose **Reveal a verified 10/10 rule** to see one way to match all ten targets.
 
 ## Storage and checks
 
-By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. For a separate Postgres server, apply [the schema](src/server/schema.sql), put its connection string in `DATABASE_URL` in `.env.local`, then start Next.js. Reapply the schema to an existing installation to add the `surrenders` table. The first visit pins the puzzle for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. For a separate Postgres server, apply [the schema](src/server/schema.sql), put its connection string in `DATABASE_URL` in `.env.local`, then start Next.js. Reapply the schema to an existing installation to add new tables. The first visit pins the puzzle for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
 
-`npm run check` runs everything below, and CI runs it on every push. `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions and finishes. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Tests use isolated in-memory Postgres databases.
+`npm run check` runs everything below, and CI runs it on every push. `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions and finishes. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI also runs `npm test` against a real Postgres server. To do the same, set `TEST_DATABASE_URL` to any Postgres server. Each test file works in a temporary schema of its own.
+
+### The $20 cap
+
+Nothing makes a paid call yet. The [spending guard](src/server/spending.ts) is ready for when something does, and [its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/portfolio.md#holding-the-20-cap).
+
+A new database has no ledger, and without one every paid call is refused. Before the first paid call, run `insert into ledger default values;` on the database that testing and play will share. Do this once for the whole project, because a ledger in a second database would allow another $20.
 
 ## Start here
 

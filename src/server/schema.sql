@@ -39,3 +39,23 @@ create table if not exists scored_tries (
   allowed_in_error jsonb,
   banned_in_error jsonb
 );
+
+-- One row, inserted by hand once for the whole project. Without it no paid call
+-- starts, so an empty or replaced database can't quietly grant another $20.
+create table if not exists ledger (
+  only_row boolean primary key default true check (only_row),
+  opened_at timestamptz not null default now()
+);
+
+-- Amounts are millionths of a dollar. Prices are dollars per million tokens.
+-- A null charge means the bill is unknown and the full reservation still counts.
+create table if not exists paid_calls (
+  id uuid primary key default gen_random_uuid(),
+  allowance text not null check (allowance in ('testing', 'play')),
+  model text not null,
+  input_price double precision not null,
+  output_price double precision not null,
+  reserved bigint not null check (reserved > 0),
+  charged bigint check (charged >= 0),
+  reserved_at timestamptz not null default now()
+);
