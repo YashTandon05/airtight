@@ -4,7 +4,7 @@
 
 **Blocked by:** 01 Replay one office fridge rule
 
-**Status:** ready-for-human
+**Status:** done
 
 ## Acceptance criteria
 

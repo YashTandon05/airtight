@@ -1,0 +1,3 @@
+#!/bin/sh
+# This repository is public. Refuse to push private puzzle or reading text.
+exec npm run --silent check:private

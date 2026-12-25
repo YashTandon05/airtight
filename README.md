@@ -44,7 +44,7 @@ Choose **Reveal a verified 10/10 rule** to see one way to match all ten targets.
 
 By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. For a separate Postgres server, apply [the schema](src/server/schema.sql), put its connection string in `DATABASE_URL` in `.env.local`, then start Next.js. Reapply the schema to an existing installation to add the `surrenders` table. The first visit pins the puzzle for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
 
-`npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions and finishes. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Tests use isolated in-memory Postgres databases.
+`npm run check` runs everything below, and CI runs it on every push. `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions and finishes. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Tests use isolated in-memory Postgres databases.
 
 ## Start here
 

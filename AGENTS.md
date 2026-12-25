@@ -6,7 +6,11 @@ Track work in local Markdown under `.scratch/`. See `docs/agents/issue-tracker.m
 
 ### Triage labels
 
-Use the five default triage labels. See `docs/agents/triage-labels.md`.
+Use the labels in `docs/agents/triage-labels.md`.
+
+### Parallel work
+
+Build each ticket in its own Git worktree and branch. Run `git status` first: uncommitted changes you didn't make belong to another thread. The ignored `private/` folder stays in the main checkout, and the app and scripts find it from any worktree.
 
 ### Domain docs
 

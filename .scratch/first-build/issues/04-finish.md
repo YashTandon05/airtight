@@ -4,7 +4,7 @@
 
 **Blocked by:** 03 Submit and resume a first try
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Acceptance criteria
 
