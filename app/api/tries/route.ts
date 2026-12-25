@@ -41,6 +41,6 @@ export async function POST(request: NextRequest) {
   const guest = readGuest(request.cookies);
   if (!guest) return refuse(400, "Allow cookies and refresh the puzzle before submitting.");
   const result = await playGame(guest, input.data);
-  if (result.error !== undefined) return refuse(result.status, result.error);
+  if ("error" in result) return refuse(result.status, result.error);
   return NextResponse.json(result.data, { headers: { "Cache-Control": "private, no-store" } });
 }

@@ -27,9 +27,14 @@ create table if not exists judgments (
   id uuid primary key default gen_random_uuid(),
   game_id uuid not null references daily_games,
   rule text not null,
-  answer jsonb not null,
-  unique (game_id, rule)
+  answer jsonb not null
 );
+
+-- Existing judgments all came from fixed-v1. Require the pinned version on new writes.
+alter table judgments add column if not exists judge_version text not null default 'fixed-v1';
+alter table judgments alter column judge_version drop default;
+alter table judgments drop constraint if exists judgments_game_id_rule_key;
+create unique index if not exists judgment_per_rule on judgments (game_id, judge_version, rule);
 
 create table if not exists scored_tries (
   id bigint generated always as identity primary key,

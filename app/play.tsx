@@ -19,6 +19,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
   const [rule, setRule] = useState("");
   const [example, setExample] = useState<string>();
   const [pending, setPending] = useState<PlayRequest>();
+  const [retryId, setRetryId] = useState<string>();
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const result = useRef<HTMLElement>(null);
@@ -33,6 +34,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
 
   function edit(text: string) {
     setRule(text);
+    setRetryId(undefined);
     setError("");
   }
 
@@ -47,11 +49,23 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
         body: JSON.stringify(action),
       });
       const data = await response.json();
-      if (!response.ok) return setError(data.error);
+      if (!response.ok) {
+        // A gateway can time out after the server has committed the try.
+        if ("rule" in action) {
+          const uncertain = response.status === 408 || response.status >= 500;
+          setRetryId(uncertain ? action.submissionId : undefined);
+        }
+        if (typeof data.error !== "string") throw new Error("Missing error message");
+        return setError(data.error);
+      }
       if ("revealExample" in action) return setExample(data.rule);
       setProgress(data);
       edit("");
     } catch {
+      if ("rule" in action) {
+        setRetryId(action.submissionId);
+        return setError("Couldn’t confirm your score. Retry this submission without using an extra try.");
+      }
       setError("revealExample" in action
         ? "Couldn’t load the example. Try again."
         : "Couldn’t confirm your result. Refresh to check your tries.");
@@ -90,7 +104,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
       </div>
       <form method="post" onSubmit={(event) => {
         event.preventDefault();
-        if (!problem) void play({ gameId, rule });
+        if (!problem) void play({ gameId, rule, submissionId: retryId ?? crypto.randomUUID() });
       }}>
         <input type="hidden" name="gameId" value={gameId} />
         <div className="editor">
@@ -117,7 +131,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
             {examples.map((example) => <option key={example.id} value={example.rule}>{example.rule}</option>)}
           </select>
           <button type="submit" disabled={!!pending || !!problem}>
-            {pending && "rule" in pending ? "Scoring…" : "Submit rule"}
+            {pending && "rule" in pending ? "Scoring…" : retryId ? "Retry submission" : "Submit rule"}
           </button>
         </div>
         <p id="problem" role="status" className="warning">{error || (rule && problem)}</p>
