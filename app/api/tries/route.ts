@@ -1,9 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { z } from "zod";
-import { submitRule } from "../../../src/server/game.ts";
+import { playGame, playRequest } from "../../../src/server/game.ts";
 import { readGuest } from "../../../src/server/guest.ts";
-
-const submission = z.strictObject({ gameId: z.uuidv4(), rule: z.string() });
 
 function refuse(status: number, error: string) {
   return NextResponse.json({ error }, { status });
@@ -39,12 +36,11 @@ export async function POST(request: NextRequest) {
   } catch {
     return refuse(400, "Invalid submission.");
   }
-  const input = submission.safeParse(body);
-  if (!input.success) return refuse(400, "Submit a rule for today's puzzle.");
-  const { gameId, rule } = input.data;
+  const input = playRequest.safeParse(body);
+  if (!input.success) return refuse(400, "Invalid request for today's puzzle.");
   const guest = readGuest(request.cookies);
   if (!guest) return refuse(400, "Allow cookies and refresh the puzzle before submitting.");
-  const result = await submitRule(gameId, rule, guest);
+  const result = await playGame(guest, input.data);
   if (result.error !== undefined) return refuse(result.status, result.error);
-  return NextResponse.json(result.progress, { headers: { "Cache-Control": "private, no-store" } });
+  return NextResponse.json(result.data, { headers: { "Cache-Control": "private, no-store" } });
 }

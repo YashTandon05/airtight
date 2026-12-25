@@ -55,6 +55,7 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     expect(page.includes("<textarea")).toBe(true);
     expect(page.includes("3 tries left")).toBe(true);
     expect(page.includes("fixed readings")).toBe(true);
+    expect(page.includes("Give up")).toBe(false);
   });
 
   async function newBrowser() {
@@ -80,6 +81,7 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     const resumed = await refresh();
     expect(resumed.includes("2 tries left")).toBe(true);
     expect(resumed.includes("7/10")).toBe(true);
+    expect(resumed.includes("Give up")).toBe(true);
     expect(findSecrets(puzzle, resumed)).toEqual([
       "case u01", "case u03", "reason u01 for example b", "reason u03 for example b",
       "reason u03 for example c", // Both examples use the same sentence for Ana.
@@ -87,6 +89,20 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     const fresh = await (await fetch(origin)).text();
     expect(fresh.includes("3 tries left")).toBe(true);
     expect(findSecrets(puzzle, fresh)).toEqual([]);
+  });
+
+  test.runIf(file === PRACTICE_PUZZLE)("refresh shows all ten cases for the best try and only offers the verified rule", async () => {
+    const { submit, refresh } = await newBrowser();
+    for (const index of [0, 2, 1]) expect((await submit(puzzle.examples[index].rule)).status).toBe(200);
+    const page = await refresh();
+    const html = page.split("<script>")[0];
+    expect(html.includes("<textarea")).toBe(false);
+    expect(html.includes("Give up")).toBe(false);
+    expect(html.includes("Best score 9/10")).toBe(true);
+    expect(html.includes("All ten cases for try 2")).toBe(true);
+    expect(html.includes("Reveal a verified 10/10 rule")).toBe(true);
+    expect(findSecrets(puzzle, html).filter((label) => label.startsWith("case "))).toHaveLength(10);
+    expect(findSecrets(puzzle, page)).not.toContain("winning rule");
   });
 
   test.runIf(file === PRACTICE_PUZZLE)("a new browser can recover both first submissions from concurrent tabs", async () => {

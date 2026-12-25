@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can submit a rule with a fixed reading and resume their daily puzzle. The demo remains separate. No live model has judged a rule and no live results have been measured.
+Guests can revise rules with fixed readings, finish their daily puzzle and inspect all ten cases for their best rule. The demo remains separate. No live model has judged a rule and no live results have been measured.
 
 Each item belongs to the numbered first-build tickets below. When completing those tickets, link the public evidence here and check the item only after someone can reproduce or inspect it. Update the project status above and in the README as the build progresses.
 
@@ -10,7 +10,7 @@ Each item belongs to the numbered first-build tickets below. When completing tho
   - Evidence: [how to run it](../README.md#run-the-demo), the [practice puzzle](../puzzles/practice-umbrellas.json), the [scoring tests](../src/game/score.test.ts) and the [build checks](../tests/build.test.ts). The second practice example scores 7/10 with one reason each way.
   - Verified on 2026-12-25 from an anonymous clone of commit `3b5e022`: the demo, `npm test` and `npm run test:build` all worked without credentials or the private puzzle.
 - [ ] **03–05** Show one submission from browser to server to Postgres in a small diagram. Explain why a delivery retry, deliberate repeat and second guest produce different histories. Link the tests that prove it.
-  - Ticket 03 covers [saving a try](#saving-a-try) and [resuming in one browser](../tests/build.test.ts). Still open are the finished view in 04 and proof that delivery retries and deliberate repeats use different submission identities in 05.
+  - Ticket 03 covers [saving a try](#saving-a-try) and [resuming in one browser](../tests/build.test.ts). Ticket 04 covers [finishing and revealing cases](#finishing-and-revealing-cases). Ticket 05 still needs to prove that a delivery retry recovers the original submission while a deliberate repeat creates a new one.
 - [ ] **08–10** Run offline tests and typechecking in CI without production secrets. Link a passing run showing the three-cent race, uncertain billing, incomplete verdicts and a late score across Pacific midnight.
 
 ### Saving a try
@@ -38,6 +38,12 @@ The browser and server run [the same rule checks](../src/game/rule.test.ts). The
 The [database](../src/server/schema.sql) gives the day's puzzle one judge version. Two guests can use the same judgment. Each scored try points to a separate submission, so each guest sees only their own history. The [submission tests](../app/api/tries/route.test.ts) cover these histories, malformed input, stale pages and the three-try limit. Opening the page [sets the guest cookie](../proxy.ts) so two tabs can submit at once and [restore both scores](../tests/build.test.ts). [Try it locally](../README.md#submit-and-resume-a-try).
 
 A deliberate repeat should add a try. A delivery retry should recover the original try. The server currently assigns the submission ID when saving a score, so after a lost reply, refresh to check the history before submitting again. Ticket 05 will let the browser identify a retry.
+
+### Finishing and revealing cases
+
+[Try the public practice puzzle](../README.md#finish-the-practice-puzzle). The [game checks](../app/api/tries/route.test.ts) cover limited feedback, all three ways to finish, rejected submissions after finishing and who can reveal the verified example. The [production checks](../tests/build.test.ts) verify that a refresh after 5, 9 and 7 shows all ten cases for try 2 while the example stays out of the response.
+
+The [server](../src/server/game.ts) reads the verdicts from the judgment that earned the best score. It uses the first tied best rule for the case list. Confirming surrender takes the same guest lock as scoring a try. Canceling sends no request. The example requires a separate request from a browser that finished today’s puzzle, and the server checks its score against all ten targets before sending the wording.
 
 ## Inspect the AI engineering
 

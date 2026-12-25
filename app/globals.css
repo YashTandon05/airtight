@@ -130,6 +130,7 @@ article p {
 
 .play {
   margin-top: 2rem;
+  scroll-margin-top: 1.5rem;
 }
 
 .row, .actions {
@@ -260,6 +261,95 @@ select {
   display: block;
   margin-top: 0.25rem;
   overflow-wrap: anywhere;
+}
+
+.give-up {
+  width: auto;
+  margin-top: 1rem;
+  color: var(--quiet);
+}
+
+dialog {
+  max-width: min(24rem, 80vw);
+  padding: 1.25rem;
+  background: var(--paper);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+}
+
+dialog::backdrop {
+  background: rgb(10 22 30 / 55%);
+}
+
+dialog p {
+  margin: 0.5rem 0 1.25rem;
+}
+
+.actions .secondary {
+  background: transparent;
+  color: var(--accent);
+}
+
+.scores {
+  list-style: none;
+  padding: 0;
+  margin: 1rem 0;
+}
+
+.scores li {
+  padding: 0.75rem 1rem;
+  border-radius: 0.5rem;
+}
+
+.scores .best {
+  background: var(--tint);
+}
+
+.scores p, .reveal p {
+  margin: 0.25rem 0 0;
+  overflow-wrap: anywhere;
+}
+
+.reveal {
+  margin-bottom: 2rem;
+}
+
+.reveal button {
+  color: var(--accent);
+  font-weight: 600;
+  text-align: center;
+}
+
+.cases {
+  padding-left: 1.75rem;
+  margin: 0.5rem 0;
+}
+
+.cases li {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+
+.cases li::marker, .comparison {
+  color: var(--accent);
+  font-size: 0.9375rem;
+  font-weight: 700;
+}
+
+.comparison {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.comparison span {
+  color: var(--ink);
+  font-weight: 400;
+}
+
+.cases .reason {
+  margin: 0.375rem 0 0;
 }
 
 @media (max-width: 27rem) {

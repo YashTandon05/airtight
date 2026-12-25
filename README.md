@@ -10,7 +10,7 @@ Play without an account. This browser remembers your progress. While you can sti
 
 Local play uses fixed readings. Only an exact match can earn a score. Refresh the page to resume that day’s game. A different browser starts fresh. Everyone gets a new game at midnight Pacific time.
 
-Surrender, the full case reveal, sharing and live AI judging are still planned.
+Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Sharing and live AI judging are still planned.
 
 ## Run the demo
 
@@ -23,15 +23,28 @@ npm run dev
 
 Open http://localhost:3000. A public clone shows the practice puzzle about café umbrellas. The office fridge puzzle stays private. Pick any rule under **Demo** to see its score without spending a try.
 
+To practice in a checkout that also has a private puzzle, start a separate session with `AIRTIGHT_PUZZLE_FILE=puzzles/practice-umbrellas.json`, `AIRTIGHT_PGDATA=memory://` and no `DATABASE_URL`. This keeps practice separate from the puzzle already saved for today.
+
 ## Submit and resume a try
 
 1. In **Your rule**, type `Borrow one umbrella.` on the practice puzzle. The editor highlights the banned word and counts three words.
 2. Choose the second rule under **Load an example**, then **Submit rule**. It scores 7/10. Read one reason for each kind of miss.
 3. Refresh. Two tries remain. A private window with separate cookies starts with three. Changing the example to unrecognized wording earns no score and costs no try.
 
-By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. For a separate Postgres server, apply [the schema](src/server/schema.sql) to an empty database, put its connection string in `DATABASE_URL` in `.env.local`, then start Next.js. The first visit pins the puzzle for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+## Finish the practice puzzle
 
-`npm test` checks the shared rule limits, scoring, puzzle authoring, demo and submissions. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume. Tests use isolated in-memory Postgres databases.
+Start with a fresh browser profile for each path. Use **Load an example** and **Submit rule** for each try.
+
+- Submit the first, third and second examples in that order. The scores are 5, 9 and 7. The game finishes at 9/10 and shows all ten cases for try 2.
+- Submit the fifth example for 6/10. Choose **Give up** and then **Cancel**. You still have two tries. Submit the sixth example for 8/10, choose **Give up** again and select **Finish now**. Refresh to see the same 8/10 result.
+
+Choose **Reveal a verified 10/10 rule** to see one way to match all ten targets. Try that wording in a fresh profile to finish on the first try.
+
+## Storage and checks
+
+By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. For a separate Postgres server, apply [the schema](src/server/schema.sql), put its connection string in `DATABASE_URL` in `.env.local`, then start Next.js. Reapply the schema to an existing installation to add the `surrenders` table. The first visit pins the puzzle for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+
+`npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions and finishes. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Tests use isolated in-memory Postgres databases.
 
 ## Start here
 

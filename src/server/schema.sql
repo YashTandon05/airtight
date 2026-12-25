@@ -17,6 +17,12 @@ create table if not exists submissions (
 );
 create index if not exists guest_history on submissions (game_id, guest_id);
 
+create table if not exists surrenders (
+  game_id uuid not null references daily_games,
+  guest_id uuid not null,
+  primary key (game_id, guest_id)
+);
+
 create table if not exists judgments (
   id uuid primary key default gen_random_uuid(),
   game_id uuid not null references daily_games,

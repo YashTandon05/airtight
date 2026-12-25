@@ -1,44 +1,83 @@
+import { z } from "zod";
+import { bestScore, type Progress, type ScoredTry } from "../game/progress.ts";
 import { checkRule } from "../game/rule.ts";
-import { scoreAnswer, type ScoreFeedback } from "../game/score.ts";
-import { dailyGame, openToday } from "./daily.ts";
+import { answerSchema, scoreAnswer } from "../game/score.ts";
+import { dailyGame, openToday, type DailyGame } from "./daily.ts";
 import { demoView } from "./demo.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
-type ScoredTry = { rule: string } & ScoreFeedback;
-export type Progress = { triesLeft: number; history: ScoredTry[] };
+export const playRequest = z.union([
+  z.strictObject({ gameId: z.uuidv4(), rule: z.string() }),
+  z.strictObject({ gameId: z.uuidv4(), confirmGiveUp: z.literal(true) }),
+  z.strictObject({ gameId: z.uuidv4(), revealExample: z.literal(true) }),
+]);
+export type PlayRequest = z.infer<typeof playRequest>;
 
-async function progress(db: Connection, gameId: string, guest?: string): Promise<Progress> {
+async function progress(db: Connection, game: DailyGame, guest?: string): Promise<Progress> {
   if (!guest) return { triesLeft: 3, history: [] };
-  const { rows } = await db.query<ScoredTry>(
-    `select j.rule, t.score, t.allowed_in_error as "allowedInError", t.banned_in_error as "bannedInError"
+  const { rows } = await db.query<ScoredTry & { surrendered: boolean; answer: unknown }>(
+    `select j.rule, j.answer, t.score, t.allowed_in_error as "allowedInError", t.banned_in_error as "bannedInError",
+            g.guest_id is not null as surrendered
        from submissions s join scored_tries t on t.submission_id = s.id
        join judgments j on j.id = t.judgment_id
+       left join surrenders g on g.game_id = s.game_id and g.guest_id = s.guest_id
       where s.game_id = $1 and s.guest_id = $2 order by t.id`,
-    [gameId, guest],
+    [game.id, guest],
   );
-  return { triesLeft: rows.some((entry) => entry.score === 10) ? 0 : 3 - rows.length, history: rows };
+  const history = rows.map(({ rule, score, allowedInError, bannedInError }) => ({
+    rule, score, allowedInError, bannedInError,
+  }));
+  const best = bestScore(history);
+  if (history.length < 3 && best !== 10 && !rows[0]?.surrendered) {
+    return { triesLeft: 3 - history.length, history };
+  }
+
+  // Show the first tied best rule, using the judgment that earned the score.
+  const bestIndex = history.findIndex((entry) => entry.score === best);
+  const { verdicts } = answerSchema.parse(rows[bestIndex].answer);
+  const cases = game.pack.cases.map(({ id, situation, target }) => {
+    const { verdict, reason } = verdicts.find((entry) => entry.caseId === id)!;
+    return { situation, target, verdict, reason };
+  });
+  return { triesLeft: 0, history, finish: { bestIndex, cases } };
 }
 
 export function openGame(guest?: string) {
   return transaction(async (db) => {
     const game = await openToday(db);
-    return { gameId: game.id, ...demoView(game.pack), progress: await progress(db, game.id, guest) };
+    return { gameId: game.id, ...demoView(game.pack), progress: await progress(db, game, guest) };
   });
 }
 
-export function submitRule(gameId: string, rule: string, guest: string) {
+export function playGame(guest: string, action: PlayRequest) {
   return transaction(async (db) => {
+    const { gameId } = action;
     const game = await dailyGame(db);
     if (!game || game.id !== gameId) return { error: "This game has ended. Refresh for today's puzzle.", status: 409 };
-    const { cases, examples, winning, bannedForms } = game.pack;
-    const { problem } = checkRule(rule, bannedForms);
-    if (problem) return { error: problem, status: 400 };
-    // Check the remaining tries and write the score under the same guest lock.
+    // A score and a surrender must never race past the same remaining try.
     await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [gameId, guest]);
-    const current = await progress(db, gameId, guest);
+    const current = await progress(db, game, guest);
+    const { cases, examples, winning, bannedForms } = game.pack;
+    if ("revealExample" in action) {
+      if (!current.finish) return { error: "Finish before revealing the example.", status: 409 };
+      const example = scoreAnswer(cases, winning.judgment);
+      if (example.status !== "scored" || example.score !== 10) {
+        return { error: "The example couldn't be verified.", status: 503 };
+      }
+      return { data: { rule: winning.rule } };
+    }
     if (!current.triesLeft) {
       return { error: "You've finished today's puzzle.", status: 409 };
     }
+    if ("confirmGiveUp" in action) {
+      if (!current.history.length) return { error: "Score a try before giving up.", status: 409 };
+      await db.query("insert into surrenders (game_id, guest_id) values ($1, $2)", [gameId, guest]);
+      return { data: await progress(db, game, guest) };
+    }
+
+    const { rule } = action;
+    const { problem } = checkRule(rule, bannedForms);
+    if (problem) return { error: problem, status: 400 };
     const fixed = [...examples, winning].find((entry) => entry.rule === rule);
     if (!fixed) return { error: "No fixed reading matches this wording. No try used.", status: 422 };
     const result = scoreAnswer(cases, fixed.judgment);
@@ -57,6 +96,6 @@ export function submitRule(gameId: string, rule: string, guest: string) {
         where j.game_id = $1 and j.rule = $3`,
       [gameId, guest, rule, result.score, result.allowedInError, result.bannedInError],
     );
-    return { progress: await progress(db, gameId, guest) };
+    return { data: await progress(db, game, guest) };
   });
 }

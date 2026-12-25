@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { expect, test, vi } from "vitest";
+import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../../../src/server/game.ts";
 import { POST as demo } from "../demo/route.ts";
 import { POST } from "./route.ts";
@@ -9,10 +10,14 @@ const origin = "http://localhost";
 const rule = "Take only one umbrella. Never give or sell it to anyone.";
 
 function submit(gameId: string, wording: string, guest: string = randomUUID()) {
+  return play(gameId, guest, { rule: wording });
+}
+
+function play(gameId: string, guest: string, action: object) {
   return POST(new NextRequest(`${origin}/api/tries`, {
     method: "POST",
     headers: { origin, "content-type": "application/json", cookie: `airtight-guest=${guest}` },
-    body: JSON.stringify({ gameId, rule: wording }),
+    body: JSON.stringify({ gameId, ...action }),
   }));
 }
 
@@ -40,6 +45,44 @@ test("a guest scores 7, resumes with two tries and gets only one miss each way",
   expect(await response.json()).toEqual(progress);
   expect((await openGame(guest)).progress).toEqual(progress);
   expect((await openGame()).progress).toEqual({ triesLeft: 3, history: [] });
+});
+
+test("allowing everything then banning everything exposes only two cases across both tries", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openGame(guest);
+  const allow = "Take as many umbrellas as you like.";
+  const ban = "Never take an umbrella.";
+  const first = {
+    rule: allow, score: 5, bannedInError: null,
+    allowedInError: {
+      situation: "Mia takes an umbrella and keeps it at home for good.",
+      reason: "The rule lets Mia take umbrellas and never asks for them back.",
+    },
+  };
+  expect(await (await submit(gameId, allow, guest)).json()).toEqual({ triesLeft: 2, history: [first] });
+  const second = {
+    rule: ban, score: 5, allowedInError: null,
+    bannedInError: {
+      situation: "Ben takes one umbrella in the rain and brings it back the next morning.",
+      reason: "Ben takes an umbrella, which the rule forbids even in the rain.",
+    },
+  };
+  const progress = { triesLeft: 1, history: [first, second] };
+  expect(await (await submit(gameId, ban, guest)).json()).toEqual(progress);
+  expect((await openGame(guest)).progress).toEqual(progress);
+});
+
+test("a tie shows the cases for the first rule to earn the best score", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openGame(guest);
+  await submit(gameId, "Take as many umbrellas as you like.", guest);
+  await submit(gameId, "Never take an umbrella.", guest);
+  const result = await (await play(gameId, guest, { confirmGiveUp: true })).json();
+  expect(result.history).toMatchObject([{ score: 5 }, { score: 5 }]);
+  expect(result.finish).toMatchObject({
+    bestIndex: 0,
+    cases: practice.cases.map(({ situation }) => ({ situation, verdict: "allowed" })),
+  });
 });
 
 test("bypassing the editor cannot submit a banned, unsafe or over-limit rule", async () => {
@@ -113,14 +156,84 @@ test("another guest can score the same rule and only complete scores spend their
   expect(other.progress.triesLeft).toBe(2);
 });
 
-test("a perfect score closes the game", async () => {
+test("a perfect score reveals ten matches and a later loophole cannot change the result", async () => {
   const guest = randomUUID();
   const game = await openGame(guest);
   expect(game.progress.history).toEqual([]);
-  const perfect = "Take up to two umbrellas. Bring back every umbrella you take by the next evening.";
-  const response = await submit(game.gameId, perfect, guest);
-  expect(await response.json()).toMatchObject({ history: [{ score: 10 }] });
-  expect((await submit(game.gameId, rule, guest)).status).toBe(409);
+  const result = await (await submit(game.gameId, practice.winning.rule, guest)).json();
+  expect(result).toMatchObject({
+    triesLeft: 0, history: [{ score: 10 }], finish: { bestIndex: 0 },
+  });
+  expect(result.finish.cases).toMatchObject(practice.cases.map(({ situation, target }) => ({
+    situation, target, verdict: target,
+  })));
+  expect((await submit(game.gameId, "Bring back a broken umbrella.", guest)).status).toBe(409);
+  expect((await openGame(guest)).progress).toEqual(result);
+});
+
+test("5, 9, 7 finishes on the second rule and restores all ten of its verdicts", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openGame(guest);
+  const [five, seven, nine] = practice.examples;
+  await submit(gameId, five.rule, guest);
+  await submit(gameId, nine.rule, guest);
+  const result = await (await submit(gameId, seven.rule, guest)).json();
+  expect(result).toMatchObject({
+    triesLeft: 0,
+    history: [{ score: 5 }, { score: 9, rule: nine.rule }, { score: 7 }],
+    finish: { bestIndex: 1 },
+  });
+  const readings = new Map(nine.judgment.verdicts.map(({ caseId, ...reading }) => [caseId, reading]));
+  expect(result.finish.cases).toEqual(practice.cases.map(({ id, situation, target }) => ({
+    situation, target, ...readings.get(id),
+  })));
+  expect(JSON.stringify(result)).not.toContain(practice.winning.rule);
+  expect((await submit(gameId, practice.winning.rule, guest)).status).toBe(409);
+  expect((await openGame(guest)).progress).toEqual(result);
+});
+
+test("giving up requires a score and explicit confirmation, then keeps the best of 6 and 8", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openGame(guest);
+  const confirm = { confirmGiveUp: true };
+  expect((await play(gameId, guest, confirm)).status).toBe(409);
+
+  const six = "Take up to two umbrellas.";
+  const eight = "Take up to two umbrellas. Never sell them or give them away.";
+  const first = await (await submit(gameId, six, guest)).json();
+  expect(first).toMatchObject({ triesLeft: 2, history: [{ score: 6 }] });
+  expect(first.finish).toBeUndefined();
+  for (const invalid of [{}, { confirmGiveUp: false }, { confirmGiveUp: "true" }, { ...confirm, rule }]) {
+    expect((await play(gameId, guest, invalid)).status).toBe(400);
+  }
+  expect((await openGame(guest)).progress).toEqual(first);
+  const second = await (await submit(gameId, eight, guest)).json();
+  expect(second).toMatchObject({ triesLeft: 1, history: [{ score: 6 }, { score: 8 }] });
+  expect(second.finish).toBeUndefined();
+
+  const result = await (await play(gameId, guest, confirm)).json();
+  expect(result).toMatchObject({ triesLeft: 0, history: second.history, finish: { bestIndex: 1 } });
+  expect(result.finish.cases).toHaveLength(10);
+  expect(JSON.stringify(result)).not.toContain(practice.winning.rule);
+  expect((await submit(gameId, rule, guest)).status).toBe(409);
+  expect((await openGame(guest)).progress).toEqual(result);
+});
+
+test("only a finished guest can request the verified example for this daily game", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openGame(guest);
+  const reveal = { revealExample: true };
+  expect((await play(gameId, guest, reveal)).status).toBe(409);
+  await submit(gameId, rule, guest);
+  expect((await play(gameId, guest, reveal)).status).toBe(409);
+  const progress = await (await play(gameId, guest, { confirmGiveUp: true })).json();
+  expect(progress.finish.cases).toHaveLength(10);
+  expect((await play(gameId, randomUUID(), reveal)).status).toBe(409);
+  const response = await play(gameId, guest, reveal);
+  expect(response.headers.get("cache-control")).toContain("no-store");
+  expect(await response.json()).toEqual({ rule: practice.winning.rule });
+  expect((await openGame(guest)).progress).toEqual(progress);
+  expect((await play(randomUUID(), guest, reveal)).status).toBe(409);
 });
 
 test("demo and play keep using today's puzzle from Postgres after the source file is gone", async () => {
