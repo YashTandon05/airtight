@@ -63,23 +63,40 @@ Q9 and Q13 work together. A required setup supplies facts about the world. A con
 
 The [play examples](play-examples.md) cover a canceled surrender, a tie, an expired link, a repeated puzzle and a player sharing one rule while reporting another.
 
-## Round 5 questions
+## Round 5 decisions
 
-The [first build proposal](first-build.md) gives the reasoning and open trade-offs behind these recommendations. None of the choices in this round has been confirmed yet.
+| Decision | Agreed direction |
+| --- | --- |
+| Q26. Which architecture? | Use [one Next.js and TypeScript project](adr/0006-shared-judge.md) for the game, server and judge tests. Keep shared state in Postgres. |
+| Q27. Who gets paid judging during the pilot? | Anyone with the public link can play. Apply request limits and the $20 cap. No invitation code. |
+| Q28. May a provider process player rules? | Yes. Give a brief notice before play. Only explicit “I disagree” reports can contribute player wording to Airtight's evaluation set. |
+| Q29. How much human evidence? | Begin with 10 varied rules and 100 human case decisions. Expand to 50 rules and 500 decisions before public release. Q33 resolves when to distribute the pilot link. |
+| Q30. How do we choose a judge? | Allocate $5 to setup and tests and $15 to play. Compare a small and a stronger model and choose the cheapest that passes. The active cap stays at $20. |
+| Q31. How do failures affect play? | Only a completed score uses a try. Preserve earlier scores, allow confirmed surrender after a score and keep the demo separate. |
+| Q32. Which puzzles come first? | Complete one puzzle end to end, then bring the total to five reviewed puzzles and rotate them until more are ready. |
+
+See the [first build plan](first-build.md) for the request flow, spending controls and pilot checks. A further $30 is a possibility if the evidence justifies it. It is outside the current cap.
+
+## Round 6 questions
+
+These are recommendations for discussion. The first decision separates access to the pilot from the point at which we promote it.
 
 | Decision | Suggested approach |
 | --- | --- |
-| Q26. Which architecture? | Use a single Next.js and TypeScript project. Run the live judge and tests through the same code. Keep shared state in Postgres. |
-| Q27. Who gets paid judging during the pilot? | Invite a small group with one access code and separate request limits. |
-| Q28. May a provider process player rules? | Disclose hosted processing before play, distinguish provider retention from Airtight's own records and minimize saved data. |
-| Q29. How many human readings before inviting friends? | Start with 10 rules covering 100 decisions. Expand to 50 rules and 500 decisions before a public release. |
-| Q30. How do we choose a judge? | Limit setup and tests to $5 of the $20. Compare a small and a stronger model and keep $15 available for play. |
-| Q31. How do failures affect play? | Charge a try only for a completed score. Preserve earlier scores and the ability to give up after a score. Keep demo play separate. |
-| Q32. Which puzzles come first? | Build one fully worked puzzle, then prepare five reviewed puzzles in total and rotate them until more are ready. |
+| Q33. When do we distribute the link? | Share an unlisted, publicly accessible pilot after 100 human checks. Complete 500 before promoting it widely. |
+| Q34. What should the game look like? | Choose between an illustrated daily puzzle, a ruled notebook and a retro arcade. Start with the illustrated direction. |
+| Q35. What do we play first? | Try “The last slice,” a pizza puzzle where guests may decline their first slice. |
+| Q36. What counts as a word? | Split hyphens, slashes and number–letter boundaries. Count “atleast” as two words. Use explicit banned forms and a 120-character cap. |
+| Q37. What happens on a duplicate? | Ignore extra spaces but preserve case and punctuation. Show that player's prior result and clues without charging another try. |
+| Q38. What happens to a pending judgment at midnight? | Show the late score once without issuing a share link. Never subtract a try from the new day. |
+| Q39. How accurate should the judge be before wider release? | Use the first 100 decisions for development. Require 396 correct verdicts on 400 unseen decisions and report complete ten-case agreement separately. |
+| Q40. Which providers should we try first? | Vercel for hosting, Neon for Postgres and a small and a stronger OpenAI model for comparison. |
 
-## Later decisions
+### Puzzle idea for discussion
 
-### Evidence and fairness
+In “The last slice,” each guest should have a chance at pizza before anyone takes seconds. A guest can pass. The four-word rule “One slice per person” blocks early seconds but also prevents a guest from taking another slice after everyone else has eaten or passed. This is an illustrative design example, separate from the sealed cases.
+
+## Portfolio evidence
 
 Keep the [target, verdict and reference verdict](../GLOSSARY.md) distinct. Compare the judge's verdicts with the puzzle's targets to score a rule. Compare the same verdicts with human readings to measure judge reliability. The [library example](library-example.md) shows the difference.
 
@@ -93,9 +110,3 @@ For the portfolio, consider collecting four kinds of evidence before choosing nu
 | Does phrasing change the result? | Compare the same rule across fresh runs, then compare paraphrases that two readers agree mean the same thing. |
 | Do people enjoy revising and sharing? | Observe whether players revise after a miss, finish the puzzle and invite a friend. Separate an invitation sent from one that leads to a game. |
 | Is it fast and affordable? | Measure time from submission to visible feedback and total cost per game, including retries. Report saved results separately from fresh judgments. |
-
-### Delivery
-
-- **Play.** Settle word counting, banned forms, what counts as identical wording, feedback selection and the treatment of a submission still being judged at reset.
-- **Publishing.** Agree on the first settings, the visual direction and the checks for approving a new or returning puzzle.
-- **Engineering.** Choose the hosting and judge candidates, the evaluation thresholds and the checks required before expanding access.

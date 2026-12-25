@@ -31,7 +31,7 @@ A word the player cannot use in a rule for this puzzle.
 _Avoid_: Banned action
 
 **Try**:
-One opportunity to submit a rule for a score. A player gets three tries at the daily puzzle.
+One scored submission of a rule. A player gets up to three tries at the daily puzzle.
 _Avoid_: Round, life
 
 **Finish**:
@@ -107,5 +107,5 @@ A player's scores in order with the best score highlighted. The sender can inclu
 _Avoid_: Public submission
 
 **Demo**:
-A way to explore today's puzzle through example rules that already have scores.
+A way to explore today's puzzle through example rules that already have scores. These examples leave a player's tries and best score unchanged.
 _Avoid_: Practice game, live play

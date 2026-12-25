@@ -23,6 +23,14 @@ The readings agree on cases 1–6 and differ on 7–10. That gives 6/10 agreemen
 | Does the judge read the rule correctly? | Have humans record [reference verdicts](../GLOSSARY.md) before seeing any model output. Separate examples where the readers disagree. | Agreement with the references by case and the fraction of whole judgments with all ten verdicts correct. |
 | Does rewording change the reading? | Have a person verify that two versions mean the same thing. Judge each independently against the same cases. | Cases that changed, how often scores changed and examples of the differences. |
 
+## Building the reference set
+
+Begin with ten varied rules. For each one, record how a human reads it against ten cases before looking at any model output. Include at least one rule that allows too much, one that bans too much, explicit setup, a missing fact and a rule that should earn a perfect score. That gives 100 human decisions.
+
+Expand to 50 rules and 500 human decisions in total. Repeating a model call three times measures consistency against the same ten decisions. It does not create 30 new human decisions.
+
+The proposed split for Q39 keeps the next 40 rules out of development. Select the prompt and model on the initial examples, then freeze both for the 400 unseen decisions. If the target is 99%, the judge must match at least 396. Also report how many of the 40 rules had no wrong verdicts. If the results motivate another round of tuning, disclose that reuse and collect new unseen examples before claiming an independent result.
+
 ## Evidence boundaries
 
 - Send the judge the setting, rule, case facts and judging instructions. Keep the puzzle goal, targets, human reference verdicts and earlier judgments out of the request.

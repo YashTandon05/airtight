@@ -17,7 +17,7 @@ The AI reads a player's rule the way a stranger would. Part of the project is fi
 ## Design notes
 
 - [What we have decided and what depends on it](docs/design.md)
-- [First build proposal and open technical choices](docs/first-build.md)
+- [First build, public pilot and spending limits](docs/first-build.md)
 - [Examples of scoring, feedback, sharing and the demo](docs/play-examples.md)
 - [How to test the judge with fresh readings](docs/judge-checks.md)
 - [The words we use for a puzzle and its judgments](GLOSSARY.md)
@@ -26,6 +26,7 @@ The AI reads a player's rule the way a stranger would. Part of the project is fi
 - [What the judge sees and how points are awarded](docs/adr/0003-separate-judging-and-scoring.md)
 - [Why friends get the same judgment and how to test its reliability](docs/adr/0004-reuse-live-judgments.md)
 - [Why a shared rule stays out of the judge's test set](docs/adr/0005-sharing-and-review.md)
+- [Why the game and judge tests use the same TypeScript code](docs/adr/0006-shared-judge.md)
 - [Why a 4/10 rule can be judged perfectly](docs/library-example.md)
 
 The project is in design. There is no app to run yet.

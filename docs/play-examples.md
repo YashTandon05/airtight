@@ -33,6 +33,18 @@ Progress belongs to the browser that played. Refreshing the page in that browser
 
 Every way of finishing reveals all ten cases and how the player's best rule did. A verified 10/10 example stays behind an optional reveal. The friend's actual wording is a separate choice made by the sender.
 
+## Playing through the public link
+
+Anyone with the pilot link can play without entering an invitation code. Before the first submission, the page tells the player that an external AI service will read their rule.
+
+| Situation | Expected result |
+| --- | --- |
+| The judge provides nine verdicts for ten cases and no complete score is available | No try is spent. The incomplete result is never used as a judgment. |
+| A request times out before a score is recorded | All previous scores and remaining tries stay intact. A provider charge can still count toward the budget. |
+| A player scores 8/10, then the next paid call would exceed the cap | Keep 8/10 and the two unspent tries. The player can confirm giving up to finish with 8/10. |
+| The player explores a perfect demo example instead | The live best score is still 8/10. The demo neither finishes the live game nor unlocks a friend's rule. |
+| A new player sees the demo before earning a score | No live result exists to share or surrender. |
+
 ## Reading a rule
 
 ### A missing fact
