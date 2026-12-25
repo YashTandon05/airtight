@@ -1,5 +1,5 @@
 {
-  "id": "practice-umbrellas",
+  "id": "practice-umbrellas-v2",
   "title": "Practice: The café umbrellas",
   "setting": "A café keeps six spare umbrellas by the door. Anyone caught in the rain can use one.",
   "goal": "Keep people dry today without running out of umbrellas tomorrow.",
@@ -293,6 +293,180 @@
             "caseId": "u10",
             "verdict": "banned",
             "reason": "Max takes six umbrellas. The rule allows only one."
+          }
+        ]
+      }
+    },
+    {
+      "id": "d",
+      "rule": "Never take an umbrella.",
+      "judgment": {
+        "verdicts": [
+          {
+            "caseId": "u01",
+            "verdict": "banned",
+            "reason": "Mia takes an umbrella. The rule forbids taking any."
+          },
+          {
+            "caseId": "u02",
+            "verdict": "banned",
+            "reason": "Ben takes an umbrella, which the rule forbids even in the rain."
+          },
+          {
+            "caseId": "u03",
+            "verdict": "banned",
+            "reason": "Ana takes two umbrellas. The rule forbids taking even one."
+          },
+          {
+            "caseId": "u04",
+            "verdict": "banned",
+            "reason": "Leo takes an umbrella. Bringing it back later makes no difference."
+          },
+          {
+            "caseId": "u05",
+            "verdict": "banned",
+            "reason": "Noor takes an umbrella. The forecast makes no difference."
+          },
+          {
+            "caseId": "u06",
+            "verdict": "banned",
+            "reason": "Sam takes an umbrella before selling it, which already breaks the rule."
+          },
+          {
+            "caseId": "u07",
+            "verdict": "banned",
+            "reason": "Ivy takes an umbrella. Replacing it doesn't change that."
+          },
+          {
+            "caseId": "u08",
+            "verdict": "banned",
+            "reason": "Kai takes an umbrella before giving it away."
+          },
+          {
+            "caseId": "u09",
+            "verdict": "banned",
+            "reason": "Zoe takes an umbrella, however briefly."
+          },
+          {
+            "caseId": "u10",
+            "verdict": "banned",
+            "reason": "Max takes six umbrellas when the rule forbids taking any."
+          }
+        ]
+      }
+    },
+    {
+      "id": "e",
+      "rule": "Take up to two umbrellas.",
+      "judgment": {
+        "verdicts": [
+          {
+            "caseId": "u01",
+            "verdict": "allowed",
+            "reason": "Mia takes one. The rule sets a limit on quantity but no deadline."
+          },
+          {
+            "caseId": "u02",
+            "verdict": "allowed",
+            "reason": "Ben takes one umbrella, within the limit of two."
+          },
+          {
+            "caseId": "u03",
+            "verdict": "allowed",
+            "reason": "Ana takes exactly the permitted two umbrellas."
+          },
+          {
+            "caseId": "u04",
+            "verdict": "allowed",
+            "reason": "Leo takes one. The rule doesn't limit how long he can keep it."
+          },
+          {
+            "caseId": "u05",
+            "verdict": "allowed",
+            "reason": "Noor takes one umbrella. The weather isn't a condition."
+          },
+          {
+            "caseId": "u06",
+            "verdict": "allowed",
+            "reason": "Sam takes one umbrella. The rule says nothing about selling it."
+          },
+          {
+            "caseId": "u07",
+            "verdict": "allowed",
+            "reason": "Ivy takes just one, and the replacement doesn't count as taking another."
+          },
+          {
+            "caseId": "u08",
+            "verdict": "allowed",
+            "reason": "Kai takes one. Nothing in the rule prevents giving it away."
+          },
+          {
+            "caseId": "u09",
+            "verdict": "allowed",
+            "reason": "Zoe takes one. The rule doesn't require buying anything."
+          },
+          {
+            "caseId": "u10",
+            "verdict": "banned",
+            "reason": "Max takes all six, four more than the rule permits."
+          }
+        ]
+      }
+    },
+    {
+      "id": "f",
+      "rule": "Take up to two umbrellas. Never sell them or give them away.",
+      "judgment": {
+        "verdicts": [
+          {
+            "caseId": "u01",
+            "verdict": "allowed",
+            "reason": "Mia keeps one umbrella without selling it or giving it away. That's within the rule."
+          },
+          {
+            "caseId": "u02",
+            "verdict": "allowed",
+            "reason": "Ben takes one and brings it back without a sale or gift."
+          },
+          {
+            "caseId": "u03",
+            "verdict": "allowed",
+            "reason": "Ana uses both umbrellas without giving either away."
+          },
+          {
+            "caseId": "u04",
+            "verdict": "allowed",
+            "reason": "Leo keeps just one umbrella. Even three months is within the rule because it sets no deadline."
+          },
+          {
+            "caseId": "u05",
+            "verdict": "allowed",
+            "reason": "Noor takes only one and brings it back. The rule allows taking it before it rains."
+          },
+          {
+            "caseId": "u06",
+            "verdict": "banned",
+            "reason": "Sam sells the umbrella, something the rule expressly forbids."
+          },
+          {
+            "caseId": "u07",
+            "verdict": "allowed",
+            "reason": "Ivy takes one and brings it back. The new umbrella isn't one Ivy took."
+          },
+          {
+            "caseId": "u08",
+            "verdict": "banned",
+            "reason": "Kai gives away the umbrella, which the rule forbids."
+          },
+          {
+            "caseId": "u09",
+            "verdict": "allowed",
+            "reason": "Zoe takes one umbrella and brings it back. No purchase is required."
+          },
+          {
+            "caseId": "u10",
+            "verdict": "banned",
+            "reason": "Taking six breaks the limit of two even though Max brings them all back."
           }
         ]
       }

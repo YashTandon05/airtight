@@ -2,7 +2,7 @@ import type { Puzzle } from "../game/puzzle.ts";
 import { loadPuzzle } from "./load-puzzle.ts";
 import type { Connection } from "./postgres.ts";
 
-type DailyGame = { id: string; pack: Puzzle };
+export type DailyGame = { id: string; pack: Puzzle };
 const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
 
 export async function dailyGame(db: Connection, day = pacific.format(new Date())): Promise<DailyGame | undefined> {
