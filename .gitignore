@@ -1,2 +1,11 @@
 # The original brief contains personal notes and a private puzzle link.
 /docs/local/
+
+# Live puzzles stay out of public history. Only their seals are committed.
+/private/
+
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+.env*
