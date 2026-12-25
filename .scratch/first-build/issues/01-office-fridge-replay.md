@@ -20,7 +20,8 @@
 
 Implemented on 2026-12-25.
 
-- The fridge puzzle lives in the ignored `private/puzzles/office-fridge.json`. `puzzles/seals.json` holds a salted hash of its cases, committed before any rule or reading was written. `npm run check:private` checks the seal, the winning rule and that no public file contains the private text.
+- The fridge puzzle lives in the ignored `private/puzzles/office-fridge.json`. `puzzles/seals.json` holds a salted hash of its cases, committed before any rule or reading was written. `npm run check:private` checks the seal, the winning rule and that neither public files nor Git history contain the private text.
 - An agent wrote the cases and the fixed readings. No person has reviewed them. Ticket 02 supplies the human readings, so its reader should avoid opening the private file.
 - `checkPuzzle` refuses a demo example that scores 10, because the page lists every example rule. The perfect demo example in `docs/play-examples.md` would need a deliberate reveal.
 - Word limits and banned forms were checked by hand for the authored rules. Ticket 03 adds the counter.
+- Review found two sealed cases that leave a small fact to ordinary reading. They stay sealed as written. `private/notes.md` names them and says what to do if the ticket 02 reader disagrees.

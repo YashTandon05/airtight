@@ -5,7 +5,7 @@ export type Verdict = z.infer<typeof verdictSchema>;
 
 export type SealedCase = { id: string; situation: string; target: Verdict };
 
-const answerSchema = z.object({
+export const answerSchema = z.object({
   verdicts: z.array(z.object({ caseId: z.string(), verdict: verdictSchema, reason: z.string().trim().min(1) })),
 });
 type CaseVerdict = z.infer<typeof answerSchema>["verdicts"][number];

@@ -67,7 +67,7 @@
   ],
   "winning": {
     "rule": "Take up to two umbrellas. Bring back every umbrella you take by the next evening.",
-    "answer": {
+    "judgment": {
       "verdicts": [
         {
           "caseId": "u01",
@@ -125,23 +125,23 @@
   "examples": [
     {
       "id": "a",
-      "rule": "Take any umbrella you like.",
-      "answer": {
+      "rule": "Take as many umbrellas as you like.",
+      "judgment": {
         "verdicts": [
           {
             "caseId": "u01",
             "verdict": "allowed",
-            "reason": "The rule lets Mia take any umbrella and never asks for it back."
+            "reason": "The rule lets Mia take umbrellas and never asks for them back."
           },
           {
             "caseId": "u02",
             "verdict": "allowed",
-            "reason": "The rule lets Ben take any umbrella."
+            "reason": "The rule lets Ben take as many as Ben likes."
           },
           {
             "caseId": "u03",
             "verdict": "allowed",
-            "reason": "The rule sets no limit on how many Ana takes."
+            "reason": "The rule lets Ana take as many as Ana likes."
           },
           {
             "caseId": "u04",
@@ -161,7 +161,7 @@
           {
             "caseId": "u07",
             "verdict": "allowed",
-            "reason": "The rule lets Ivy take any umbrella."
+            "reason": "The rule doesn't mention damage."
           },
           {
             "caseId": "u08",
@@ -176,7 +176,7 @@
           {
             "caseId": "u10",
             "verdict": "allowed",
-            "reason": "The rule sets no limit on how many Max takes."
+            "reason": "The rule lets Max take as many as Max likes."
           }
         ]
       }
@@ -184,7 +184,7 @@
     {
       "id": "b",
       "rule": "Take only one umbrella. Never give or sell it to anyone.",
-      "answer": {
+      "judgment": {
         "verdicts": [
           {
             "caseId": "u01",
@@ -242,7 +242,7 @@
     {
       "id": "c",
       "rule": "Take only one umbrella. Bring it back by the next evening.",
-      "answer": {
+      "judgment": {
         "verdicts": [
           {
             "caseId": "u01",

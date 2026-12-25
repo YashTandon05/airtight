@@ -3,25 +3,17 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
+import { findSecrets } from "../scripts/puzzle-secrets.ts";
 import { puzzleSchema } from "../src/game/puzzle.ts";
+import { PRACTICE_PUZZLE, PRIVATE_PUZZLE } from "../src/server/load-puzzle.ts";
 
 // Runs against the output of `next build`. The private puzzle is also checked
-// on a machine that has it. Failures name IDs only, so logs stay publishable.
-const files = ["puzzles/practice-umbrellas.json", "private/puzzles/office-fridge.json"].filter((file) => existsSync(file));
+// on a machine that has it. Assertions compare
+// labels and never raw text, so a failure can't print private wording.
+const files = [PRACTICE_PUZZLE, PRIVATE_PUZZLE].filter((file) => existsSync(file));
 
 describe.concurrent.each(files)("the production build serving %s", (file) => {
   const puzzle = puzzleSchema.parse(JSON.parse(readFileSync(file, "utf8")));
-  const secrets = [
-    ...puzzle.cases.map(({ id, situation }) => ({ id: `case ${id}`, text: situation })),
-    ...[puzzle.winning, ...puzzle.examples].flatMap(({ answer }, i) =>
-      (answer as { verdicts: { caseId: string; reason: string }[] }).verdicts.map(({ caseId, reason }) => ({
-        id: `reason ${caseId} for ${i === 0 ? "the winning rule" : `example ${puzzle.examples[i - 1].id}`}`,
-        text: reason,
-      })),
-    ),
-    { id: "winning rule", text: puzzle.winning.rule },
-  ];
-  const secretsIn = (text: string) => secrets.filter((secret) => plain(text).includes(plain(secret.text))).map(({ id }) => id);
 
   let server: ChildProcess;
   let origin: string;
@@ -42,38 +34,51 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
 
   test("shows the setting, goal, banned forms and a labeled demo", () => {
     const { setting, goal, bannedForms, examples } = puzzle;
-    const shown = ["Demo", setting, goal, ...bannedForms, ...examples.map(({ rule }) => rule)];
-    expect(shown.filter((text) => !plain(page).includes(plain(text)))).toEqual([]);
+    const html = page.replaceAll("&#x27;", "'");
+    expect({
+      demoLabel: html.includes(">Demo</h2>"),
+      setting: html.includes(setting),
+      goal: html.includes(goal),
+      missingBannedForms: bannedForms.filter((form) => !html.includes(`<li>${form}</li>`)).length,
+      missingExamples: examples.filter(({ rule }) => !html.includes(rule)).map(({ id }) => id),
+    }).toEqual({ demoLabel: true, setting: true, goal: true, missingBannedForms: 0, missingExamples: [] });
   });
 
   test("keeps cases, reasons and the winning rule out of the page and client assets", () => {
-    const assets = readdirSync(".next/static", { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
-    expect(assets.length).toBeGreaterThan(0);
-    const leaks = assets.flatMap((entry) => secretsIn(readFileSync(join(entry.parentPath, entry.name), "utf8")));
-    expect([...secretsIn(page), ...leaks]).toEqual([]);
+    expect(clientText().flatMap((text) => findSecrets(puzzle, text))).toEqual([]);
   });
 
-  test("keeps targets out of the page", () => {
-    expect(page).not.toMatch(/target\\?":/);
+  test("keeps case IDs, and so any targets keyed by them, out of the page and client assets", () => {
+    const found = puzzle.cases.filter(({ id }) => clientText().some((text) => new RegExp(`["']${id}\\\\?["']`).test(text)));
+    expect(found.map(({ id }) => id)).toEqual([]);
   });
 
-  test("reveals at most one case in each direction per example and starts no game", async () => {
+  test("an example's score reveals only the case it names in each direction", async () => {
     for (const { id } of puzzle.examples) {
-      const response = await fetch(`${origin}/api/demo`, { method: "POST", body: JSON.stringify({ exampleId: id }) });
-      const body = await response.text();
-      const revealed = secretsIn(body);
-      expect(response.status).toBe(200);
-      expect(revealed.filter((secret) => secret.startsWith("case ")).length).toBeLessThanOrEqual(2);
-      expect(revealed).not.toContain("winning rule");
-      expect(response.headers.get("set-cookie")).toBeNull();
+      const body = await (await choose(id)).text();
+      const { allowedInError, bannedInError } = JSON.parse(body);
+      const named = puzzle.cases.filter(({ situation }) => [allowedInError?.situation, bannedInError?.situation].includes(situation));
+      const secrets = findSecrets(puzzle, body).filter((secret) => !secret.startsWith("reason "));
+      expect(secrets).toEqual(named.map((sealed) => `case ${sealed.id}`));
     }
   });
-});
 
-/** Letters and digits only, so HTML and JSON escaping can't hide a match. */
-function plain(text: string) {
-  return text.replace(/&#x27;|&quot;|&amp;|\\u[0-9a-f]{4}/gi, "").replace(/[^\p{L}\p{N}]/gu, "").toLowerCase();
-}
+  test("choosing an example starts no game in the browser", async () => {
+    const response = await choose(puzzle.examples[0].id);
+    expect(response.status).toBe(200);
+    expect(response.headers.get("set-cookie")).toBeNull();
+  });
+
+  function choose(exampleId: string) {
+    return fetch(`${origin}/api/demo`, { method: "POST", body: JSON.stringify({ exampleId }) });
+  }
+
+  function clientText() {
+    const assets = readdirSync(".next/static", { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+    if (assets.length === 0) throw new Error("No client assets to check");
+    return [page, ...assets.map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"))];
+  }
+});
 
 async function freePort() {
   const probe = createServer().listen(0, "127.0.0.1");

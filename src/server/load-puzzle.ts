@@ -2,8 +2,8 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { checkPuzzle, puzzleSchema, type Puzzle } from "../game/puzzle.ts";
 
-const PRIVATE_PUZZLE = "private/puzzles/office-fridge.json";
-const PRACTICE_PUZZLE = "puzzles/practice-umbrellas.json";
+export const PRIVATE_PUZZLE = "private/puzzles/office-fridge.json";
+export const PRACTICE_PUZZLE = "puzzles/practice-umbrellas.json";
 
 /**
  * Reads the playable puzzle from disk at request time, so its cases never

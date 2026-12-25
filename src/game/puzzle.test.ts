@@ -30,8 +30,8 @@ test("a demo example cannot give away a perfect rule", () => {
 
 test("every fixed judgment must be complete", () => {
   const puzzle = practicePuzzle();
-  puzzle.winning.answer = { verdicts: [] };
-  puzzle.examples[2].answer = { verdicts: [] };
+  puzzle.winning.judgment = { verdicts: [] };
+  puzzle.examples[2].judgment = { verdicts: [] };
   expect(checkPuzzle(puzzle)).toEqual([
     "The winning rule has no score: No verdict for case u01",
     "Example c has no score: No verdict for case u01",

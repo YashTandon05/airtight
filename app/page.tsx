@@ -1,10 +1,10 @@
 import { connection } from "next/server";
-import { showDemo } from "../src/server/demo.ts";
+import { demoView } from "../src/server/demo.ts";
 import { Demo } from "./demo.tsx";
 
 export default async function Page() {
   await connection(); // Read the puzzle per request instead of baking it into the build.
-  const { title, setting, goal, bannedForms, examples } = showDemo();
+  const { title, setting, goal, bannedForms, examples } = demoView();
 
   return (
     <main>
