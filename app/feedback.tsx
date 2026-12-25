@@ -1,6 +1,6 @@
-import type { Miss, Scored } from "../src/game/score.ts";
+import type { Miss, ScoreFeedback } from "../src/game/score.ts";
 
-export function Feedback({ allowedInError, bannedInError }: Pick<Scored, "allowedInError" | "bannedInError">) {
+export function Feedback({ allowedInError, bannedInError }: ScoreFeedback) {
   return (
     <>
       {allowedInError && <MissReason heading="Let through by mistake" miss={allowedInError} />}

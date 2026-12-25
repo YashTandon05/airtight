@@ -22,8 +22,8 @@ test("only whole listed forms are highlighted at their original positions and re
   expect(result.problem).toBeTruthy();
 });
 
-test("both limits are inclusive, counting all characters and no extra words", () => {
-  const rule = "One two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen".padEnd(120, ".");
+test("a plain-text rule with numeric comparisons can use both limits exactly", () => {
+  const rule = "Take < 2 complimentary umbrellas exclusively when > 3 remain available. Replace each umbrella promptly before nightfall.";
   expect(checkRule(rule, [])).toMatchObject({ words: 15, characters: 120, problem: undefined });
   expect(checkRule(rule + " ", []).problem).toBeTruthy();
   expect(checkRule("go ".repeat(16), []).problem).toBeTruthy();

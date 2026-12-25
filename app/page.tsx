@@ -1,10 +1,11 @@
 import { cookies } from "next/headers";
 import { openGame } from "../src/server/game.ts";
+import { readGuest } from "../src/server/guest.ts";
 import { Demo } from "./demo.tsx";
 import { Play } from "./play.tsx";
 
 export default async function Page() {
-  const guest = (await cookies()).get("guest")?.value;
+  const guest = readGuest(await cookies());
   const { title, setting, goal, bannedForms, examples, gameId, progress } = await openGame(guest);
 
   return (

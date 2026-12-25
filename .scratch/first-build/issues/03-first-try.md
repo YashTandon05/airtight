@@ -25,3 +25,4 @@ Implemented on 2026-12-25.
 - Verified the practice puzzle by typing in desktop and narrow browser views against PostgreSQL 17. A 7/10 score survived refresh, a separate profile started with three tries and two requests racing for the last try produced only one score.
 - Added a 7/10 example to the ignored office fridge pack without changing the sealed cases. Verified the result and both reasons survive a local server restart with embedded Postgres. This authored reading is separate from ticket 02's human evidence.
 - [Portfolio evidence](../../../docs/portfolio.md#saving-a-try) includes the first submission and refresh. The combined item stays open for tickets 04 and 05.
+- Review caught two first submissions splitting one browser’s history. The page now sets a guest cookie before submission. Production checks cover both tabs and the rule checks accept plain-text numeric comparisons at both limits.

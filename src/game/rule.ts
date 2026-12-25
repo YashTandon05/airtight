@@ -3,6 +3,7 @@ export const MAX_CHARACTERS = 120;
 
 // Keep contractions together. Numbers form their own words, even without spaces.
 const word = /\p{L}[\p{L}\p{M}]*(?:['’]\p{L}[\p{L}\p{M}]*)*|\p{N}+/gu;
+const markup = /<(?:\/?[a-z]|[!?])[^>]*>/i;
 
 export function checkRule(rule: string, bannedForms: string[]) {
   const forms = new Set(bannedForms.map((form) => form.toLowerCase()));
@@ -18,7 +19,7 @@ export function checkRule(rule: string, bannedForms: string[]) {
   if (characters > MAX_CHARACTERS) problem = `Use at most ${MAX_CHARACTERS} characters.`;
   else if (words > MAX_WORDS) problem = `Use at most ${MAX_WORDS} words.`;
   else if (!words) problem = "Write a rule first.";
-  else if (/[\p{Cc}\p{Cf}\p{Cs}]|<[^>]+>/u.test(rule.replace(/[\t\r\n]/g, ""))) problem = "Use plain text only.";
+  else if (/[\p{Cc}\p{Cf}\p{Cs}]/u.test(rule.replace(/[\t\r\n]/g, "")) || markup.test(rule)) problem = "Use plain text only.";
   else if (banned.length) problem = "Replace the highlighted words.";
   return { words, characters, banned, problem };
 }

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { NextRequest } from "next/server";
 import { expect, test, vi } from "vitest";
 import { openGame } from "../../../src/server/game.ts";
@@ -7,18 +8,19 @@ import { POST } from "./route.ts";
 const origin = "http://localhost";
 const rule = "Take only one umbrella. Never give or sell it to anyone.";
 
-function submit(gameId: string, wording: string, cookie = "") {
+function submit(gameId: string, wording: string, guest: string = randomUUID()) {
   return POST(new NextRequest(`${origin}/api/tries`, {
     method: "POST",
-    headers: { origin, "content-type": "application/json", cookie },
+    headers: { origin, "content-type": "application/json", cookie: `airtight-guest=${guest}` },
     body: JSON.stringify({ gameId, rule: wording }),
   }));
 }
 
 test("a guest scores 7, resumes with two tries and gets only one miss each way", async () => {
-  const game = await openGame();
+  const guest = randomUUID();
+  const game = await openGame(guest);
   expect(game.progress).toEqual({ triesLeft: 3, history: [] });
-  const response = await submit(game.gameId, rule);
+  const response = await submit(game.gameId, rule, guest);
   expect(response.status).toBe(200);
   const progress = {
     triesLeft: 2,
@@ -36,9 +38,6 @@ test("a guest scores 7, resumes with two tries and gets only one miss each way",
     }],
   };
   expect(await response.json()).toEqual(progress);
-  const cookie = response.headers.get("set-cookie")!;
-  expect(cookie).toMatch(/HttpOnly/i);
-  const guest = cookie.split(";")[0].split("=")[1];
   expect((await openGame(guest)).progress).toEqual(progress);
   expect((await openGame()).progress).toEqual({ triesLeft: 3, history: [] });
 });
@@ -50,7 +49,7 @@ test("bypassing the editor cannot submit a banned, unsafe or over-limit rule", a
     expect(response.status).toBe(400);
     expect(response.headers.get("set-cookie")).toBeNull();
   }
-  const limit = "one ".repeat(14) + "a".repeat(64);
+  const limit = "Take < 2 complimentary umbrellas exclusively when > 3 remain available. Replace each umbrella promptly before nightfall.";
   for (const valid of [limit, rule + " ", "Take a brolly."]) {
     const response = await submit(gameId, valid);
     expect(response.status).toBe(422);
@@ -63,12 +62,14 @@ test("only a small same-origin JSON request can spend a try", async () => {
   const body = JSON.stringify({ gameId, rule: "Take as many umbrellas as you like." });
   const post = (text: string, headers = {}) => POST(new NextRequest(`${origin}/api/tries`, {
     method: "POST",
-    headers: { origin, "content-type": "application/json", ...headers },
+    headers: { origin, "content-type": "application/json", cookie: `airtight-guest=${randomUUID()}`, ...headers },
     body: text,
   }));
   expect((await post(body, { origin: "https://other.example" })).status).toBe(403);
   expect((await post(body, { "content-type": "text/plain" })).status).toBe(415);
   expect((await post(body.padEnd(4096))).status).toBe(413);
+  expect((await post(body, { cookie: "" })).status).toBe(400);
+  expect((await post(body, { cookie: "airtight-guest=invalid" })).status).toBe(400);
   expect((await post(JSON.stringify({ gameId, rule, score: 10 }))).status).toBe(400);
   for (const malformed of ["", "{", "null", "{}", '{"rule":4}', '{"gameId":"yesterday","rule":"eat"}']) {
     expect((await post(malformed)).status).toBe(400);
@@ -78,16 +79,15 @@ test("only a small same-origin JSON request can spend a try", async () => {
 test("a repeated puzzle gets a fresh game at Pacific midnight and refuses the stale page", async () => {
   try {
     vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
-    const previous = await openGame();
-    const first = await submit(previous.gameId, rule);
-    const cookie = first.headers.get("set-cookie")!.split(";")[0];
-    const guest = cookie.split("=")[1];
+    const guest = randomUUID();
+    const previous = await openGame(guest);
+    expect((await submit(previous.gameId, rule, guest)).status).toBe(200);
     vi.setSystemTime(new Date("2026-07-02T07:00:00Z"));
-    expect((await submit(previous.gameId, rule, cookie)).status).toBe(409);
+    expect((await submit(previous.gameId, rule, guest)).status).toBe(409);
     const today = await openGame(guest);
     expect(today.gameId).not.toBe(previous.gameId);
     expect(today.title).toBe(previous.title);
-    expect((await submit(previous.gameId, rule, cookie)).status).toBe(409);
+    expect((await submit(previous.gameId, rule, guest)).status).toBe(409);
     expect((await openGame(guest)).progress).toEqual({ triesLeft: 3, history: [] });
   } finally {
     vi.useRealTimers();
@@ -96,32 +96,31 @@ test("a repeated puzzle gets a fresh game at Pacific midnight and refuses the st
 
 test("another guest can score the same rule and only complete scores spend their three tries", async () => {
   const { gameId } = await openGame();
-  const first = await submit(gameId, rule);
-  const second = await submit(gameId, rule);
-  expect(first.status).toBe(200);
-  expect(second.status).toBe(200);
-  const cookie = second.headers.get("set-cookie")!.split(";")[0];
-  expect((await submit(gameId, "Not a fixed rule.", cookie)).status).toBe(422);
-  expect((await submit(gameId, "Borrow it.", cookie)).status).toBe(400);
-  expect((await submit(gameId, "Take as many umbrellas as you like.", cookie)).status).toBe(200);
-  const last = await submit(gameId, "Take only one umbrella. Bring it back by the next evening.", cookie);
+  const first = randomUUID();
+  const second = randomUUID();
+  expect((await submit(gameId, rule, first)).status).toBe(200);
+  expect((await submit(gameId, rule, second)).status).toBe(200);
+  expect((await submit(gameId, "Not a fixed rule.", second)).status).toBe(422);
+  expect((await submit(gameId, "Borrow it.", second)).status).toBe(400);
+  expect((await submit(gameId, "Take as many umbrellas as you like.", second)).status).toBe(200);
+  const last = await submit(gameId, "Take only one umbrella. Bring it back by the next evening.", second);
   expect(last.status).toBe(200);
-  expect((await submit(gameId, rule, cookie)).status).toBe(409);
-  const { progress } = await openGame(cookie.split("=")[1]);
+  expect((await submit(gameId, rule, second)).status).toBe(409);
+  const { progress } = await openGame(second);
   expect(progress.history.map((entry) => entry.score)).toEqual([7, 5, 9]);
   expect(progress.triesLeft).toBe(0);
-  const other = await openGame(first.headers.get("set-cookie")!.split(";")[0].split("=")[1]);
+  const other = await openGame(first);
   expect(other.progress.triesLeft).toBe(2);
 });
 
-test("an invalid guest cookie opens a fresh game and a perfect score closes it", async () => {
-  const game = await openGame("invalid");
+test("a perfect score closes the game", async () => {
+  const guest = randomUUID();
+  const game = await openGame(guest);
   expect(game.progress.history).toEqual([]);
   const perfect = "Take up to two umbrellas. Bring back every umbrella you take by the next evening.";
-  const response = await submit(game.gameId, perfect, "guest=invalid");
+  const response = await submit(game.gameId, perfect, guest);
   expect(await response.json()).toMatchObject({ history: [{ score: 10 }] });
-  const cookie = response.headers.get("set-cookie")!.split(";")[0];
-  expect((await submit(game.gameId, rule, cookie)).status).toBe(409);
+  expect((await submit(game.gameId, rule, guest)).status).toBe(409);
 });
 
 test("demo and play keep using today's puzzle from Postgres after the source file is gone", async () => {

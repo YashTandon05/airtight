@@ -20,12 +20,14 @@ sequenceDiagram
     participant B as Browser
     participant S as Next.js
     participant P as Postgres
-    B->>S: Submit the game ID and exact rule
+    B->>S: Open the puzzle
+    S-->>B: Daily game ID and guest cookie
+    B->>S: Submit the game ID and exact rule with the cookie
     S->>P: Find today's Pacific game and this guest's tries
     S->>S: Check the rule and score its fixed reading
     S->>P: Link the submission and judgment in a scored try
     P-->>S: Commit the updated history
-    S-->>B: Guest cookie, two tries left, 7/10 and two misses
+    S-->>B: Two tries left, 7/10 and two misses
     B->>S: Refresh with the cookie
     S->>P: Read this guest's tries for today's game
     S-->>B: Restore the score and limited feedback
@@ -33,7 +35,7 @@ sequenceDiagram
 
 The browser and server run [the same rule checks](../src/game/rule.test.ts). The [submission route](../app/api/tries/route.ts) accepts a small same-origin JSON request. The [server](../src/server/game.ts) checks the dated game, remaining tries and exact wording. A phrase without a fixed reading earns no score. No model is called.
 
-The [database](../src/server/schema.sql) gives the day's puzzle one judge version. Two guests can use the same judgment. Each scored try points to a separate submission, so each guest sees only their own history. The [submission tests](../app/api/tries/route.test.ts) cover these histories, malformed input, stale pages and the three-try limit. [Try it locally](../README.md#submit-and-resume-a-try).
+The [database](../src/server/schema.sql) gives the day's puzzle one judge version. Two guests can use the same judgment. Each scored try points to a separate submission, so each guest sees only their own history. The [submission tests](../app/api/tries/route.test.ts) cover these histories, malformed input, stale pages and the three-try limit. Opening the page [sets the guest cookie](../proxy.ts) so two tabs can submit at once and [restore both scores](../tests/build.test.ts). [Try it locally](../README.md#submit-and-resume-a-try).
 
 A deliberate repeat should add a try. A delivery retry should recover the original try. The server currently assigns the submission ID when saving a score, so after a lost reply, refresh to check the history before submitting again. Ticket 05 will let the browser identify a retry.
 

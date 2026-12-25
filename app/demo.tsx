@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { DemoResult } from "../src/server/demo.ts";
+import type { ScoreFeedback } from "../src/game/score.ts";
 import { Feedback } from "./feedback.tsx";
 
-type Outcome = { status: "loading" } | { status: "failed" } | { status: "scored"; result: DemoResult };
+type Outcome = { status: "loading" } | { status: "failed" } | { status: "scored"; result: ScoreFeedback };
 
 export function Demo({ examples }: { examples: { id: string; rule: string }[] }) {
   const [chosenId, setChosenId] = useState<string>();

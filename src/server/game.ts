@@ -1,15 +1,11 @@
-import { randomUUID } from "node:crypto";
-import { z } from "zod";
 import { checkRule } from "../game/rule.ts";
-import { scoreAnswer } from "../game/score.ts";
+import { scoreAnswer, type ScoreFeedback } from "../game/score.ts";
 import { dailyGame, openToday } from "./daily.ts";
-import { demoView, type DemoResult } from "./demo.ts";
+import { demoView } from "./demo.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
-type ScoredTry = { rule: string } & DemoResult;
+type ScoredTry = { rule: string } & ScoreFeedback;
 export type Progress = { triesLeft: number; history: ScoredTry[] };
-
-const guestId = z.uuidv4().toLowerCase();
 
 async function progress(db: Connection, gameId: string, guest?: string): Promise<Progress> {
   if (!guest) return { triesLeft: 3, history: [] };
@@ -23,16 +19,14 @@ async function progress(db: Connection, gameId: string, guest?: string): Promise
   return { triesLeft: rows.some((entry) => entry.score === 10) ? 0 : 3 - rows.length, history: rows };
 }
 
-export function openGame(cookie?: string) {
-  const guest = guestId.safeParse(cookie).data;
+export function openGame(guest?: string) {
   return transaction(async (db) => {
     const game = await openToday(db);
     return { gameId: game.id, ...demoView(game.pack), progress: await progress(db, game.id, guest) };
   });
 }
 
-export function submitRule(gameId: string, rule: string, cookie?: string) {
-  const guest = guestId.safeParse(cookie).data ?? randomUUID();
+export function submitRule(gameId: string, rule: string, guest: string) {
   return transaction(async (db) => {
     const game = await dailyGame(db);
     if (!game || game.id !== gameId) return { error: "This game has ended. Refresh for today's puzzle.", status: 409 };
@@ -63,6 +57,6 @@ export function submitRule(gameId: string, rule: string, cookie?: string) {
         where j.game_id = $1 and j.rule = $3`,
       [gameId, guest, rule, result.score, result.allowedInError, result.bannedInError],
     );
-    return { guest, progress: await progress(db, gameId, guest) };
+    return { progress: await progress(db, gameId, guest) };
   });
 }

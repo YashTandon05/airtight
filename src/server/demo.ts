@@ -1,16 +1,15 @@
 import type { Puzzle } from "../game/puzzle.ts";
-import { scoreAnswer, type Scored } from "../game/score.ts";
+import { scoreAnswer, type ScoreFeedback } from "../game/score.ts";
 import { openToday } from "./daily.ts";
 import { transaction } from "./postgres.ts";
-
-export type DemoResult = Omit<Scored, "status">;
 
 /**
  * Scores one example's fixed judgment. Creates no try and calls no provider.
  * Returns undefined when the puzzle has no such example.
  */
-export async function replayExample(exampleId: string): Promise<DemoResult | undefined> {
-  const { pack: { cases, examples } } = await transaction(openToday);
+export async function replayExample(exampleId: string): Promise<ScoreFeedback | undefined> {
+  const { pack } = await transaction(openToday);
+  const { cases, examples } = pack;
   const example = examples.find(({ id }) => id === exampleId);
   if (!example) return undefined;
   const result = scoreAnswer(cases, example.judgment);
