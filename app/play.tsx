@@ -33,6 +33,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
   }, [finish, initial.finish]);
 
   function edit(text: string) {
+    if (text === rule) return;
     setRule(text);
     setRetryId(undefined);
     setError("");
@@ -50,12 +51,11 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
       });
       const data = await response.json();
       if (!response.ok) {
-        // A gateway can time out after the server has committed the try.
-        if ("rule" in action) {
-          const uncertain = response.status === 408 || response.status >= 500;
-          setRetryId(uncertain ? action.submissionId : undefined);
-        }
         if (typeof data.error !== "string") throw new Error("Missing error message");
+        // A failed retry cannot tell us whether the original delivery scored.
+        if ("rule" in action && (response.status === 408 || response.status === 429 || response.status >= 500)) {
+          setRetryId(action.submissionId);
+        }
         return setError(data.error);
       }
       if ("revealExample" in action) return setExample(data.rule);

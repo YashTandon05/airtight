@@ -35,7 +35,7 @@ sequenceDiagram
     S-->>B: 7/10, two tries left and two misses
 ```
 
-The [browser](../app/play.tsx) creates a submission ID when the player chooses **Submit rule**. **Retry submission** resends the same ID and words. The [server](../src/server/game.ts) checks the daily game and the [guest cookie](../proxy.ts) before looking up the submission. A retry returns the saved score along with the guest's current history, even when that try finished the puzzle.
+The [browser](../app/play.tsx) creates a submission ID when the player chooses **Submit rule**. **Retry submission** resends the same ID and words, even if another delivery fails. Editing the wording starts a new submission. The [server](../src/server/game.ts) checks the daily game and the [guest cookie](../proxy.ts) before looking up the submission. A retry returns the saved score along with the guest's current history, even when that try finished the puzzle.
 
 | Action on the same rule | Submission | Scores for that guest | Tries left |
 | --- | --- | --- | ---: |

@@ -19,6 +19,7 @@
 Implemented on `ticket-05` on 2026-12-25. Status stays open until the branch reaches `main`.
 
 - The [submission checks](../../../app/api/tries/route.test.ts) cover retries, conflicting IDs, separate guest histories, paraphrases, judge versions, Pacific dates, incomplete readings and a race for the last try. The [production checks](../../../tests/build.test.ts) recover concurrent deliveries and the final score.
-- In Chromium on the practice puzzle, dropping replies after scoring and returning a gateway timeout led to six deliveries with three IDs. Each retry recovered its score, and refresh restored the finished game.
+- In Chromium on the practice puzzle, three dropped replies including a gateway timeout and a simulated rate limit on one retry led to seven requests with three IDs. Each retry recovered its score, and refresh restored the finished game.
 - On PostgreSQL 17.5, 24 simultaneous guests each received 7/10 with two tries left and identical verdicts at finish. In 30 races between two submissions and a surrender, exactly one finish persisted each time. Across all 54 guests the same rule used one ten-verdict judgment.
 - Reapplying [the schema](../../../src/server/schema.sql) to a database from `d79c71f` preserved an existing judgment and score. [Portfolio evidence](../../../docs/portfolio.md#saving-a-try) shows the three submission histories.
+- Review caught two ways an unsuccessful delivery could affect later play. A failed retry now keeps the original ID, and a request using another guest’s ID stops before it can establish a judgment.

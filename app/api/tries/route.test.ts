@@ -85,6 +85,22 @@ async function setExamples(examples: typeof practice.examples) {
   ]));
 }
 
+test("another guest's submission ID cannot establish a judgment for new wording", async ({ onTestFinished }) => {
+  const { gameId } = await openGame();
+  const submissionId = randomUUID();
+  expect((await play(gameId, randomUUID(), { submissionId, rule })).status).toBe(200);
+
+  const wording = "Take no more than one umbrella. Never sell it or give it away.";
+  const [five, seven] = practice.examples;
+  onTestFinished(() => setExamples(practice.examples));
+  await setExamples([{ ...five, rule: wording }]);
+  const other = randomUUID();
+  expect((await play(gameId, other, { submissionId, rule: wording })).status).toBe(409);
+  await setExamples([{ ...seven, rule: wording }]);
+  const accepted = await (await submit(gameId, wording, other)).json();
+  expect(accepted).toMatchObject({ triesLeft: 2, history: [{ score: 7, rule: wording }] });
+});
+
 test("simultaneous guests share the first ten verdicts but keep separate histories", async ({ onTestFinished }) => {
   const { gameId } = await openGame();
   const alex = randomUUID();
@@ -142,17 +158,18 @@ test("nine verdicts spend no try and leave the next guest free to get a complete
   const { gameId } = await openGame();
   const wording = "Never sell or give away an umbrella. Take only one.";
   const seven = { ...practice.examples[1], rule: wording };
+  const action = { submissionId: randomUUID(), rule: wording };
   const before = await (await submit(gameId, practice.examples[0].rule, guest)).json();
   onTestFinished(() => setExamples(practice.examples));
   await setExamples([{ ...seven, judgment: { verdicts: seven.judgment.verdicts.slice(0, 9) } }]);
-  expect((await submit(gameId, wording, guest)).status).toBe(503);
+  expect((await play(gameId, guest, action)).status).toBe(503);
   expect((await openGame(guest)).progress).toEqual(before);
 
   await setExamples([seven]);
   const other = await (await submit(gameId, wording)).json();
   expect(other).toMatchObject({ triesLeft: 2, history: [{ score: 7 }] });
   await setExamples([]);
-  const retry = await (await submit(gameId, wording, guest)).json();
+  const retry = await (await play(gameId, guest, action)).json();
   expect(retry).toEqual({ triesLeft: 1, history: [...before.history, ...other.history] });
 });
 

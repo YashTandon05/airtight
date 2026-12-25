@@ -49,10 +49,14 @@ function progress(game: DailyGame, rows: SavedTry[]): Progress {
   return { triesLeft: 0, history, finish: { bestIndex, cases } };
 }
 
+async function loadProgress(db: Connection, game: DailyGame, guest?: string) {
+  return progress(game, await savedTries(db, game, guest));
+}
+
 export function openGame(guest?: string) {
   return transaction(async (db) => {
     const game = await openToday(db);
-    return { gameId: game.id, ...demoView(game.pack), progress: progress(game, await savedTries(db, game, guest)) };
+    return { gameId: game.id, ...demoView(game.pack), progress: await loadProgress(db, game, guest) };
   });
 }
 
@@ -110,25 +114,32 @@ export function playGame(guest: string, action: PlayRequest) {
     if ("confirmGiveUp" in action) {
       if (!current.history.length) return { error: "Score a try before giving up.", status: 409 };
       await db.query("insert into surrenders (game_id, guest_id) values ($1, $2)", [gameId, guest]);
-      return { data: progress(game, await savedTries(db, game, guest)) };
+      return { data: await loadProgress(db, game, guest) };
     }
 
     const { rule, submissionId } = action;
     const { problem } = checkRule(rule, bannedForms);
     if (problem) return { error: problem, status: 400 };
-    const judgment = await judgeRule(db, game, rule);
-    if (judgment.error !== undefined) return judgment;
-    const { judgmentId, result } = judgment;
-    const saved = await db.query(
-      `with submitted as (
-         insert into submissions (id, game_id, guest_id) values ($1, $2, $3)
-         on conflict (id) do nothing returning id
-       )
-       insert into scored_tries (submission_id, judgment_id, score, allowed_in_error, banned_in_error)
-       select id, $4, $5, $6, $7 from submitted returning submission_id`,
-      [submissionId, gameId, guest, judgmentId, result.score, result.allowedInError, result.bannedInError],
+
+    // Claim the ID before a conflicting request can create a shared judgment.
+    const submitted = await db.query(
+      `insert into submissions (id, game_id, guest_id) values ($1, $2, $3)
+       on conflict (id) do nothing returning id`,
+      [submissionId, gameId, guest],
     );
-    if (!saved.rows.length) return { error: "That submission ID is already in use.", status: 409 };
-    return { data: progress(game, await savedTries(db, game, guest)) };
+    if (!submitted.rows.length) return { error: "That submission ID is already in use.", status: 409 };
+    const judgment = await judgeRule(db, game, rule);
+    if (judgment.error !== undefined) {
+      // Leave the ID available for another delivery if this one couldn't score.
+      await db.query("delete from submissions where id = $1", [submissionId]);
+      return judgment;
+    }
+    const { judgmentId, result } = judgment;
+    await db.query(
+      `insert into scored_tries (submission_id, judgment_id, score, allowed_in_error, banned_in_error)
+       values ($1, $2, $3, $4, $5)`,
+      [submissionId, judgmentId, result.score, result.allowedInError, result.bannedInError],
+    );
+    return { data: await loadProgress(db, game, guest) };
   });
 }
