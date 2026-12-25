@@ -19,7 +19,7 @@ The December 24 build plan supplies examples and proposals. The decisions below 
 ### What these decisions imply
 
 - A friend should be able to compare wording as well as scores. The original score-only sharing proposal misses half of that experience.
-- A new loophole and a mistaken judgment on an existing case are different issues. The first leaves the score alone. We still need a policy for the second.
+- A newly discovered loophole and a judge error both leave an issued score intact. A confirmed judge error also informs the next version of the judge.
 - The budget must cover concurrent activity. If three cents remain and a test and a live try could each cost two cents, at most one may proceed. Retries must also fit. A warning after both calls finish would be too late.
 
 ## Round 2 decisions
@@ -35,21 +35,33 @@ The December 24 build plan supplies examples and proposals. The decisions below 
 
 The [play examples](play-examples.md) turn these decisions into checks for a future build. The game needs a reviewed puzzle and scored examples ready before it can offer the fallback experience. AI puzzle generation can wait.
 
-## Round 3 questions
+## Round 3 decisions
 
-These recommendations are open for discussion. The examples below are invented to test the design.
+| Decision | Agreed direction |
+| --- | --- |
+| Q12. What does the judge see? | Provide the setting, rule and case facts. Keep the goal and targets hidden. [Code scores the verdicts.](adr/0003-separate-judging-and-scoring.md) |
+| Q13. Does explicit setup take effect? | Yes. A rule directing that each lunch be labeled with its owner's name establishes that Jo's lunch bears Jo's name. |
+| Q14. Does asking imply permission? | In “Ask before taking someone else's food,” taking the food after an explicit refusal is banned. |
+| Q15. What weight do vague clauses have? | “Share seats fairly” adds no independent restriction. A separate 30-minute limit still applies. |
+| Q16. How do repeat submissions work? | [Reuse the first valid judgment](adr/0004-reuse-live-judgments.md) for identical wording on the same daily puzzle. Judge paraphrases independently. Work toward the same verdicts on fresh, independent readings. |
+| Q17. What if a judgment was wrong? | People play without accounts. Leave issued scores and shared results alone. Use verified mistakes to improve future games. |
+| Q18. When does play end? | A perfect score, the third scored try or giving up the remaining tries ends play. A friend who finishes early can see the sender's rule if the sender included it. |
+
+Q9 and Q13 work together. A required setup supplies facts about the world. A condition for permission alone supplies no evidence that anyone fulfilled it. See the [worked examples](play-examples.md).
+
+## Round 4 questions
+
+These are proposals. The answers determine how the game remembers guests, protects shared rules and handles the daily reset.
 
 | Decision | Recommended starting point | What it changes |
 | --- | --- | --- |
-| Q12. What does the judge see? | Provide the setting, rule and case facts. Keep the goal and targets hidden and compute the score in code. | Separation of judging from scoring |
-| Q13. Does explicit setup take effect? | If a rule directs that each lunch be labeled with its owner's name, assume Jo's lunch is labeled Jo. Sam taking it breaks a named-person-only rule. | Whether a player can introduce a system the case author never mentioned |
-| Q14. Does asking imply permission? | In “Ask before taking someone else's food,” an explicit refusal means taking it is banned. | How far everyday meaning extends beyond the literal words |
-| Q15. What weight do vague clauses have? | “Share seats fairly” adds no testable condition. Keep a separate 30-minute limit in force. | Treatment of subjective terms in otherwise concrete rules |
-| Q16. How do repeat submissions work? | Reuse the first valid judgment for identical wording on the same puzzle. Judge paraphrases independently and compare them. | Matching rules, handling revisions and measuring consistency |
-| Q17. What if a judgment was wrong? | After review, correct all affected results without lowering anyone's score. | Review authority, corrections and previously shared scores |
-| Q18. When does play end? | Finish on a perfect score or the third scored try, whichever comes first. | When feedback can expand and a friend can see an included rule |
-
-Q9 covers unknown facts. Q13 tests whether players can establish a new fact by defining how a system works. Q3 protects a win from a newly invented case. Q17 concerns a mistake on a case that counted from the start.
+| Q19. How is a guest recognized? | Remember progress in one browser. Accept fresh starts elsewhere and limit paid requests separately. | Cross-device play and budget protection |
+| Q20. Can someone give up before playing? | Require one scored try, then ask for confirmation before ending play early. | When the friend can first reveal an included rule |
+| Q21. What does the finished view show? | All ten cases with the best rule's results, plus an optional reveal of a verified perfect rule. | How players learn from the puzzle and what authors must supply |
+| Q22. What gets shared after a tie? | Show the sequence of scores and highlight the best. Let the sender optionally include one of the tied best rules. | Which wording can appear in a shared result |
+| Q23. What defines a day? | A single daily reset at midnight Pacific time for everyone. | When tries reset and which puzzle a visitor sees |
+| Q24. What happens to yesterday's link? | Keep it for seven days. Show the score, preserve the finish requirement for that day's rule and offer today's puzzle. | Link expiry, repeat puzzles and retaining opted-in wording |
+| Q25. Which rules may be kept for judge improvement? | Retain text only when a player explicitly submits an example for review. Keep other performance statistics without the wording. | How to build a test set while respecting the difference between sharing and review |
 
 ## Later decisions
 
@@ -57,7 +69,7 @@ Q9 covers unknown facts. Q13 tests whether players can establish a new fact by d
 
 Keep the [target, verdict and reference verdict](../GLOSSARY.md) distinct. Compare the judge's verdicts with the puzzle's targets to score a rule. Compare the same verdicts with human readings to measure judge reliability. The [library example](library-example.md) shows the difference.
 
-Saving a judgment can make a repeated rule receive the same result. Testing whether the judge independently gives that result requires fresh readings. No live judge results, costs or timing measurements are available yet.
+The [judge checks](judge-checks.md) show how two fresh readings can give the same score while disagreeing on four cases. No live judge results, costs or timing measurements are available yet.
 
 For the portfolio, consider collecting four kinds of evidence before choosing numerical targets.
 
@@ -70,7 +82,6 @@ For the portfolio, consider collecting four kinds of evidence before choosing nu
 
 ### Delivery
 
-- **Play.** Settle word counting, banned forms, ties, feedback selection, the finished view and how invalid or failed submissions affect tries.
-- **Sharing.** Decide what identifies a finished player, what happens to yesterday's links, and how long to retain shared wording.
-- **Publishing.** Choose the day boundary and repeat policy. Decide how to prepare examples for each daily puzzle and what a player mid-game sees if the budget runs out.
+- **Play.** Settle word counting, banned forms, what counts as identical wording, feedback selection and how invalid or failed submissions affect tries.
+- **Publishing.** Decide how to select repeats, how to prepare examples for each daily puzzle and what a player mid-game sees if the budget runs out.
 - **Engineering.** Once those choices are clear, choose the smallest architecture that supports them and define the tests for the first build.

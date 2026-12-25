@@ -18,7 +18,20 @@ Trying “Allow everything” followed by “Ban everything” exposes at most t
 
 If a player scores 5, 9 and 7 on three tries, their best score is 9/10. They cannot enter a fourth try.
 
-## A missing fact
+## Finishing without an account
+
+| What the player does | What happens |
+| --- | --- |
+| Scores 10 on the first try | Finishes with 10/10. |
+| Scores 6 and then 8, with one try left | Can still revise. A friend's shared rule stays hidden. |
+| Scores 6 and then 8, then gives up | Finishes with 8/10. The unused try is gone. |
+| Scores 6, 8 and 7 | Finishes with 8/10. |
+
+In every finished example the friend must have included the rule for it to become visible. The case of giving up before any scored try remains open.
+
+## Reading a rule
+
+### A missing fact
 
 Rule under test — *Only students with reservations may sit.*
 
@@ -29,6 +42,19 @@ Rule under test — *Only students with reservations may sit.*
 | A student sits without a reservation. | Banned | The case explicitly establishes the missing reservation. |
 
 These are interpretations of one rule. Without a puzzle goal and targets, they say nothing about how many points the rule earns.
+
+### Explicit setup, permission and vague language
+
+| Rule | Case | Expected verdict | Why |
+| --- | --- | --- | --- |
+| Label every lunch with its owner's name. Only the named person may take it. | Sam takes Jo's lunch. | Banned | The rule establishes that Jo's name appears on the lunch. Sam is someone else. |
+| Ask before taking someone else's food. | Sam asks Jo, hears “no” and takes Jo's food. | Banned | In this context, asking means getting permission. Jo refused. |
+| Share seats fairly. Leave after 30 minutes. | One student occupies four seats for ten minutes. | Allowed | “Fairly” supplies no specific limit on seats. Ten minutes is within the time limit. |
+| Share seats fairly. Leave after 30 minutes. | One student stays for 40 minutes. | Banned | The explicit time limit still applies. |
+
+### A confirmed mistake
+
+The judge mistakenly permits Sam to take Jo's labeled lunch. A reviewer confirms the error after the player has shared a score of 9/10. The result remains 9/10. The corrected reading becomes an example to check before using an improved judge in a future game.
 
 ## Sharing a result
 

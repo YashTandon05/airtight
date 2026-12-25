@@ -30,6 +30,10 @@ _Avoid_: Banned action
 One opportunity to submit a rule for a score. A player gets three tries at the daily puzzle.
 _Avoid_: Round, life
 
+**Finish**:
+The point at which the player earns a perfect score, uses the third try or gives up all remaining tries.
+_Avoid_: Pause, close the page
+
 **Loophole**:
 A way to obey a rule while doing something the goal was meant to prevent.
 _Avoid_: Bug, cheat
@@ -48,6 +52,10 @@ _Avoid_: Test suite, examples
 The reader who applies a rule to a case in the everyday sense of its words.
 _Avoid_: Referee, scorer
 
+**Setup**:
+A procedure the rule explicitly puts in place before the action under review. For example, labeling every lunch with its owner's name tells us whose name appears on Jo's lunch.
+_Avoid_: Assumed permission
+
 **Target**:
 What the goal calls for in a case, either allowed or banned.
 _Avoid_: Verdict, correct verdict
@@ -56,6 +64,10 @@ _Avoid_: Verdict, correct verdict
 What the judge says a particular rule allows or bans in a case.
 _Avoid_: Target, score
 
+**Judgment**:
+The ten verdicts for a single rule on a puzzle. Different judgments can produce the same score.
+_Avoid_: Verdict, score
+
 **Reference verdict**:
 A human reading of the same rule and case, used to check the judge's interpretation.
 _Avoid_: Target, answer key
@@ -63,6 +75,10 @@ _Avoid_: Target, answer key
 **Miss**:
 A sealed case where the verdict differs from the target. A rule can allow too much or ban too much.
 _Avoid_: Judge error
+
+**Judge error**:
+A verdict that misreads the player's rule under the agreed judging principles. A mistaken verdict can happen to match a target and earn a point.
+_Avoid_: Miss, disagreement
 
 ### Results
 
