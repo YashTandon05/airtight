@@ -4,7 +4,7 @@
 
 **Blocked by:** 04 Revise, finish and reveal
 
-**Status:** ready-for-agent
+**Status:** done
 
 ## Acceptance criteria
 
@@ -16,7 +16,7 @@
 
 ## Comments
 
-Implemented on `ticket-05` on 2026-12-25. Status stays open until the branch reaches `main`.
+Implemented on `ticket-05` on 2026-12-25 and merged into `main` at `3b41c2b`.
 
 - The [submission checks](../../../app/api/tries/route.test.ts) cover retries, conflicting IDs, separate guest histories, paraphrases, judge versions, Pacific dates, incomplete readings and a race for the last try. The [production checks](../../../tests/build.test.ts) recover concurrent deliveries and the final score.
 - In Chromium on the practice puzzle, three dropped replies including a gateway timeout and a simulated rate limit on one retry led to seven requests with three IDs. Each retry recovered its score, and refresh restored the finished game.
