@@ -22,24 +22,34 @@ The December 24 build plan supplies examples and proposals. The decisions below 
 - A new loophole and a mistaken judgment on an existing case are different issues. The first leaves the score alone. We still need a policy for the second.
 - The budget must cover concurrent activity. If three cents remain and a test and a live try could each cost two cents, at most one may proceed. Retries must also fit. A warning after both calls finish would be too late.
 
-## Round 2 questions
+## Round 2 decisions
 
-These recommendations are open for discussion.
+| Decision | Agreed direction |
+| --- | --- |
+| Q6. How big is a game? | Up to 15 words, puzzle-specific banned words, three tries, best score counts. Each puzzle has ten hidden cases with five allowed and five banned targets. |
+| Q7. How much feedback helps? | While the player can revise, explain at most one case where the rule allows too much and one where it bans too much. |
+| Q8. When does a friend see the rule? | Show the score immediately. The friend can see the rule only if the sender included it and the friend has finished the puzzle. |
+| Q9. What if a case omits a fact? | [Allow the action unless the facts establish a violation.](adr/0002-missing-facts.md) |
+| Q10. What if no fresh puzzle is ready? | Bring back a previously reviewed puzzle. Work on fresh AI-generated puzzles once the rest of the game is built. |
+| Q11. What happens at the spending limit? | When another paid judgment would exceed the remaining budget, give new visitors a clearly labeled demo of today's puzzle using pre-scored examples. |
 
-| Decision | Recommended starting point | Follow-up |
+The [play examples](play-examples.md) turn these decisions into checks for a future build. The game needs a reviewed puzzle and scored examples ready before it can offer the fallback experience. AI puzzle generation can wait.
+
+## Round 3 questions
+
+These recommendations are open for discussion. The examples below are invented to test the design.
+
+| Decision | Recommended starting point | What it changes |
 | --- | --- | --- |
-| Q6. How big is a game? | A 15-word limit, puzzle-specific banned words, three tries, best score counts, ten hidden cases split evenly between allowed and banned. | Word counting, tied scores, early wins and when a try is spent |
-| Q7. How much feedback helps? | Show up to two misses with reasons, one where the rule allows too much and one where it bans too much. | How to select examples and what to reveal at the end |
-| Q8. When does a friend see the rule? | The sender can include the rule. The friend sees the score immediately and the wording after finishing. | Consent, link previews, access after the puzzle changes and retention |
-| Q9. What if a case omits a fact? | Allow the action unless the facts establish a violation. | How to handle a rule that invents a reservation system, labels or other procedures |
-| Q10. What if no new puzzle is ready? | Offer a previously reviewed puzzle and label the repeat. | Review process, release schedule and repeat selection |
-| Q11. What happens at the spending limit? | Pause live judging and offer a clearly labeled demonstration with pre-scored rules for today. | How to prepare examples without making more paid calls at the limit |
+| Q12. What does the judge see? | Provide the setting, rule and case facts. Keep the goal and targets hidden and compute the score in code. | Separation of judging from scoring |
+| Q13. Does explicit setup take effect? | If a rule directs that each lunch be labeled with its owner's name, assume Jo's lunch is labeled Jo. Sam taking it breaks a named-person-only rule. | Whether a player can introduce a system the case author never mentioned |
+| Q14. Does asking imply permission? | In “Ask before taking someone else's food,” an explicit refusal means taking it is banned. | How far everyday meaning extends beyond the literal words |
+| Q15. What weight do vague clauses have? | “Share seats fairly” adds no testable condition. Keep a separate 30-minute limit in force. | Treatment of subjective terms in otherwise concrete rules |
+| Q16. How do repeat submissions work? | Reuse the first valid judgment for identical wording on the same puzzle. Judge paraphrases independently and compare them. | Matching rules, handling revisions and measuring consistency |
+| Q17. What if a judgment was wrong? | After review, correct all affected results without lowering anyone's score. | Review authority, corrections and previously shared scores |
+| Q18. When does play end? | Finish on a perfect score or the third scored try, whichever comes first. | When feedback can expand and a friend can see an included rule |
 
-### Scenarios to settle
-
-- **Probing the hidden cases.** If every miss is revealed, “Allow everything” uncovers every banned target. “Ban everything” uncovers the rest. A player could then write a third rule with all the answers in hand.
-- **Missing information.** A rule says “Only students with reservations may sit.” A case describes a seated student and says nothing about reservations. Under the proposed reading this is allowed. Change the case to say the student has no reservation and the same rule bans it.
-- **Sharing before play.** A friend receives a perfect rule before opening the puzzle. A score-only preview lets them try independently. The design still needs to make it easy for them to compare wording afterward.
+Q9 covers unknown facts. Q13 tests whether players can establish a new fact by defining how a system works. Q3 protects a win from a newly invented case. Q17 concerns a mistake on a case that counted from the start.
 
 ## Later decisions
 
@@ -60,4 +70,7 @@ For the portfolio, consider collecting four kinds of evidence before choosing nu
 
 ### Delivery
 
-Once the play and evidence requirements are clear, settle what stays private, what a shared link reveals, what is saved, where scoring runs and what happens during a failure. Then choose the smallest architecture that supports the agreed experience and write acceptance examples for the first playable build.
+- **Play.** Settle word counting, banned forms, ties, feedback selection, the finished view and how invalid or failed submissions affect tries.
+- **Sharing.** Decide what identifies a finished player, what happens to yesterday's links, and how long to retain shared wording.
+- **Publishing.** Choose the day boundary and repeat policy. Decide how to prepare examples for each daily puzzle and what a player mid-game sees if the budget runs out.
+- **Engineering.** Once those choices are clear, choose the smallest architecture that supports them and define the tests for the first build.

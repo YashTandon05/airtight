@@ -11,7 +11,7 @@ The challenge of writing a rule to achieve a goal in a particular setting.
 _Avoid_: Level, prompt
 
 **Daily puzzle**:
-The single puzzle available to play on a given day.
+The single puzzle available to play on a given day. A previously reviewed puzzle can return as the daily puzzle.
 _Avoid_: Daily level, daily pack
 
 **Goal**:
@@ -21,6 +21,14 @@ _Avoid_: Rule, solution
 **Rule**:
 The player's exact wording of what people in the setting may or may not do.
 _Avoid_: Prompt, policy
+
+**Banned word**:
+A word the player cannot use in a rule for this puzzle.
+_Avoid_: Banned action
+
+**Try**:
+One opportunity to submit a rule for a score. A player gets three tries at the daily puzzle.
+_Avoid_: Round, life
 
 **Loophole**:
 A way to obey a rule while doing something the goal was meant to prevent.
@@ -33,7 +41,7 @@ One concrete situation in which a rule can be applied.
 _Avoid_: Edge case, scenario
 
 **Sealed cases**:
-The set of cases chosen before play that count toward a puzzle's score.
+The ten cases chosen before play that count toward a puzzle's score. Five have an allowed target and five have a banned target.
 _Avoid_: Test suite, examples
 
 **Judge**:
@@ -56,6 +64,24 @@ _Avoid_: Target, answer key
 A sealed case where the verdict differs from the target. A rule can allow too much or ban too much.
 _Avoid_: Judge error
 
+### Results
+
+**Score**:
+The number of sealed cases where a rule's verdict matches the target, out of ten.
+_Avoid_: Judge accuracy
+
+**Best score**:
+The highest score the player has earned across their tries on the daily puzzle.
+_Avoid_: Last score, average score
+
 **Perfect score**:
 A result in which the rule matches the target for every sealed case. The rule may still have loopholes in other situations.
 _Avoid_: Proof, guarantee
+
+**Shared result**:
+A score a player sends to a friend. The sender can include the rule for the friend to see after finishing the puzzle.
+_Avoid_: Public submission
+
+**Demo**:
+A way to explore today's puzzle through example rules that already have scores.
+_Avoid_: Practice game, live play
