@@ -68,6 +68,12 @@ test("a repeated rule ID cannot stand in for a tenth rule", () => {
   expect(checkReadings(puzzle, rules, readings)).toEqual(["Expected 10 different rules, found 9"]);
 });
 
+test("every rule must fit the puzzle's word, character and banned-word limits", () => {
+  const rules = ruleSet();
+  rules.rules[2].rule = "Return umbrellas tomorrow.";
+  expect(checkReadings(puzzle, rules, completeReadings())).toEqual(["r03 breaks the puzzle limits: Replace the highlighted words."]);
+});
+
 test("readings for another puzzle are refused", () => {
   const readings = completeReadings();
   readings.puzzleId = "office-fridge";
