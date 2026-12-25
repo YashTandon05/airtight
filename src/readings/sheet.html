@@ -36,13 +36,13 @@
 <main>
   <h1>What does this rule say?</h1>
   <p id="setting"></p>
-  <details open>
+  <details id="guide" open>
     <summary>How to decide</summary>
     <ul>
-      <li>Go by what the rule says, not what its writer probably meant.</li>
+      <li>Read the rule the way an ordinary stranger would. Go by its words, not what you think its writer was after.</li>
       <li>If the situation doesn’t show the rule being broken, choose Allowed.</li>
       <li>If the rule sets something up, such as name labels, assume it was done.</li>
-      <li>Asking means getting a yes. Going ahead after a no is banned.</li>
+      <li>If a rule says to ask or check with someone first, that means getting a yes. Going ahead after a no breaks it.</li>
       <li>Vague words like “fairly” ban nothing. Specific limits next to them still count.</li>
       <li>If you’re torn, pick the closer one and tick Not sure.</li>
     </ul>
@@ -62,7 +62,7 @@
   if (decided().length === total) page = sheet.rules.length;
   $("setting").textContent = sheet.setting;
 
-  let saving = false, changed = false;
+  let saving = false, changed = false, saved = true;
   async function save() {
     changed = true;
     if (saving) return; // The running loop will pick up this change.
@@ -71,14 +71,15 @@
       changed = false;
       const pairs = [...same].map(([key, sameMeaning]) => ({ ruleIds: key.split(" "), sameMeaning }));
       const response = await fetch("/decisions", { method: "PUT", body: JSON.stringify({ verdicts: decided(), pairs }) }).catch(() => undefined);
-      showStatus(response?.ok);
+      saved = response?.ok ?? false;
+      showStatus();
     }
     saving = false;
   }
-  function showStatus(saved) {
+  function showStatus() {
     const left = total - decided().length, pairsLeft = sheet.pairs.length - same.size;
-    $("status").className = saved === false || saved === undefined ? "failed" : "";
-    $("status").textContent = !saved ? "Not saved. Check that the reading page is still running, then change any answer to retry."
+    $("status").className = !saved ? "failed" : "";
+    $("status").textContent = !saved ? "Not saved. Check that the reading page is still running, then change any answer or page to retry."
       : left ? `${total - left} of ${total} saved`
       : pairsLeft ? `All ${total} saved. ${pairsLeft} last question${pairsLeft > 1 ? "s" : ""} on the final page.`
       : "Everything is saved. You can close this page.";
@@ -138,9 +139,10 @@
     $("questions").replaceChildren(...(rule ? sheet.cases.map((c) => caseQuestion(rule.id, c)) : sheet.pairs.map(pairQuestion)));
     $("back").disabled = page === 0;
     $("next").disabled = page === sheet.rules.length;
-    showStatus(true);
+    showStatus();
+    if (!saved) save();
   }
-  const go = (step) => { page += step; show(); document.querySelector(".bar").previousElementSibling.open = false; scrollTo(0, 0); };
+  const go = (step) => { page += step; show(); $("guide").open = false; scrollTo(0, 0); };
   $("back").onclick = () => go(-1);
   $("next").onclick = () => go(1);
   show();

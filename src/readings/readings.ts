@@ -39,10 +39,11 @@ export function checkReadings(puzzle: Puzzle, ruleSet: RuleSet, readings: Readin
   const problems: string[] = [];
 
   const wordings = new Set(ruleSet.rules.map(({ rule }) => rule));
-  if (wordings.size !== 10) problems.push(`Expected 10 different rules, found ${wordings.size}`);
+  const ruleIds = new Set(ruleSet.rules.map(({ id }) => id));
+  const different = Math.min(wordings.size, ruleIds.size);
+  if (different !== 10) problems.push(`Expected 10 different rules, found ${different}`);
   if (!wordings.has(puzzle.winning.rule)) problems.push("The winning rule is not among the rules");
 
-  const ruleIds = new Set(ruleSet.rules.map(({ id }) => id));
   const caseIds = new Set(puzzle.cases.map(({ id }) => id));
   const read = new Set<string>();
   for (const { ruleId, caseId } of readings.verdicts) {

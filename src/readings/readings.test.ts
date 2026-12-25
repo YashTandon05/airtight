@@ -10,7 +10,7 @@ const caseIds = ["u01", "u02", "u03", "u04", "u05", "u06", "u07", "u08", "u09", 
 function ruleSet() {
   return ruleSetSchema.parse({
     puzzleId: "practice-umbrellas",
-    rules: ruleIds.map((id) => ({ id, rule: id === "r06" ? puzzle.winning.rule : `Rule ${id}`, covers: "Made up" })),
+    rules: ruleIds.map((id) => ({ id, rule: id === "r10" ? puzzle.winning.rule : `Rule ${id}`, covers: "Made up" })),
     pairs: [["r03", "r08"]],
   });
 }
@@ -56,8 +56,16 @@ test("each possible paraphrase needs a decision about its meaning", () => {
 
 test("a rule set has ten different rules, including the winning rule", () => {
   const rules = ruleSet();
-  rules.rules[5].rule = "Rule r01";
+  rules.rules[9].rule = "Rule r01";
   expect(checkReadings(puzzle, rules, completeReadings())).toEqual(["Expected 10 different rules, found 9", "The winning rule is not among the rules"]);
+});
+
+test("a repeated rule ID cannot stand in for a tenth rule", () => {
+  const rules = ruleSet();
+  rules.rules[1].id = "r01";
+  const readings = completeReadings();
+  readings.verdicts = readings.verdicts.filter(({ ruleId }) => ruleId !== "r02");
+  expect(checkReadings(puzzle, rules, readings)).toEqual(["Expected 10 different rules, found 9"]);
 });
 
 test("readings for another puzzle are refused", () => {
@@ -70,9 +78,9 @@ test("the winning rule is confirmed only where the reader's verdict matches the 
   const readings = completeReadings();
   // The practice targets ban u01, u04, u06, u08 and u10.
   for (const reading of readings.verdicts) {
-    if (reading.ruleId === "r06" && ["u01", "u04", "u06", "u08", "u10"].includes(reading.caseId)) reading.verdict = "banned";
+    if (reading.ruleId === "r10" && ["u01", "u04", "u06", "u08", "u10"].includes(reading.caseId)) reading.verdict = "banned";
   }
   expect(winningMismatches(puzzle, ruleSet(), readings)).toEqual([]);
-  readings.verdicts.find(({ ruleId, caseId }) => ruleId === "r06" && caseId === "u04")!.verdict = "allowed";
+  readings.verdicts.find(({ ruleId, caseId }) => ruleId === "r10" && caseId === "u04")!.verdict = "allowed";
   expect(winningMismatches(puzzle, ruleSet(), readings)).toEqual(["u04"]);
 });

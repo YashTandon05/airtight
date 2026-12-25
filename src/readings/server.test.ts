@@ -37,7 +37,7 @@ async function open() {
   };
 }
 
-test("the reader gets the setting, situations and exact rules, without the goal, targets or fixed readings", async () => {
+test("the reader gets the setting, situations and exact rules, without the goal, targets or fixed judgments", async () => {
   const { get } = await open();
   const sheet = await (await get("/sheet")).json();
   expect(Object.keys(sheet).toSorted()).toEqual(["cases", "decisions", "pairs", "rules", "setting"]);
@@ -87,8 +87,12 @@ test.each(["", "{}", '{"verdicts":[{"ruleId":"r01","caseId":"u01","verdict":"may
   },
 );
 
-test("the home page is HTML and other paths don't exist", async () => {
+test("the home page is HTML", async () => {
   const { get } = await open();
   expect((await get("/")).headers.get("content-type")).toBe("text/html; charset=utf-8");
+});
+
+test("no other file is served", async () => {
+  const { get } = await open();
   expect((await get("/private/puzzles/office-fridge.json")).status).toBe(404);
 });
