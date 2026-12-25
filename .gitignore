@@ -3,6 +3,7 @@
 
 # Live puzzles stay out of public history. Only their seals are committed.
 /private/
+/.airtight/
 
 node_modules/
 .next/

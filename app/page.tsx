@@ -1,10 +1,12 @@
-import { connection } from "next/server";
-import { demoView } from "../src/server/demo.ts";
+import { cookies } from "next/headers";
+import { openGame } from "../src/server/game.ts";
+import { readGuest } from "../src/server/guest.ts";
 import { Demo } from "./demo.tsx";
+import { Play } from "./play.tsx";
 
 export default async function Page() {
-  await connection(); // Read the puzzle per request instead of baking it into the build.
-  const { title, setting, goal, bannedForms, examples } = demoView();
+  const guest = readGuest(await cookies());
+  const { title, setting, goal, bannedForms, examples, gameId, progress } = await openGame(guest);
 
   return (
     <main>
@@ -26,6 +28,7 @@ export default async function Page() {
         </ul>
       </section>
 
+      <Play key={gameId} gameId={gameId} bannedForms={bannedForms} examples={examples} initial={progress} />
       <Demo examples={examples} />
     </main>
   );

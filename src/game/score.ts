@@ -12,14 +12,15 @@ type CaseVerdict = z.infer<typeof answerSchema>["verdicts"][number];
 
 export type Miss = { situation: string; reason: string };
 
-export type Scored = {
-  status: "scored";
+export type ScoreFeedback = {
   score: number;
   /** The first sealed case the rule let through by mistake. */
-  allowedInError?: Miss;
+  allowedInError?: Miss | null;
   /** The first sealed case the rule blocked by mistake. */
-  bannedInError?: Miss;
+  bannedInError?: Miss | null;
 };
+
+export type Scored = ScoreFeedback & { status: "scored" };
 
 export type Rejected = { status: "rejected"; problem: string };
 

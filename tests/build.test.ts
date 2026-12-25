@@ -25,7 +25,10 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     // Only what Node needs to run, so a provider key can't be in use.
     const { PATH, SystemRoot } = process.env;
     server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
-      env: { PATH, SystemRoot, NODE_ENV: "production", AIRTIGHT_PUZZLE_FILE: file },
+      env: {
+        PATH, SystemRoot, NODE_ENV: "production", AIRTIGHT_PUZZLE_FILE: file,
+        DATABASE_URL: "", AIRTIGHT_PGDATA: "memory://",
+      },
       stdio: "ignore",
     });
     page = await pageOnceReady(origin);
@@ -46,6 +49,53 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
 
   test("keeps cases, reasons and the winning rule out of the page and client assets", () => {
     expect(clientText().flatMap((text) => findSecrets(puzzle, text))).toEqual([]);
+  });
+
+  test("opens today's editor with three tries and discloses fixed readings before play", () => {
+    expect(page.includes("<textarea")).toBe(true);
+    expect(page.includes("3 tries left")).toBe(true);
+    expect(page.includes("fixed readings")).toBe(true);
+  });
+
+  async function newBrowser() {
+    const firstPage = await fetch(origin);
+    const setCookie = firstPage.headers.get("set-cookie");
+    expect(setCookie).toMatch(/HttpOnly/i);
+    const cookie = setCookie!.split(";")[0];
+    const gameId = (await firstPage.text()).match(/name="gameId"[^>]*value="([a-f0-9-]+)"/)?.[1];
+    expect(gameId).toBeDefined();
+    const submit = (rule: string) => fetch(`${origin}/api/tries`, {
+      method: "POST",
+      headers: { origin, cookie, "Content-Type": "application/json" },
+      body: JSON.stringify({ gameId, rule }),
+    });
+    const refresh = async () => (await fetch(origin, { headers: { cookie } })).text();
+    return { submit, refresh };
+  }
+
+  test.runIf(file === PRACTICE_PUZZLE)("refresh restores the score and both reasons only for the guest who submitted", async () => {
+    const { submit, refresh } = await newBrowser();
+    const response = await submit(puzzle.examples[1].rule);
+    expect(response.status).toBe(200);
+    const resumed = await refresh();
+    expect(resumed.includes("2 tries left")).toBe(true);
+    expect(resumed.includes("7/10")).toBe(true);
+    expect(findSecrets(puzzle, resumed)).toEqual([
+      "case u01", "case u03", "reason u01 for example b", "reason u03 for example b",
+      "reason u03 for example c", // Both examples use the same sentence for Ana.
+    ]);
+    const fresh = await (await fetch(origin)).text();
+    expect(fresh.includes("3 tries left")).toBe(true);
+    expect(findSecrets(puzzle, fresh)).toEqual([]);
+  });
+
+  test.runIf(file === PRACTICE_PUZZLE)("a new browser can recover both first submissions from concurrent tabs", async () => {
+    const { submit, refresh } = await newBrowser();
+    const replies = await Promise.all([submit(puzzle.examples[0].rule), submit(puzzle.examples[1].rule)]);
+    expect(replies.map((response) => response.status)).toEqual([200, 200]);
+    const refreshed = await refresh();
+    expect(refreshed.includes("1 try left")).toBe(true);
+    expect(refreshed.includes("5/10") && refreshed.includes("7/10")).toBe(true);
   });
 
   test("keeps case IDs, and so any targets keyed by them, out of the page and client assets", () => {

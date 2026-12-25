@@ -8,11 +8,9 @@ Airtight is a daily puzzle game about finding gaps like that one. You have three
 
 Play without an account. This browser remembers your progress. While you can still revise, you see up to two examples with reasons. One shows what slipped through and the other shows what your rule blocked by mistake.
 
-Score 10/10, use all three tries or give up after at least one scored try. Once you finish, see how your best rule handled all ten cases and choose whether to reveal a winning example.
+Local play uses fixed readings. Only an exact match can earn a score. Refresh the page to resume that day’s game. A different browser starts fresh. Everyone gets a new game at midnight Pacific time.
 
-Share your scores with friends and, if you choose, let them see one of your best rules after they finish. Everyone gets a new game at midnight Pacific time. All previous result links expire then.
-
-The AI reads a player's rule the way a stranger would. The judge never sees the goal or the answer key. Code awards the points, and separate tests measure how well the judge agrees with human readers.
+Surrender, the full case reveal, sharing and live AI judging are still planned.
 
 ## Run the demo
 
@@ -23,9 +21,17 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000 and pick an example rule. A clone shows a practice puzzle about café umbrellas. The office fridge puzzle stays private so nobody can read its cases here.
+Open http://localhost:3000. A public clone shows the practice puzzle about café umbrellas. The office fridge puzzle stays private. Pick any rule under **Demo** to see its score without spending a try.
 
-`npm test` checks scoring, puzzle authoring and the demo endpoint. `npm run test:build` builds the site and checks that no hidden case, target or winning rule reaches the page or the browser's scripts.
+## Submit and resume a try
+
+1. In **Your rule**, type `Borrow one umbrella.` on the practice puzzle. The editor highlights the banned word and counts three words.
+2. Choose the second rule under **Load an example**, then **Submit rule**. It scores 7/10. Read one reason for each kind of miss.
+3. Refresh. Two tries remain. A private window with separate cookies starts with three. Changing the example to unrecognized wording earns no score and costs no try.
+
+By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. For a separate Postgres server, apply [the schema](src/server/schema.sql) to an empty database, put its connection string in `DATABASE_URL` in `.env.local`, then start Next.js. The first visit pins the puzzle for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+
+`npm test` checks the shared rule limits, scoring, puzzle authoring, demo and submissions. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume. Tests use isolated in-memory Postgres databases.
 
 ## Start here
 
@@ -45,5 +51,3 @@ Open http://localhost:3000 and pick an example rule. A clone shows a practice pu
 - [Why friends get the same judgment and how to test its reliability](docs/adr/0004-reuse-live-judgments.md)
 - [Why a shared rule stays out of the judge's test set](docs/adr/0005-sharing-and-review.md)
 - [Why the game and judge tests use the same TypeScript code](docs/adr/0006-shared-judge.md)
-
-The demo replays judgments written in advance. Live play and the AI judge have yet to be built.

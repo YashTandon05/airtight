@@ -1,14 +1,15 @@
-import { scoreAnswer, type Scored } from "../game/score.ts";
-import { loadPuzzle } from "./load-puzzle.ts";
-
-export type DemoResult = Omit<Scored, "status">;
+import type { Puzzle } from "../game/puzzle.ts";
+import { scoreAnswer, type ScoreFeedback } from "../game/score.ts";
+import { openToday } from "./daily.ts";
+import { transaction } from "./postgres.ts";
 
 /**
  * Scores one example's fixed judgment. Creates no try and calls no provider.
  * Returns undefined when the puzzle has no such example.
  */
-export function replayExample(exampleId: string): DemoResult | undefined {
-  const { cases, examples } = loadPuzzle();
+export async function replayExample(exampleId: string): Promise<ScoreFeedback | undefined> {
+  const { pack } = await transaction(openToday);
+  const { cases, examples } = pack;
   const example = examples.find(({ id }) => id === exampleId);
   if (!example) return undefined;
   const result = scoreAnswer(cases, example.judgment);
@@ -18,7 +19,6 @@ export function replayExample(exampleId: string): DemoResult | undefined {
 }
 
 /** Everything the browser may know before an example is chosen. */
-export function demoView() {
-  const { title, setting, goal, bannedForms, examples } = loadPuzzle();
+export function demoView({ title, setting, goal, bannedForms, examples }: Puzzle) {
   return { title, setting, goal, bannedForms, examples: examples.map(({ id, rule }) => ({ id, rule })) };
 }

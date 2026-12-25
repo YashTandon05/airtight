@@ -1,10 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { Miss } from "../src/game/score.ts";
-import type { DemoResult } from "../src/server/demo.ts";
+import type { ScoreFeedback } from "../src/game/score.ts";
+import { Feedback } from "./feedback.tsx";
 
-type Outcome = { status: "loading" } | { status: "failed" } | { status: "scored"; result: DemoResult };
+type Outcome = { status: "loading" } | { status: "failed" } | { status: "scored"; result: ScoreFeedback };
 
 export function Demo({ examples }: { examples: { id: string; rule: string }[] }) {
   const [chosenId, setChosenId] = useState<string>();
@@ -36,29 +36,14 @@ export function Demo({ examples }: { examples: { id: string; rule: string }[] })
       <div className="result" aria-live="polite">
         {outcome?.status === "loading" && <p>Getting the score…</p>}
         {outcome?.status === "failed" && <p>That score didn’t load. Pick the rule again to retry.</p>}
-        {outcome?.status === "scored" && <Result {...outcome.result} />}
+        {outcome?.status === "scored" && (
+          <>
+            <p className="score">{outcome.result.score}/10</p>
+            <Feedback {...outcome.result} />
+          </>
+        )}
       </div>
     </section>
-  );
-}
-
-function Result({ score, allowedInError, bannedInError }: DemoResult) {
-  return (
-    <>
-      <p className="score">{score}/10</p>
-      {allowedInError && <MissReason heading="Let through by mistake" miss={allowedInError} />}
-      {bannedInError && <MissReason heading="Blocked by mistake" miss={bannedInError} />}
-    </>
-  );
-}
-
-function MissReason({ heading, miss }: { heading: string; miss: Miss }) {
-  return (
-    <article>
-      <h3>{heading}</h3>
-      <p>{miss.situation}</p>
-      <p className="reason">{miss.reason}</p>
-    </article>
   );
 }
 
