@@ -1,0 +1,99 @@
+import { MAX_CHARACTERS } from "../game/rule.ts";
+import { scoreAnswer } from "../game/score.ts";
+import type { DailyGame, Refusal } from "./daily.ts";
+import { transaction, type Connection } from "./postgres.ts";
+import { canAfford, dispatch, TIME_LIMIT_MS, type PaidRequest, type Provider, type Usage } from "./spending.ts";
+
+const unscored: Refusal = { error: "This rule couldn't be scored. No try used.", status: 503 };
+
+export type Judge = {
+  /** Reads one rule for a visitor on this network. The answer comes back unchecked, because scoring validates it. */
+  read(game: DailyGame, rule: string, network: string): Promise<{ answer: unknown } | Refusal>;
+  /** Whether there's too little money for another reading. A rule that was already read still scores. */
+  outOfBudget(game: DailyGame): Promise<boolean>;
+};
+
+const fixedReadings: Judge = {
+  async read({ pack: { examples, winning } }, rule) {
+    const reading = [...examples, winning].find((entry) => entry.rule === rule);
+    if (!reading) return { error: "No fixed reading matches this wording. No try used.", status: 422 };
+    return { answer: reading.judgment };
+  },
+  outOfBudget: async () => false,
+};
+
+/** Judges by version. A daily game keeps the version it opened with, so leave each one here until its last day is over. */
+export const judges: Record<string, Judge> = { "fixed-v1": fixedReadings };
+
+/** Everything a judge may know. ADR 3 keeps the goal and targets out. */
+export type JudgeInput = { setting: string; rule: string; cases: { id: string; situation: string }[] };
+
+// No character takes more than four bytes, so no rule costs more to read.
+const LONGEST_RULE = "\u{20000}".repeat(MAX_CHARACTERS);
+
+/** Reads each rule with one paid call from the play allowance. */
+export function paidJudge(
+  provider: Provider<{ answer?: unknown; usage?: Usage }>,
+  prepare: (input: JudgeInput) => PaidRequest,
+): Judge {
+  const requestFor = ({ pack: { setting, cases } }: DailyGame, rule: string) =>
+    prepare({ setting, rule, cases: cases.map(({ id, situation }) => ({ id, situation })) });
+  return {
+    outOfBudget: async (game) => !await canAfford("play", provider.prices, requestFor(game, LONGEST_RULE)),
+    async read(game, rule, network) {
+      const outcome = await dispatch({ allowance: "play", network }, provider, requestFor(game, rule));
+      if (outcome.status !== "refused") return { answer: outcome.reply?.answer };
+      if (outcome.reason === "over budget" || outcome.reason === "no ledger") {
+        return { error: "Airtight has spent its budget for scoring new rules. No try used.", status: 503 };
+      }
+      if (outcome.reason === "too many calls") {
+        return { error: "Your network has reached today's limit for scoring new rules. No try used. Come back for tomorrow's puzzle.", status: 429 };
+      }
+      return unscored;
+    },
+  };
+}
+
+// A claim outlasts the longest reading by enough time to save the try.
+const CLAIM_MS = TIME_LIMIT_MS + 15_000;
+
+export type Judgment = { id: string; answer: unknown };
+
+/** Finds a rule's judgment. Without one, claims the rule for this guest, unless it or they already have a reading in progress. */
+export async function judgmentOrClaim(
+  db: Connection, game: DailyGame, guest: string, rule: string,
+): Promise<Judgment | { claim?: string }> {
+  const now = Date.now();
+  await db.query("delete from pending_readings where expires_at < $1", [new Date(now)]);
+  // Claim before looking. A reader saves its judgment before letting go, so a claim that succeeds can't miss one.
+  const { rows: [claimed] } = await db.query<{ claim: string }>(
+    `insert into pending_readings (game_id, guest_id, wording, expires_at) values ($1, $2, hashtextextended($3, 0), $4)
+     on conflict do nothing returning id as claim`,
+    [game.id, guest, rule, new Date(now + CLAIM_MS)],
+  );
+  const { rows: [judgment] } = await db.query<Judgment>(
+    "select id, answer from judgments where game_id = $1 and judge_version = $2 and rule = $3",
+    [game.id, game.judgeVersion, rule],
+  );
+  if (!judgment) return { claim: claimed?.claim };
+  if (claimed) await db.query("delete from pending_readings where id = $1", [claimed.claim]);
+  return judgment;
+}
+
+/** Gives up a claim, once its try is saved or there won't be one. */
+export function letGo(claim: string) {
+  return transaction((db) => db.query("delete from pending_readings where id = $1", [claim]));
+}
+
+/** Has the game's judge read a claimed rule and saves its ten verdicts, or says why there are none. */
+export async function readRule(game: DailyGame, rule: string, network: string): Promise<Refusal | undefined> {
+  const reading = await judges[game.judgeVersion].read(game, rule, network);
+  if ("error" in reading) return reading;
+  if (scoreAnswer(game.pack.cases, reading.answer).status === "rejected") return unscored;
+  // The first complete reading stands, even if another one finishes later.
+  await transaction((db) => db.query(
+    `insert into judgments (game_id, judge_version, rule, answer) values ($1, $2, $3, $4)
+     on conflict (game_id, judge_version, rule) do nothing`,
+    [game.id, game.judgeVersion, rule, reading.answer],
+  ));
+}

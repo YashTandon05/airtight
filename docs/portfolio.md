@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. The demo remains separate. No live model has judged a rule and no live results have been measured.
+Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. No live model has judged a rule and no live results have been measured.
 
 Each item belongs to the numbered first-build tickets below. When completing those tickets, link the public evidence here and check the item only after someone can reproduce or inspect it. Update the project status above and in the README as the build progresses.
 
@@ -12,7 +12,7 @@ Each item belongs to the numbered first-build tickets below. When completing tho
 - [x] **03–05** Show one submission from browser to server to Postgres in a small diagram. Explain why a delivery retry, deliberate repeat and second guest produce different histories. Link the tests that prove it.
   - Follow [one submission and its retries](#saving-a-try) through to [finishing and revealing cases](#finishing-and-revealing-cases). The [submission tests](../app/api/tries/route.test.ts) check separate histories and judgment reuse. The [production checks](../tests/build.test.ts) cover concurrent deliveries, a lost final reply and refresh.
 - [ ] **08–10** Run offline tests and typechecking in CI without production secrets. Link a passing run showing the three-cent race, uncertain billing, incomplete verdicts and a late score across Pacific midnight.
-  - Ticket 08 covers [the three-cent race and uncertain billing](#holding-the-20-cap). Still to do are the link to a passing CI run, incomplete verdicts (ticket 09) and the late score (ticket 10).
+  - Ticket 08 covers [the three-cent race and uncertain billing](#holding-the-20-cap). Ticket 09 covers [incomplete verdicts](#when-judging-fails). Still to do are the late score (ticket 10) and the link to a passing CI run that shows all four.
 
 ### Saving a try
 
@@ -24,12 +24,13 @@ sequenceDiagram
     B->>S: Open the puzzle
     S-->>B: Daily game ID and guest cookie
     B->>S: Submit rule with game ID, submission ID A and cookie
-    S->>P: Check today's game and lock this guest's progress
-    S->>S: Check the rule and remaining tries
-    S->>P: Lock this wording and look up its judgment
-    S->>S: Score the saved or fresh reading on all ten cases
-    S->>P: Save any new judgment and link it to A in one try
+    S->>P: Lock this guest's progress. Check today's game, the rule and the tries
+    S->>P: Claim this wording if it has no judgment yet
+    S->>S: Have the judge read it, with no transaction open
+    S->>P: Save the ten verdicts as the judgment
+    S->>P: Lock and check again, then link the judgment to A in one try
     P-->>S: Commit the score
+    S->>P: Give up the claim
     S--xB: Lost reply
     B->>S: Retry A with the same wording and cookie
     S->>P: Find A in this guest's history for today's game
@@ -45,7 +46,7 @@ The [browser](../app/play.tsx) creates a submission ID when the player chooses *
 | Alex retries the second delivery | B | 7, 7 | 1 |
 | Bea submits for the first time | C | 7 | 2 |
 
-All three submissions share one [judgment in Postgres](../src/server/schema.sql). A guest lock keeps scoring and giving up in order. A second lock lets guests who submit the same wording at once use the first complete reading. The key includes the dated game, judge version and exact wording. A paraphrase needs its own reading. The [tests](../app/api/tries/route.test.ts) change the fixed answer from 7 to 5 to prove that identical wording still earns 7, and show that nine verdicts never become a judgment.
+All three submissions share one [judgment in Postgres](../src/server/schema.sql). A guest lock keeps scoring and giving up in order. A reading can take seconds, which is too long to hold a transaction open, so a row in Postgres claims the wording and the guest until the try is saved. Guests who submit the same wording at once wait for the first complete reading. A judgment belongs to the dated game, judge version and exact wording. A paraphrase needs its own reading. The [tests](../app/api/tries/route.test.ts) change the fixed answer from 7 to 5 to prove that identical wording still earns 7, and show that nine verdicts never become a judgment.
 
 [Try it locally](../README.md#submit-and-resume-a-try). The [submission route](../app/api/tries/route.ts) accepts a small same-origin JSON request and enforces the [same rule checks as the browser](../src/game/rule.test.ts). A phrase without a fixed reading earns no score. No model is called.
 
@@ -68,6 +69,24 @@ Testing has $5 and play has $15. Neither resets or borrows from the other. Befor
 | The server restarts after midnight Pacific | Everything spent or reserved so far |
 
 The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. On PostgreSQL 17 the repeated race fails without the lock. These are rehearsals. No model has been called and no money spent.
+
+### When judging fails
+
+Only ten valid verdicts spend a try. Each row starts from a player with 8/10 and two tries left.
+
+| What happens next | The player has | What the ledger counts |
+| --- | --- | --- |
+| The judge returns nine verdicts | 8/10 and two tries | The actual cost |
+| The judge doesn't answer within a minute | 8/10 and two tries | The full reservation |
+| The money can't cover another reading | 8/10 and two tries | Nothing, because no call is sent |
+| Their network has paid for 60 readings today | 8/10 and two tries | Nothing, because no call is sent |
+| They give up while a reading is running | A finish with 8/10 | The actual cost. The late verdicts add no try. |
+
+The [judging tests](../app/api/tries/judging.test.ts) reproduce these rows through the submission route with a simulated judge. They also cover a retry after a failure, a reading lost in a crash and one that ends after midnight. The limit sits inside the [spending guard](../src/server/spending.ts), so a new browser can't get around it. The guard stores only a keyed hash of the network's address, and the next day's first paid call deletes it.
+
+When the money runs out, [a new visitor](../app/page.tsx) gets a notice and the labeled demo in place of the editor. A player keeps their scores, tries and **Give up**. Both can reveal one 10/10 example, which the [server](../src/server/demo.ts) refuses while anyone can still pay for a reading. The demo never reads the guest cookie, so it can't change anyone's score or finish their game. The [page tests](../app/page.test.ts) repeat this when a puzzle returns two days later.
+
+Racing two tabs for the last try on PostgreSQL 17 exposed a bug that the embedded database had hidden. The server gave up its claim before it saved the try, so the second tab could pay for a reading it couldn't use. The claim now lasts until the try is saved. The [race tests](../app/api/tries/judging.test.ts) fail without that order or without either of the claim's unique keys.
 
 ## Inspect the AI engineering
 

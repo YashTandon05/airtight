@@ -63,8 +63,7 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     const setCookie = firstPage.headers.get("set-cookie");
     expect(setCookie).toMatch(/HttpOnly/i);
     const cookie = setCookie!.split(";")[0];
-    const gameId = (await firstPage.text()).match(/name="gameId"[^>]*value="([a-f0-9-]+)"/)?.[1];
-    expect(gameId).toBeDefined();
+    const gameId = gameIdOn(await firstPage.text());
     const submit = (rule: string, submissionId = crypto.randomUUID()) => fetch(`${origin}/api/tries`, {
       method: "POST",
       headers: { origin, cookie, "Content-Type": "application/json" },
@@ -157,7 +156,7 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
   });
 
   function choose(exampleId: string) {
-    return fetch(`${origin}/api/demo`, { method: "POST", body: JSON.stringify({ exampleId }) });
+    return fetch(`${origin}/api/demo`, { method: "POST", body: JSON.stringify({ gameId: gameIdOn(page), exampleId }) });
   }
 
   function clientText() {
@@ -166,6 +165,12 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     return [page, ...assets.map((entry) => readFileSync(join(entry.parentPath, entry.name), "utf8"))];
   }
 });
+
+function gameIdOn(html: string) {
+  const gameId = html.match(/name="gameId"[^>]*value="([a-f0-9-]+)"/)?.[1];
+  if (!gameId) throw new Error("The page has no game ID");
+  return gameId;
+}
 
 async function freePort() {
   const probe = createServer().listen(0, "127.0.0.1");

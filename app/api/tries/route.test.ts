@@ -3,24 +3,13 @@ import { NextRequest } from "next/server";
 import { expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../../../src/server/game.ts";
+import { judges } from "../../../src/server/judge.ts";
 import { transaction } from "../../../src/server/postgres.ts";
+import { origin, play, submit } from "../../../tests/play.ts";
 import { POST as demo } from "../demo/route.ts";
 import { POST } from "./route.ts";
 
-const origin = "http://localhost";
 const rule = "Take only one umbrella. Never give or sell it to anyone.";
-
-function submit(gameId: string, wording: string, guest: string = randomUUID()) {
-  return play(gameId, guest, { submissionId: randomUUID(), rule: wording });
-}
-
-function play(gameId: string, guest: string, action: object) {
-  return POST(new NextRequest(`${origin}/api/tries`, {
-    method: "POST",
-    headers: { origin, "content-type": "application/json", cookie: `airtight-guest=${guest}` },
-    body: JSON.stringify({ gameId, ...action }),
-  }));
-}
 
 test("a guest scores 7, resumes with two tries and gets only one miss each way", async () => {
   const guest = randomUUID();
@@ -158,6 +147,7 @@ test("a different judge version or Pacific date needs a fresh reading", async ({
   expect((await (await submit(gameId, rule)).json()).history).toMatchObject([{ score: 7 }]);
 
   // Change only the version in this fixture. Play pins one version for the entire day.
+  judges["fixed-v2"] = judges["fixed-v1"];
   await transaction((db) => db.query("update daily_games set judge_version = 'fixed-v2' where id = $1", [gameId]));
   await setExamples([{ ...five, rule }]);
   expect((await (await submit(gameId, rule)).json()).history).toMatchObject([{ score: 5 }]);
@@ -412,7 +402,7 @@ test("demo and play keep using today's puzzle from Postgres after the source fil
   vi.stubEnv("AIRTIGHT_PUZZLE_FILE", "unavailable.json");
   try {
     const response = await demo(new Request(`${origin}/api/demo`, {
-      method: "POST", body: JSON.stringify({ exampleId: "b" }),
+      method: "POST", body: JSON.stringify({ gameId: game.gameId, exampleId: "b" }),
     }));
     expect(await response.json()).toMatchObject({ score: 7 });
     expect(response.headers.get("set-cookie")).toBeNull();

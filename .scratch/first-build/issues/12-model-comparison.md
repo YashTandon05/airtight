@@ -14,3 +14,7 @@
 - [ ] Record why the chosen candidate is the cheapest adequate option or why neither is suitable. Do not invent a numeric pilot threshold or spend beyond the cap. Preserve the comparison for future review.
 
 **Decisions** · Q4, Q26, Q29–30, Q33, Q40 · ADRs 3–4, 6
+
+## Comments
+
+- **From ticket 09.** `dispatch` now takes `{ allowance: "testing" }`. Testing calls have no daily limit, but each one is given up on after 60 seconds.

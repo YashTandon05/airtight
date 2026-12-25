@@ -128,9 +128,20 @@ article p {
   color: var(--quiet);
 }
 
+.notice {
+  margin: 2rem 0 0;
+  padding: 0.875rem 1rem;
+  border-radius: 0.5rem;
+  background: var(--tint);
+}
+
 .play {
   margin-top: 2rem;
   scroll-margin-top: 1.5rem;
+}
+
+.play .notice {
+  margin: 0 0 1.25rem;
 }
 
 .row, .actions {

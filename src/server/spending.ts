@@ -1,3 +1,4 @@
+import { pacificDay } from "./daily.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
 // Millionths of a dollar. Neither allowance resets, and only a new decision can raise one.
@@ -5,11 +6,19 @@ const ALLOWANCES = { testing: 5_000_000, play: 15_000_000 };
 const TOTAL = 20_000_000;
 export type Allowance = keyof typeof ALLOWANCES;
 
+// A new browser gets three new tries, so tries can't limit the calls one person
+// causes. This leaves room for 20 full games a day behind one shared address.
+const DAILY_CALLS_PER_NETWORK = 60;
+/** Who a call is for. Play names the player's network, which has a daily limit. */
+export type Payer = { allowance: "testing" } | { allowance: "play"; network: string };
+
 // The judge reads a rule and ten short cases, so a larger call is a mistake.
 const MAX_INPUT_BYTES = 16_000;
 const MAX_OUTPUT_TOKENS = 4_000;
 // Room for the tokens a provider adds around the input.
 const FRAMING_TOKENS = 500;
+// How long to wait for an answer. After that nobody knows the bill.
+export const TIME_LIMIT_MS = 60_000;
 
 /** Dollars per million tokens, which is also millionths of a dollar per token. */
 export type Price = { input: number; output: number };
@@ -28,7 +37,7 @@ export type Provider<Reply extends { usage?: Usage }> = {
   send(request: PaidRequest): Promise<Reply>;
 };
 
-type Refusal = "too large" | "unknown price" | "no ledger" | "over budget";
+type Refusal = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls";
 export type Outcome<Reply> =
   | { status: "refused"; reason: Refusal }
   | { status: "settled"; reply: Reply }
@@ -43,34 +52,36 @@ export function budgetLeft(allowance: Allowance) {
   });
 }
 
+/** Whether an allowance could pay for this request now. Nothing is held for it until dispatch. */
+export async function canAfford(allowance: Allowance, prices: Record<string, Price>, request: PaidRequest) {
+  const bound = mostItCosts(prices, request);
+  return "most" in bound && bound.most <= await budgetLeft(allowance);
+}
+
 /**
  * The only way to make a paid call. Commits the most it could cost before
  * sending it, so a crash or timeout can't lose track of the money.
  */
 export async function dispatch<Reply extends { usage?: Usage }>(
-  allowance: Allowance,
+  payer: Payer,
   provider: Provider<Reply>,
   // Copied on arrival, so what is sent is exactly what was measured.
   { model, input, maxOutputTokens }: PaidRequest,
 ): Promise<Outcome<Reply>> {
-  // A token covers at least one byte, so the byte count bounds the input tokens.
-  const inputBytes = Buffer.byteLength(input);
-  if (inputBytes > MAX_INPUT_BYTES || !(maxOutputTokens > 0 && maxOutputTokens <= MAX_OUTPUT_TOKENS)) {
-    return { status: "refused", reason: "too large" };
-  }
-  const price = provider.prices[model];
-  if (!(price?.input > 0 && price.output > 0)) return { status: "refused", reason: "unknown price" };
-  const most = cost(price, { inputTokens: inputBytes + FRAMING_TOKENS, outputTokens: maxOutputTokens });
+  const bound = mostItCosts(provider.prices, { model, input, maxOutputTokens });
+  if ("reason" in bound) return { status: "refused", ...bound };
+  const { price, most } = bound;
 
   const reserved = await transaction(async (db): Promise<{ callId: string } | { reason: Refusal }> => {
     // Reservations queue on this row, so each one counts all the earlier ones.
     const { rows: [ledger] } = await db.query("select 1 from ledger for update");
     if (!ledger) return { reason: "no ledger" };
-    if (most > await remaining(db, allowance)) return { reason: "over budget" };
+    if (most > await remaining(db, payer.allowance)) return { reason: "over budget" };
+    if (payer.allowance === "play" && !await countCall(db, payer.network)) return { reason: "too many calls" };
     const { rows: [call] } = await db.query<{ callId: string }>(
       `insert into paid_calls (allowance, model, input_price, output_price, reserved)
        values ($1, $2, $3, $4, $5) returning id as "callId"`,
-      [allowance, model, price.input, price.output, most],
+      [payer.allowance, model, price.input, price.output, most],
     );
     return call;
   });
@@ -79,12 +90,38 @@ export async function dispatch<Reply extends { usage?: Usage }>(
   const { callId } = reserved;
   let reply: Reply | undefined;
   try {
-    reply = await provider.send({ model, input, maxOutputTokens });
+    reply = await inTime(provider.send({ model, input, maxOutputTokens }));
     if (!isKnown(reply.usage)) return { status: "unconfirmed", callId, reply };
     await settle(callId, reply.usage);
     return { status: "settled", reply };
   } catch (error) {
     return { status: "unconfirmed", callId, reply, error };
+  }
+}
+
+function mostItCosts(
+  prices: Record<string, Price>, { model, input, maxOutputTokens }: PaidRequest,
+): { price: Price; most: number } | { reason: Refusal } {
+  // A token covers at least one byte, so the byte count bounds the input tokens.
+  const inputBytes = Buffer.byteLength(input);
+  if (inputBytes > MAX_INPUT_BYTES || !(maxOutputTokens > 0 && maxOutputTokens <= MAX_OUTPUT_TOKENS)) {
+    return { reason: "too large" };
+  }
+  const price = prices[model];
+  if (!(price?.input > 0 && price.output > 0)) return { reason: "unknown price" };
+  return { price, most: cost(price, { inputTokens: inputBytes + FRAMING_TOKENS, outputTokens: maxOutputTokens }) };
+}
+
+/** Stops waiting for a call that takes too long. The provider may still charge for it. */
+async function inTime<T>(sending: Promise<T>): Promise<T> {
+  let timer: NodeJS.Timeout | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(reject, TIME_LIMIT_MS, new Error("The provider took too long"));
+  });
+  try {
+    return await Promise.race([sending, late]);
+  } finally {
+    clearTimeout(timer);
   }
 }
 
@@ -101,6 +138,18 @@ export async function settle(callId: string, usage: Usage): Promise<boolean> {
     await db.query("update paid_calls set charged = $2 where id = $1", [callId, cost(price, usage)]);
     return true;
   });
+}
+
+/** Counts one more call for a network today, unless it has reached the limit. Yesterday's counts go. */
+async function countCall(db: Connection, network: string) {
+  const today = pacificDay();
+  await db.query("delete from daily_calls where day < $1", [today]);
+  const { rows } = await db.query(
+    `insert into daily_calls as count (day, network, calls) values ($1, $2, 1)
+     on conflict (day, network) do update set calls = count.calls + 1 where count.calls < $3 returning 1`,
+    [today, network, DAILY_CALLS_PER_NETWORK],
+  );
+  return rows.length > 0;
 }
 
 async function remaining(db: Connection, allowance: Allowance) {

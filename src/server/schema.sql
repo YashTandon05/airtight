@@ -36,6 +36,20 @@ alter table judgments alter column judge_version drop default;
 alter table judgments drop constraint if exists judgments_game_id_rule_key;
 create unique index if not exists judgment_per_rule on judgments (game_id, judge_version, rule);
 
+-- A row claims one rule for one guest until the judge has read it and the try is
+-- saved, because no transaction can stay open that long. Each guest has one
+-- reading at a time, and so does each rule. The wording is only a hash. A claim
+-- left by a crash expires.
+create table if not exists pending_readings (
+  id uuid primary key default gen_random_uuid(),
+  game_id uuid not null references daily_games,
+  guest_id uuid not null,
+  wording bigint not null,
+  expires_at timestamptz not null,
+  unique (game_id, guest_id),
+  unique (game_id, wording)
+);
+
 create table if not exists scored_tries (
   id bigint generated always as identity primary key,
   submission_id uuid not null unique references submissions,
@@ -64,4 +78,13 @@ create table if not exists paid_calls (
   reserved bigint not null check (reserved > 0),
   charged bigint check (charged >= 0),
   reserved_at timestamptz not null default now()
+);
+
+-- How many paid calls each network has caused today. The network is a keyed hash
+-- of the visitor's address, and the next day's first call deletes these rows.
+create table if not exists daily_calls (
+  day date not null,
+  network text not null,
+  calls integer not null,
+  primary key (day, network)
 );

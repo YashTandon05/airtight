@@ -45,11 +45,15 @@ Choose **Reveal a verified 10/10 rule** to see one way to match all ten targets.
 
 By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, apply the schema and put its connection string in `DATABASE_URL` in `.env.local` before starting Next.js. Reapply the schema when upgrading an existing database. It keeps previous scores and marks existing fixed judgments as `fixed-v1`. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
 
-`npm run check` runs everything below, and CI runs it on every push. `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions and finishes. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI also runs `npm test` against a real Postgres server. With PostgreSQL installed, `npm run test:postgres` does the same on a temporary server. To use a server you already have, set `TEST_DATABASE_URL` and run `npm test`. Each test file works in a temporary schema of its own.
+`npm run check` runs everything below, and CI runs it on every push. `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, failed readings and spending. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI also runs `npm test` against a real Postgres server. With PostgreSQL installed, `npm run test:postgres` does the same on a temporary server. To use a server you already have, set `TEST_DATABASE_URL` and run `npm test`. Each test file works in a temporary schema of its own.
 
 ### The $20 cap
 
 Nothing makes a paid call yet. The [spending guard](src/server/spending.ts) is ready for when something does, and [its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/portfolio.md#holding-the-20-cap).
+
+One network can pay for 60 readings per Pacific day, however many browsers it opens. That is 20 full games. Submitting wording that was already read that day costs nothing and doesn't count.
+
+Once the money can't cover another reading, a new visitor gets only the demo. A player keeps their scores and tries and can still give up. The $15 for play never refills by itself. Local play spends nothing, so you won't see this in a clone. See [what happens when judging fails](docs/portfolio.md#when-judging-fails).
 
 A new database has no ledger, and without one every paid call is refused. Before the first paid call, run `insert into ledger default values;` on the database that testing and play will share. Do this once for the whole project, because a ledger in a second database would allow another $20.
 

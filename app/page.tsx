@@ -6,7 +6,7 @@ import { Play } from "./play.tsx";
 
 export default async function Page() {
   const guest = readGuest(await cookies());
-  const { title, setting, goal, bannedForms, examples, gameId, progress } = await openGame(guest);
+  const { title, setting, goal, bannedForms, examples, gameId, progress, outOfBudget } = await openGame(guest);
 
   return (
     <main>
@@ -28,8 +28,21 @@ export default async function Page() {
         </ul>
       </section>
 
-      <Play key={gameId} gameId={gameId} bannedForms={bannedForms} examples={examples} initial={progress} />
-      <Demo examples={examples} />
+      {outOfBudget && progress.history.length === 0 ? (
+        <p className="notice">
+          Airtight has spent its budget for scoring new rules. You can still explore today’s puzzle in the demo.
+        </p>
+      ) : (
+        <Play
+          key={gameId}
+          gameId={gameId}
+          bannedForms={bannedForms}
+          examples={examples}
+          initial={progress}
+          outOfBudget={outOfBudget}
+        />
+      )}
+      <Demo key={`demo ${gameId}`} gameId={gameId} examples={examples} offerPerfect={outOfBudget} />
     </main>
   );
 }

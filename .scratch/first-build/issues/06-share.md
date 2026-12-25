@@ -13,3 +13,7 @@
 - [ ] Keep wording out of URLs, previews and unauthorized responses. Check the Pacific date on every read. Neither a demo nor a previous appearance of the puzzle unlocks a rule.
 
 **Decisions** · Q8, Q18, Q22–24 · ADR 5
+
+## Comments
+
+- **From ticket 09.** The demo never reads the guest cookie, so neither an example nor the revealed 10/10 rule creates a try or a finish. If sharing and unlocking depend on the guest's own finished game, the demo can't reach them.

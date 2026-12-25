@@ -1,0 +1,246 @@
+import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
+import { openGame } from "../../../src/server/game.ts";
+import { transaction } from "../../../src/server/postgres.ts";
+import { budgetLeft } from "../../../src/server/spending.ts";
+import { play, submit } from "../../../tests/play.ts";
+import { leaveInPlay, openPaidGame, simulateJudge, usage, verdictsFor } from "../../../tests/simulated-judge.ts";
+
+const [, seven, nine, , , eight] = practice.examples.map(({ rule }) => rule);
+
+let judge: ReturnType<typeof simulateJudge>;
+beforeEach(async () => {
+  await transaction(async (db) => {
+    await db.query("truncate daily_games, ledger, paid_calls, daily_calls cascade");
+    await db.query("insert into ledger default values");
+  });
+  judge = simulateJudge();
+});
+afterEach(() => void vi.useRealTimers());
+
+/** Holds the next answer back until the test releases it. */
+function holdAnswer() {
+  const { promise, resolve } = Promise.withResolvers<void>();
+  judge.reply = async (rule) => {
+    await promise;
+    return { answer: { verdicts: verdictsFor(rule) }, usage };
+  };
+  return resolve;
+}
+
+test("a new rule is read once and charged to play, even when it's submitted again", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  const first = await submit(gameId, eight, guest);
+  expect(first.status).toBe(200);
+  expect(await first.json()).toMatchObject({ triesLeft: 2, history: [{ score: 8, rule: eight }] });
+  const repeat = await submit(gameId, eight, guest);
+  expect(await repeat.json()).toMatchObject({ triesLeft: 1, history: [{ score: 8 }, { score: 8 }] });
+  expect(judge.sent).toHaveLength(1);
+  expect(await budgetLeft("play")).toBe(14_985_000);
+});
+
+test("a judge is given the setting, the rule and the cases, but not the goal or the targets", async () => {
+  const { gameId } = await openPaidGame();
+  await submit(gameId, eight);
+  expect(JSON.parse(judge.sent[0])).toEqual({
+    setting: practice.setting,
+    rule: eight,
+    cases: practice.cases.map(({ id, situation }) => ({ id, situation })),
+  });
+});
+
+const failures: [string, () => unknown, { sent: number; budget: number }][] = [
+  // Two readings at 1.5¢ each.
+  ["returns nine answers", () => { judge.reply = (rule) => ({ answer: { verdicts: verdictsFor(rule).slice(0, 9) }, usage }); },
+    { sent: 2, budget: 14_970_000 }],
+  // One reading at 1.5¢ and 5¢ held for a bill nobody has seen.
+  ["times out", () => { judge.reply = () => Promise.reject(new Error("timed out")); }, { sent: 2, budget: 14_935_000 }],
+  // A reading reserves 5¢.
+  ["can't be afforded", () => leaveInPlay(49_999), { sent: 1, budget: 49_999 }],
+];
+
+test.each(failures)("a judge that %s after 8/10 leaves 8/10 and two tries, and the player can give up", async (_, fail, { sent, budget }) => {
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  const before = await (await submit(gameId, eight, guest)).json();
+  expect(before).toMatchObject({ triesLeft: 2, history: [{ score: 8 }] });
+
+  await fail();
+  const refused = await submit(gameId, nine, guest);
+  expect(refused.status).toBe(503);
+  expect(await refused.json()).toEqual({ error: expect.stringContaining("No try used.") });
+  expect((await openGame(guest)).progress).toEqual(before);
+  expect(judge.sent).toHaveLength(sent);
+  expect(await budgetLeft("play")).toBe(budget);
+
+  const finished = await (await play(gameId, guest, { confirmGiveUp: true })).json();
+  expect(finished).toMatchObject({ triesLeft: 0, history: before.history, finish: { bestIndex: 0 } });
+  expect(finished.finish.cases).toHaveLength(10);
+});
+
+test("a player who runs out of money is told why, not that their rule was the problem", async () => {
+  const { gameId } = await openPaidGame();
+  await leaveInPlay(49_999);
+  const refused = await submit(gameId, eight);
+  expect(await refused.json()).toEqual({ error: "Airtight has spent its budget for scoring new rules. No try used." });
+});
+
+test("guests who submit the same new rule together share one paid reading", async () => {
+  const { gameId } = await openPaidGame();
+  judge.reply = async (rule) => {
+    await sleep(20); // Long enough for everyone to arrive while the first reading is still running.
+    return { answer: { verdicts: verdictsFor(rule) }, usage };
+  };
+  // The first round only opens the connections. Later rounds truly collide.
+  for (let round = 1; round <= 10; round++) {
+    const rule = `Take umbrella ${round} and bring it back.`;
+    const replies = await Promise.all([submit(gameId, rule), submit(gameId, rule), submit(gameId, rule)]);
+    expect(replies.map(({ status }) => status)).toEqual([200, 200, 200]);
+    const [first, ...others] = await Promise.all(replies.map((reply) => reply.json()));
+    expect(first).toMatchObject({ triesLeft: 2, history: [{ score: 7, rule }] });
+    expect(others).toEqual([first, first]);
+    expect(judge.sent).toHaveLength(round);
+  }
+});
+
+test("a guest with one try left can't pay for two readings at once", async () => {
+  const { gameId } = await openPaidGame();
+  for (let round = 1; round <= 5; round++) {
+    const guest = randomUUID();
+    await submit(gameId, seven, guest);
+    await submit(gameId, eight, guest);
+    const before = judge.sent.length;
+    const rivals = [1, 2].map((tab) => `Take umbrella ${round} from stand ${tab}.`);
+    const replies = await Promise.all(rivals.map((rule) => submit(gameId, rule, guest)));
+    expect(replies.map(({ status }) => status).toSorted()).toEqual([200, 409]);
+    expect(judge.sent).toHaveLength(before + 1);
+    expect((await openGame(guest)).progress).toMatchObject({ triesLeft: 0, history: [{ score: 7 }, { score: 8 }, { score: 7 }] });
+  }
+});
+
+test("a failed submission can be retried with a new paid reading, and spends one try", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  const action = { submissionId: randomUUID(), rule: eight };
+  const { reply } = judge;
+  judge.reply = () => Promise.reject(new Error("timed out"));
+  expect((await play(gameId, guest, action)).status).toBe(503);
+  judge.reply = reply;
+  const scored = await (await play(gameId, guest, action)).json();
+  expect(scored).toMatchObject({ triesLeft: 2, history: [{ score: 8 }] });
+  expect(await (await play(gameId, guest, action)).json()).toEqual(scored);
+  expect(judge.sent).toHaveLength(2);
+});
+
+test("a submission delivered again during its reading waits for the same score", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  const action = { submissionId: randomUUID(), rule: eight };
+  const answer = holdAnswer();
+  const first = play(gameId, guest, action);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
+  const again = play(gameId, guest, action);
+  answer();
+  const scored = await (await first).json();
+  expect(scored).toMatchObject({ triesLeft: 2, history: [{ score: 8 }] });
+  expect(await (await again).json()).toEqual(scored);
+  expect(judge.sent).toHaveLength(1);
+});
+
+test("giving up during a reading finishes the game, and the late verdicts add no try", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  await submit(gameId, eight, guest);
+  const answer = holdAnswer();
+  const late = submit(gameId, nine, guest);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(2));
+  const finished = await (await play(gameId, guest, { confirmGiveUp: true })).json();
+  expect(finished).toMatchObject({ triesLeft: 0, history: [{ score: 8 }], finish: { bestIndex: 0 } });
+  answer();
+  expect((await late).status).toBe(409);
+  expect((await openGame(guest)).progress).toEqual(finished);
+});
+
+test("a reading lost in a crash frees its rule, and a very late answer can't replace the first judgment", async () => {
+  vi.setSystemTime(new Date("2026-07-05T20:00:00Z"));
+  const { gameId } = await openPaidGame();
+  const { reply } = judge;
+  const answer = holdAnswer();
+  const lost = submit(gameId, eight);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
+
+  // The second reading of the same rule disagrees with the one still to come.
+  judge.reply = () => ({ answer: { verdicts: verdictsFor(nine) }, usage });
+  vi.setSystemTime(new Date("2026-07-05T20:01:16Z"));
+  expect(await (await submit(gameId, eight)).json()).toMatchObject({ history: [{ score: 9 }] });
+  answer();
+  expect(await (await lost).json()).toMatchObject({ history: [{ score: 9 }] });
+  judge.reply = reply;
+  expect(await (await submit(gameId, eight)).json()).toMatchObject({ history: [{ score: 9 }] });
+  expect(judge.sent).toHaveLength(2);
+});
+
+test("a reading that ends after midnight scores the game that accepted it, not the new one", async () => {
+  vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
+  const guest = randomUUID();
+  const yesterday = await openPaidGame();
+  const { reply } = judge;
+  judge.reply = (rule) => {
+    vi.setSystemTime(new Date("2026-07-02T07:00:02Z"));
+    return reply(rule);
+  };
+  const late = await (await submit(yesterday.gameId, eight, guest)).json();
+  expect(late).toMatchObject({ triesLeft: 2, history: [{ score: 8 }] });
+  const today = await openGame(guest);
+  expect(today.gameId).not.toBe(yesterday.gameId);
+  expect(today.progress).toEqual({ triesLeft: 3, history: [] });
+  expect((await submit(yesterday.gameId, eight, guest)).status).toBe(409);
+});
+
+test("an unsafe, stale or finished submission never reaches the provider", async () => {
+  const { gameId } = await openPaidGame();
+  const finished = randomUUID();
+  const action = { submissionId: randomUUID(), rule: practice.winning.rule };
+  await play(gameId, finished, action);
+  expect(judge.sent).toHaveLength(1);
+
+  for (const unsafe of ["Borrow it.", "<b>Take one.</b>", "Take one.\u0000", "one ".repeat(16), "a".repeat(121)]) {
+    expect((await submit(gameId, unsafe)).status).toBe(400);
+  }
+  expect((await submit(randomUUID(), eight)).status).toBe(409);
+  expect((await submit(gameId, eight, finished)).status).toBe(409);
+  expect((await play(gameId, randomUUID(), { ...action, rule: eight })).status).toBe(409);
+  expect(judge.sent).toHaveLength(1);
+  expect(await budgetLeft("play")).toBe(14_985_000);
+});
+
+test("one network can pay for 60 readings a day, however many browsers it opens", async () => {
+  vi.setSystemTime(new Date("2026-07-05T20:00:00Z"));
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  const before = await (await submit(gameId, eight, guest)).json();
+
+  // Sixty new browsers want the 59 readings that are left.
+  const rules = Array.from({ length: 60 }, (_, n) => `Take umbrella ${n} and bring it back.`);
+  const replies = await Promise.all(rules.map((rule) => submit(gameId, rule)));
+  expect(replies.filter(({ status }) => status === 200)).toHaveLength(59);
+  expect(replies.filter(({ status }) => status === 429)).toHaveLength(1);
+
+  const refused = await submit(gameId, nine, guest);
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toEqual({ error: expect.stringContaining("No try used.") });
+  expect((await openGame(guest)).progress).toEqual(before);
+  expect(judge.sent).toHaveLength(60);
+
+  // A rule that was already read costs nothing, and another network has a limit of its own.
+  expect((await submit(gameId, eight)).status).toBe(200);
+  expect((await submit(gameId, nine, randomUUID(), "198.51.100.7")).status).toBe(200);
+  expect(judge.sent).toHaveLength(61);
+
+  vi.setSystemTime(new Date("2026-07-06T07:00:01Z"));
+  const tomorrow = await openPaidGame();
+  expect((await submit(tomorrow.gameId, eight)).status).toBe(200);
+});

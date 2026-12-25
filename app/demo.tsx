@@ -1,23 +1,24 @@
 "use client";
 
 import { useRef, useState } from "react";
-import type { ScoreFeedback } from "../src/game/score.ts";
+import type { DemoRequest, DemoScore } from "../src/server/demo.ts";
 import { Feedback } from "./feedback.tsx";
 
-type Outcome = { status: "loading" } | { status: "failed" } | { status: "scored"; result: ScoreFeedback };
+type Outcome = { status: "loading" } | { status: "failed"; error: string } | { status: "scored"; result: DemoScore };
+type Props = { gameId: string; examples: { id: string; rule: string }[]; offerPerfect: boolean };
 
-export function Demo({ examples }: { examples: { id: string; rule: string }[] }) {
-  const [chosenId, setChosenId] = useState<string>();
+export function Demo({ gameId, examples, offerPerfect }: Props) {
+  const [choice, setChoice] = useState<DemoRequest>();
   const [outcome, setOutcome] = useState<Outcome>();
-  const latestId = useRef<string>(undefined);
+  const latest = useRef<DemoRequest>(undefined);
 
-  async function choose(exampleId: string) {
-    latestId.current = exampleId;
-    setChosenId(exampleId);
+  async function choose(next: DemoRequest) {
+    latest.current = next;
+    setChoice(next);
     setOutcome({ status: "loading" });
-    const next = await requestScore(exampleId);
+    const reply = await requestScore(next);
     // A slow reply must not replace the score of a later choice.
-    if (latestId.current === exampleId) setOutcome(next);
+    if (latest.current === next) setOutcome(reply);
   }
 
   return (
@@ -27,18 +28,34 @@ export function Demo({ examples }: { examples: { id: string; rule: string }[] })
       <ul className="examples">
         {examples.map(({ id, rule }) => (
           <li key={id}>
-            <button type="button" aria-pressed={id === chosenId} onClick={() => choose(id)}>
+            <button
+              type="button"
+              aria-pressed={!!choice && "exampleId" in choice && choice.exampleId === id}
+              onClick={() => choose({ gameId, exampleId: id })}
+            >
               {rule}
             </button>
           </li>
         ))}
+        {offerPerfect && (
+          <li>
+            <button
+              type="button"
+              aria-pressed={!!choice && "perfect" in choice}
+              onClick={() => choose({ gameId, perfect: true })}
+            >
+              Reveal a 10/10 example
+            </button>
+          </li>
+        )}
       </ul>
       <div className="result" aria-live="polite">
         {outcome?.status === "loading" && <p>Getting the score…</p>}
-        {outcome?.status === "failed" && <p>That score didn’t load. Pick the rule again to retry.</p>}
+        {outcome?.status === "failed" && <p>{outcome.error}</p>}
         {outcome?.status === "scored" && (
           <>
             <p className="score">{outcome.result.score}/10</p>
+            {outcome.result.rule && <p>{outcome.result.rule}</p>}
             <Feedback {...outcome.result} />
           </>
         )}
@@ -47,12 +64,12 @@ export function Demo({ examples }: { examples: { id: string; rule: string }[] })
   );
 }
 
-async function requestScore(exampleId: string): Promise<Outcome> {
+async function requestScore(choice: DemoRequest): Promise<Outcome> {
   try {
-    const response = await fetch("/api/demo", { method: "POST", body: JSON.stringify({ exampleId }) });
-    if (!response.ok) return { status: "failed" };
-    return { status: "scored", result: await response.json() };
+    const response = await fetch("/api/demo", { method: "POST", body: JSON.stringify(choice) });
+    const data = await response.json();
+    return response.ok ? { status: "scored", result: data } : { status: "failed", error: data.error };
   } catch {
-    return { status: "failed" };
+    return { status: "failed", error: "That score didn’t load. Pick the rule again to retry." };
   }
 }

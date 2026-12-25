@@ -13,3 +13,7 @@
 - [ ] Verify retained evidence after reset contains counts, outcomes, durations and costs without player wording, quotes, reconstructable explanations or private links. Distinguish rehearsals from actual player measurements.
 
 **Decisions** · Q1, Q4–5, Q25, Q30 · ADRs 4–5
+
+## Comments
+
+- **From ticket 09.** Nothing records a failed reading or a refusal yet. `paidJudge` in [`judge.ts`](../../../src/server/judge.ts) is the one place that sees both.

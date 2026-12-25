@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -29,8 +30,9 @@ function simulate(respond: () => Reply | Promise<Reply> = () => ({ answer: "ten 
   };
 }
 
+/** Pays for one call. Each comes from a network of its own, so only money can stop it. */
 function spend(allowance: Allowance, cents: number, provider = simulate()) {
-  return dispatch(allowance, provider, costing(cents));
+  return dispatch({ allowance, network: randomUUID() }, provider, costing(cents));
 }
 
 /** Drops the server's connection, as a new process would. */
@@ -52,7 +54,7 @@ const unreachable = "postgres://nobody@127.0.0.1:1/none";
 const openLedger = () => transaction((db) => db.query("insert into ledger default values"));
 
 beforeEach(async () => {
-  await transaction((db) => db.query("truncate ledger, paid_calls"));
+  await transaction((db) => db.query("truncate ledger, paid_calls, daily_calls"));
   await openLedger();
 });
 
@@ -90,7 +92,7 @@ test.each([
 ])("a price that is %s blocks the call", async (_, price) => {
   const provider = { ...simulate(), prices: (price ? { mystery: price } : {}) as Record<string, Price> };
   const request = { model: "mystery", input: "rule", maxOutputTokens: 1000 };
-  expect(await dispatch("testing", provider, request)).toEqual({ status: "refused", reason: "unknown price" });
+  expect(await dispatch({ allowance: "testing" }, provider, request)).toEqual({ status: "refused", reason: "unknown price" });
   expect(provider.sent).toEqual([]);
 });
 
@@ -103,13 +105,13 @@ test.each([
   ["a negative output limit", { maxOutputTokens: -1000 }],
 ])("%s blocks the call", async (_, change) => {
   const provider = simulate();
-  expect(await dispatch("testing", provider, { ...costing(1), ...change })).toEqual({ status: "refused", reason: "too large" });
+  expect(await dispatch({ allowance: "testing" }, provider, { ...costing(1), ...change })).toEqual({ status: "refused", reason: "too large" });
   expect(provider.sent).toEqual([]);
 });
 
 test("a call at both size limits is sent", async () => {
   const request = { model: "1¢", input: "x".repeat(16_000), maxOutputTokens: 4000 };
-  expect(await dispatch("testing", simulate(), request)).toMatchObject({ status: "settled" });
+  expect(await dispatch({ allowance: "testing" }, simulate(), request)).toMatchObject({ status: "settled" });
 });
 
 test("known usage replaces the reservation, so the rest of it can be spent again", async () => {
@@ -127,7 +129,7 @@ test("a failed call that reports usage is charged", async () => {
 
 test("a charge rounds up to the next millionth of a dollar", async () => {
   const provider = { ...simulate(() => ({ usage: { inputTokens: 3, outputTokens: 1 } })), prices: { small: { input: 0.1, output: 0.4 } } };
-  await dispatch("testing", provider, { model: "small", input: "rule", maxOutputTokens: 1000 });
+  await dispatch({ allowance: "testing" }, provider, { model: "small", input: "rule", maxOutputTokens: 1000 });
   expect(await budgetLeft("testing")).toBe(4_999_999);
 });
 
@@ -152,6 +154,20 @@ test.each(unbilled)("a call that %s keeps its full reservation until its bill is
   expect(await budgetLeft("play")).toBe(14_980_000);
   expect(await settle(call, { inputTokens: 1000, outputTokens: 0 })).toBe(true);
   expect(await budgetLeft("play")).toBe(14_990_000);
+});
+
+test("a provider that never answers is given up on after a minute and keeps its full reservation", async () => {
+  vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  try {
+    const provider = simulate(() => new Promise(() => {}));
+    const outcome = spend("play", 2, provider);
+    await vi.waitFor(() => expect(provider.sent).toHaveLength(1));
+    await vi.advanceTimersByTimeAsync(60_000);
+    expect(await outcome).toMatchObject({ status: "unconfirmed", error: expect.any(Error) });
+    expect(await budgetLeft("play")).toBe(14_980_000);
+  } finally {
+    vi.useRealTimers();
+  }
 });
 
 test("a call is settled once, even when two bills arrive together", async () => {
@@ -182,7 +198,7 @@ test("the reservation is saved before the call is sent", async () => {
 test("changing a request after it was measured can't change what is sent", async () => {
   const provider = simulate();
   const request = costing(2);
-  const outcome = dispatch("play", provider, request);
+  const outcome = dispatch({ allowance: "play", network: "home" }, provider, request);
   Object.assign(request, { model: "1500¢", input: "x".repeat(1_000_000), maxOutputTokens: 128_000 });
   expect(await outcome).toMatchObject({ status: "settled" });
   expect(provider.sent).toEqual([costing(2)]);

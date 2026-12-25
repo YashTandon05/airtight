@@ -14,3 +14,7 @@
 - [ ] Record a go or hold decision with reproducible results. Only a passing build is eligible to share as an unlisted pilot. Distribution is a separate action.
 
 **Decisions** · Q4, Q26–33, Q37–38, Q40 · ADRs 1–6
+
+## Comments
+
+- **From ticket 09.** Two browsers on one network share a limit of 60 paid readings a day. The limit trusts `x-forwarded-for`, which [Vercel overwrites](https://vercel.com/docs/headers/request-headers) so a visitor can't choose it. Check that first if anything else sits in front of the app.

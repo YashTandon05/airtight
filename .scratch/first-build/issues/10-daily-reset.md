@@ -14,3 +14,8 @@
 - [ ] Verify with distinguishable example text that logs, traces, errors and analytics retain no reconstructable player wording. Preserve allowed counts, costs, outcomes and timings.
 
 **Decisions** · Q23–25, Q38 · ADRs 4–5
+
+## Comments
+
+- **From ticket 09.** A reading that ends after midnight already scores the game that accepted it and comes back once, and a later request for that game gets a 409. The response is ordinary progress, so a late third try includes all ten cases. Decide whether that counts as an expired result.
+- `daily_calls` rows go with the next day's first paid call, and expired `pending_readings` rows go with the next submission. On a quiet day both stay until then, so cleanup should delete them too. A claim holds a plain hash of the wording.

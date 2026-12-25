@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bestScore, type Progress } from "../src/game/progress.ts";
 import { checkRule, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
@@ -12,9 +13,10 @@ type Props = {
   bannedForms: string[];
   examples: { id: string; rule: string }[];
   initial: Progress;
+  outOfBudget: boolean;
 };
 
-export function Play({ gameId, bannedForms, examples, initial }: Props) {
+export function Play({ gameId, bannedForms, examples, initial, outOfBudget }: Props) {
   const [{ history, triesLeft, finish }, setProgress] = useState(initial);
   const [rule, setRule] = useState("");
   const [example, setExample] = useState<string>();
@@ -23,6 +25,7 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const result = useRef<HTMLElement>(null);
+  const router = useRouter();
   const { words, characters, banned, problem } = checkRule(rule, bannedForms);
 
   useEffect(() => {
@@ -56,6 +59,8 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
         if ("rule" in action && (response.status === 408 || response.status === 429 || response.status >= 500)) {
           setRetryId(action.submissionId);
         }
+        // If the budget is spent, the page has something else to offer.
+        if (response.status === 503) router.refresh();
         return setError(data.error);
       }
       if ("revealExample" in action) return setExample(data.rule);
@@ -98,6 +103,12 @@ export function Play({ gameId, bannedForms, examples, initial }: Props) {
 
   return (
     <section className="play" aria-labelledby="play">
+      {outOfBudget && (
+        <p className="notice">
+          Airtight has spent its budget for scoring new rules. Your scores and tries are safe.
+          Give up to finish with {bestScore(history)}/10, or explore the demo below.
+        </p>
+      )}
       <div className="row">
         <h2 id="play"><label htmlFor="rule">Your rule</label></h2>
         <strong aria-live="polite">{`${triesLeft} ${triesLeft === 1 ? "try" : "tries"} left`}</strong>

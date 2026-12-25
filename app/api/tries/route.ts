@@ -1,6 +1,6 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { playGame, playRequest } from "../../../src/server/game.ts";
-import { readGuest } from "../../../src/server/guest.ts";
+import { readGuest, readNetwork } from "../../../src/server/guest.ts";
 
 function refuse(status: number, error: string) {
   return NextResponse.json({ error }, { status });
@@ -40,7 +40,7 @@ export async function POST(request: NextRequest) {
   if (!input.success) return refuse(400, "Invalid request for today's puzzle.");
   const guest = readGuest(request.cookies);
   if (!guest) return refuse(400, "Allow cookies and refresh the puzzle before submitting.");
-  const result = await playGame(guest, input.data);
+  const result = await playGame(guest, readNetwork(request.headers), input.data);
   if ("error" in result) return refuse(result.status, result.error);
   return NextResponse.json(result.data, { headers: { "Cache-Control": "private, no-store" } });
 }

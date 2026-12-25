@@ -1,9 +1,11 @@
+import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { bestScore, type Progress, type ScoredTry } from "../game/progress.ts";
 import { checkRule } from "../game/rule.ts";
 import { answerSchema, scoreAnswer } from "../game/score.ts";
-import { dailyGame, openToday, type DailyGame } from "./daily.ts";
+import { currentGame, openToday, type DailyGame, type Refusal } from "./daily.ts";
 import { demoView } from "./demo.ts";
+import { judges, judgmentOrClaim, letGo, readRule } from "./judge.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
 export const playRequest = z.union([
@@ -53,43 +55,49 @@ async function loadProgress(db: Connection, game: DailyGame, guest?: string) {
   return progress(game, await savedTries(db, game, guest));
 }
 
-export function openGame(guest?: string) {
-  return transaction(async (db) => {
+export async function openGame(guest?: string) {
+  const { game, progress } = await transaction(async (db) => {
     const game = await openToday(db);
-    return { gameId: game.id, ...demoView(game.pack), progress: await loadProgress(db, game, guest) };
+    return { game, progress: await loadProgress(db, game, guest) };
   });
+  const outOfBudget = await judges[game.judgeVersion].outOfBudget(game);
+  return { gameId: game.id, ...demoView(game.pack), progress, outOfBudget };
 }
 
-async function judgeRule(db: Connection, game: DailyGame, rule: string) {
-  // Wait for any other guest judging this wording to commit before looking it up.
-  // The bigint lock space is separate from the guest lock's pair of integers.
-  const key = [game.id, game.judgeVersion, rule];
-  await db.query("select pg_advisory_xact_lock(hashtextextended($1, 0))", [JSON.stringify(key)]);
-  const { rows: [saved] } = await db.query<{ id: string; judgment: unknown }>(
-    "select id, answer as judgment from judgments where game_id = $1 and judge_version = $2 and rule = $3",
-    key,
-  );
-  const { cases, examples, winning } = game.pack;
-  const reading = saved ?? [...examples, winning].find((entry) => entry.rule === rule);
-  if (!reading) return { error: "No fixed reading matches this wording. No try used.", status: 422 };
-  const result = scoreAnswer(cases, reading.judgment);
-  if (result.status === "rejected") return { error: "This rule couldn't be scored. No try used.", status: 503 };
-  if (saved) return { judgmentId: saved.id, result };
+const POLL_MS = 250;
+type Reply = { data: Progress | { rule: string } } | Refusal;
+/** An unjudged rule comes with a claim when this request is the one that should have it read. */
+type Turn = Reply | { unjudged: string; claim?: string };
 
-  const { rows: [created] } = await db.query<{ id: string }>(
-    "insert into judgments (game_id, judge_version, rule, answer) values ($1, $2, $3, $4) returning id",
-    [...key, reading.judgment],
-  );
-  return { judgmentId: created.id, result };
+export async function playGame(guest: string, network: string, action: PlayRequest): Promise<Reply> {
+  // Accepting a request settles its date. A reading that ends after midnight still belongs to this game.
+  const game = await currentGame(action.gameId);
+  if ("error" in game) return game;
+  let claim: string | undefined;
+  try {
+    for (;;) {
+      const turn = await takeTurn(game, guest, action);
+      if (!("unjudged" in turn)) return turn;
+      claim = turn.claim;
+      if (claim) {
+        // A judge can take seconds, so it reads outside the transaction. The next turn checks everything again.
+        const refusal = await readRule(game, turn.unjudged, network);
+        if (refusal) return refusal;
+      } else {
+        await sleep(POLL_MS); // This rule, or this guest's last one, is still being read.
+      }
+    }
+  } finally {
+    // Not before the try is saved, or this guest's next rule could be read for a try they no longer have.
+    if (claim) await letGo(claim);
+  }
 }
 
-export function playGame(guest: string, action: PlayRequest) {
+/** Carries out one action, unless its rule needs a judgment first. */
+function takeTurn(game: DailyGame, guest: string, action: PlayRequest): Promise<Turn> {
   return transaction(async (db) => {
-    const { gameId } = action;
-    const game = await dailyGame(db);
-    if (!game || game.id !== gameId) return { error: "This game has ended. Refresh for today's puzzle.", status: 409 };
     // A score and a surrender must never race past the same remaining try.
-    await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [gameId, guest]);
+    await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, guest]);
     const tries = await savedTries(db, game, guest);
     const current = progress(game, tries);
     if ("submissionId" in action) {
@@ -113,7 +121,7 @@ export function playGame(guest: string, action: PlayRequest) {
     }
     if ("confirmGiveUp" in action) {
       if (!current.history.length) return { error: "Score a try before giving up.", status: 409 };
-      await db.query("insert into surrenders (game_id, guest_id) values ($1, $2)", [gameId, guest]);
+      await db.query("insert into surrenders (game_id, guest_id) values ($1, $2)", [game.id, guest]);
       return { data: await loadProgress(db, game, guest) };
     }
 
@@ -125,20 +133,21 @@ export function playGame(guest: string, action: PlayRequest) {
     const submitted = await db.query(
       `insert into submissions (id, game_id, guest_id) values ($1, $2, $3)
        on conflict (id) do nothing returning id`,
-      [submissionId, gameId, guest],
+      [submissionId, game.id, guest],
     );
     if (!submitted.rows.length) return { error: "That submission ID is already in use.", status: 409 };
-    const judgment = await judgeRule(db, game, rule);
-    if (judgment.error !== undefined) {
-      // Leave the ID available for another delivery if this one couldn't score.
+    const judgment = await judgmentOrClaim(db, game, guest, rule);
+    if (!("answer" in judgment)) {
+      // Leave the ID available for another delivery if the judge can't score this one.
       await db.query("delete from submissions where id = $1", [submissionId]);
-      return judgment;
+      return { unjudged: rule, claim: judgment.claim };
     }
-    const { judgmentId, result } = judgment;
+    const result = scoreAnswer(cases, judgment.answer);
+    if (result.status === "rejected") throw new Error("A saved judgment has no score");
     await db.query(
       `insert into scored_tries (submission_id, judgment_id, score, allowed_in_error, banned_in_error)
        values ($1, $2, $3, $4, $5)`,
-      [submissionId, judgmentId, result.score, result.allowedInError, result.bannedInError],
+      [submissionId, judgment.id, result.score, result.allowedInError, result.bannedInError],
     );
     return { data: await loadProgress(db, game, guest) };
   });

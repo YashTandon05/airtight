@@ -1,11 +1,15 @@
 import type { Puzzle } from "../game/puzzle.ts";
 import { loadPuzzle } from "./load-puzzle.ts";
-import type { Connection } from "./postgres.ts";
+import { transaction, type Connection } from "./postgres.ts";
 
 export type DailyGame = { id: string; judgeVersion: string; pack: Puzzle };
-const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
+/** What the browser is told when the server turns a request down. */
+export type Refusal = { error: string; status: number };
 
-export async function dailyGame(db: Connection, day = pacific.format(new Date())): Promise<DailyGame | undefined> {
+const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
+export const pacificDay = () => pacific.format(new Date());
+
+export async function dailyGame(db: Connection, day = pacificDay()): Promise<DailyGame | undefined> {
   const { rows } = await db.query<DailyGame>(
     `select g.id, g.judge_version as "judgeVersion", p.pack
        from daily_games g join puzzles p on p.id = g.puzzle_id where g.day = $1`,
@@ -14,9 +18,15 @@ export async function dailyGame(db: Connection, day = pacific.format(new Date())
   return rows[0];
 }
 
+/** The game a page was opened for, unless it was left open past midnight. */
+export async function currentGame(gameId: string): Promise<DailyGame | Refusal> {
+  const game = await transaction((db) => dailyGame(db));
+  return game?.id === gameId ? game : { error: "This game has ended. Refresh for today's puzzle.", status: 409 };
+}
+
 /** Pin one puzzle for the day, even if the first visitors arrive together. */
 export async function openToday(db: Connection): Promise<DailyGame> {
-  const day = pacific.format(new Date());
+  const day = pacificDay();
   const game = await dailyGame(db, day);
   if (game) return game;
 
