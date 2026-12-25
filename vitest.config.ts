@@ -2,7 +2,7 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts", "app/**/*.test.ts"],
+    include: ["src/**/*.test.ts", "app/**/*.test.ts", "scripts/**/*.test.ts"],
     // Starting an in-memory Postgres is slow on a busy machine.
     testTimeout: 20_000,
     // Tests use the public puzzle, even on a machine that has the private one.

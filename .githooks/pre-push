@@ -1,3 +1,8 @@
 #!/bin/sh
 # This repository is public. Refuse to push private puzzle or reading text.
-exec npm run --silent check:private
+# Git sends a line for each ref: local ref, local object, remote ref, remote object.
+pushed=""
+while read -r _ object _; do
+  case "$object" in *[!0]*) pushed="$pushed $object" ;; esac # All zeros means the ref is being deleted.
+done
+exec npm run --silent check:private -- $pushed

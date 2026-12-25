@@ -76,7 +76,7 @@ test("every rule must fit the puzzle's word, character and banned-word limits", 
 
 test("readings for another puzzle are refused", () => {
   const readings = completeReadings();
-  readings.puzzleId = "office-fridge";
+  readings.puzzleId = `${puzzle.id}-other`;
   expect(checkReadings(puzzle, ruleSet(), readings)).toEqual(["The puzzle, rules and readings don't belong together"]);
 });
 
