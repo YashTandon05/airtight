@@ -80,24 +80,34 @@ export function FriendResult({ gameId, finished }: { gameId: string; finished: b
   const [result, setResult] = useState<SharedResult | string>();
 
   useEffect(() => {
-    let active = true;
+    let latest = 0;
     async function read() {
-      const hash = location.hash;
-      const viewResult = new URLSearchParams(hash.slice(1)).get("result");
+      const id = ++latest;
+      const viewResult = new URLSearchParams(location.hash.slice(1)).get("result");
       if (!viewResult) return setResult(undefined);
       setResult("Opening shared result…");
       try {
         const data = await request({ gameId, viewResult });
-        if (active && location.hash === hash) setResult(data.error ?? data);
+        if (id === latest) setResult(data.error ?? data);
       } catch {
-        if (active && location.hash === hash) setResult("Couldn’t open this result. Refresh to try again.");
+        if (id === latest) setResult("Couldn’t open this result. Refresh to try again.");
       }
+    }
+    function resume(event: PageTransitionEvent) {
+      if (event.persisted) void read();
+    }
+    function visibilityChanged() {
+      if (!document.hidden) void read();
     }
     void read();
     window.addEventListener("hashchange", read);
+    window.addEventListener("pageshow", resume);
+    document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
-      active = false;
+      latest++;
       window.removeEventListener("hashchange", read);
+      window.removeEventListener("pageshow", resume);
+      document.removeEventListener("visibilitychange", visibilityChanged);
     };
   }, [gameId, finished]);
 

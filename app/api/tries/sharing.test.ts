@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { Client } from "pg";
 import { expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../../../src/server/game.ts";
@@ -150,8 +151,9 @@ test.for([
   onTestFinished(() => { vi.useRealTimers(); });
   vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date(start));
-  const { gameId, resetAt } = await openGame();
-  expect(resetAt).toBe(Date.parse(reset));
+  const { gameId, resetInMs } = await openGame();
+  const resetAt = Date.parse(reset);
+  expect(resetInMs).toBe(resetAt - Date.parse(start));
   const guest = randomUUID();
   await submit(gameId, practice.winning.rule, guest);
   const { resultId } = await (await play(gameId, guest, { share: 1 })).json();
@@ -159,4 +161,36 @@ test.for([
   expect((await play(gameId, guest, { viewResult: resultId })).status).toBe(200);
   vi.setSystemTime(resetAt);
   expect((await play(gameId, guest, { viewResult: resultId })).status).toBe(409);
+});
+
+// Only a separate Postgres server lets us delay both requests in the middle of a transaction.
+test.runIf(process.env.TEST_DATABASE_URL)("a link read or created across midnight gives nothing away", async () => {
+  vi.setSystemTime(new Date("2026-12-31T07:59:00Z"));
+  const gate = new Client({ connectionString: process.env.DATABASE_URL });
+  try {
+    const { gameId } = await openGame();
+    const alex = randomUUID();
+    const bea = randomUUID();
+    await submit(gameId, practice.winning.rule, alex);
+    await submit(gameId, practice.winning.rule, bea);
+    const { resultId } = await (await play(gameId, alex, { share: 1 })).json();
+
+    await gate.connect();
+    await gate.query("begin; lock table shared_results in access exclusive mode");
+    const read = play(gameId, bea, { viewResult: resultId });
+    const create = play(gameId, alex, { share: "scores" });
+    await vi.waitFor(async () => {
+      const waiting = await gate.query("select 1 from pg_locks where relation = 'shared_results'::regclass and not granted");
+      expect(waiting.rowCount).toBe(2);
+    });
+    vi.setSystemTime(new Date("2026-12-31T08:00:00Z"));
+    await gate.query("commit");
+    for (const reply of await Promise.all([read, create])) {
+      expect(reply.status).toBe(409);
+      expect(await reply.json()).toEqual({ error: expect.any(String) });
+    }
+  } finally {
+    vi.useRealTimers();
+    await gate.end();
+  }
 });

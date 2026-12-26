@@ -167,11 +167,33 @@ test("a shared rule stays out of previews and the whole result disappears at res
   await press(bea, "Finish now");
   await see(bea, practice.winning.rule);
 
-  await bea.clock.install();
+  // Even a clock a day ahead can't close a live link early.
+  await bea.clock.install({ time: new Date(Date.now() + 26 * 60 * 60 * 1000) });
   const reopened = await bea.reload({ waitUntil: "networkidle" });
   expect((await reopened!.text()).includes(practice.winning.rule)).toBe(false);
+  expect((await bea.content()).includes(practice.winning.rule)).toBe(true);
+
+  // A slow clock can't extend the life of a result that's already open.
+  await bea.clock.setSystemTime(new Date(Date.now() - 26 * 60 * 60 * 1000));
+  await bea.reload({ waitUntil: "networkidle" });
   await see(bea, practice.winning.rule);
   await bea.clock.fastForward(26 * 60 * 60 * 1000); // Even the longest Pacific day has ended.
+  await see(bea, "Today’s links have expired. Refresh for the new puzzle.");
   expect(await bea.getByRole("region", { name: "Friend’s result" }).count()).toBe(0);
   expect((await bea.content()).includes(practice.winning.rule)).toBe(false);
+});
+
+test("restoring a suspended result checks the friend's finish again", async () => {
+  const alex = await finishWithTie();
+  await choice(alex).selectOption({ label: "Include rule from try 2" });
+  await press(alex, "Create link");
+  const bea = await visit(undefined, await link(alex).inputValue());
+  await see(bea, "Finish today’s puzzle to see your friend’s rule.");
+  const other = await visit(bea.context());
+  await submit(other, practice.winning.rule);
+  await see(other, "Best score 10/10");
+
+  // Chrome can restore a page from memory without reloading it.
+  await bea.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await bea.getByRole("region", { name: "Friend’s result" }).getByText(nine, { exact: true }).waitFor();
 });

@@ -3,7 +3,7 @@ import { z } from "zod";
 import { bestScore, type Progress, type ScoredTry } from "../game/progress.ts";
 import { checkRule } from "../game/rule.ts";
 import { answerSchema, scoreAnswer } from "../game/score.ts";
-import { currentGame, openToday, type DailyGame, type Refusal } from "./daily.ts";
+import { currentGame, gameEnded, openToday, type DailyGame, type Refusal } from "./daily.ts";
 import { demoView } from "./demo.ts";
 import { isOutOfBudget, judgmentOrClaim, letGo, readRule } from "./judge.ts";
 import { transaction, type Connection } from "./postgres.ts";
@@ -62,7 +62,10 @@ export async function openGame(guest?: string) {
     const game = await openToday(db);
     return { game, progress: await loadProgress(db, game, guest) };
   });
-  return { gameId: game.id, resetAt: game.resetAt, ...demoView(game.pack), progress, outOfBudget: await isOutOfBudget(game) };
+  const outOfBudget = await isOutOfBudget(game);
+  // A device's clock may be fast or slow. Let the browser count down from the server's time.
+  const resetInMs = Math.max(0, game.resetAt - Date.now());
+  return { gameId: game.id, resetInMs, ...demoView(game.pack), progress, outOfBudget };
 }
 
 const POLL_MS = 250;
@@ -79,6 +82,8 @@ export async function playGame(guest: string, network: string, action: PlayReque
   try {
     for (;;) {
       const outcome = await carryOut(game, guest, action);
+      // Unlike a late score, a link or shared result must not leave the server after reset.
+      if (("share" in action || "viewResult" in action) && Date.now() >= game.resetAt) return gameEnded;
       if (!("unjudged" in outcome)) return outcome;
       claim = outcome.claim;
       if (claim) {
@@ -114,6 +119,7 @@ function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<
           where game_id = $1 and guest_id = $2 and included_try is not distinct from $3`, choice,
       );
       if (existing) return { data: existing };
+      if (Date.now() >= game.resetAt) return gameEnded;
       const { rows } = await db.query<{ resultId: string }>(
         `insert into shared_results (game_id, guest_id, included_try)
          values ($1, $2, $3) returning id as "resultId"`,

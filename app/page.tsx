@@ -6,7 +6,7 @@ import { Play } from "./play.tsx";
 
 export default async function Page() {
   const guest = readGuest(await cookies());
-  const { title, setting, goal, bannedForms, examples, gameId, resetAt, progress, outOfBudget } = await openGame(guest);
+  const { title, setting, goal, bannedForms, examples, gameId, resetInMs, progress, outOfBudget } = await openGame(guest);
 
   return (
     <main>
@@ -31,7 +31,7 @@ export default async function Page() {
       <Play
         key={gameId}
         gameId={gameId}
-        resetAt={resetAt}
+        resetInMs={resetInMs}
         bannedForms={bannedForms}
         examples={examples}
         progress={progress}

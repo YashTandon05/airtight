@@ -19,10 +19,12 @@ export async function dailyGame(db: Connection, day = pacificDay()): Promise<Dai
   return rows[0];
 }
 
+export const gameEnded: Refusal = { error: "This game has ended. Refresh for today's puzzle.", status: 409 };
+
 /** The game a page was opened for, unless it was left open past midnight. */
 export async function currentGame(gameId: string): Promise<DailyGame | Refusal> {
   const game = await transaction((db) => dailyGame(db));
-  return game?.id === gameId ? game : { error: "This game has ended. Refresh for today's puzzle.", status: 409 };
+  return game?.id === gameId ? game : gameEnded;
 }
 
 /** Pin one puzzle for the day, even if the first visitors arrive together. */

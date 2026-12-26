@@ -11,14 +11,14 @@ import { FriendResult, Share } from "./share.tsx";
 
 type Props = {
   gameId: string;
-  resetAt: number;
+  resetInMs: number;
   bannedForms: string[];
   examples: { id: string; rule: string }[];
   progress: Progress;
   outOfBudget: boolean;
 };
 
-export function Play({ gameId, resetAt, bannedForms, examples, progress, outOfBudget }: Props) {
+export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget }: Props) {
   const [reply, setReply] = useState(progress);
   // A refreshed page can know more than the last reply, for example if another tab scored a try.
   const { history, triesLeft, finish } = progress.triesLeft < reply.triesLeft ? progress : reply;
@@ -34,9 +34,9 @@ export function Play({ gameId, resetAt, bannedForms, examples, progress, outOfBu
   const { words, characters, banned, problem } = checkRule(rule, bannedForms);
 
   useEffect(() => {
-    const timer = setTimeout(() => setLinksExpired(true), resetAt - Date.now());
+    const timer = setTimeout(() => setLinksExpired(true), resetInMs);
     return () => clearTimeout(timer);
-  }, [resetAt]);
+  }, [resetInMs]);
 
   useEffect(() => {
     if (finish && !progress.finish) {
