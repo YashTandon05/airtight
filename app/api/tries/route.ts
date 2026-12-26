@@ -46,7 +46,7 @@ export async function POST(request: NextRequest) {
   // A newly scored try can still arrive late in transit. A replay has no new score.
   if ("submissionId" in input.data) {
     headers.set("X-Submission-Id", input.data.submissionId);
-    if ("scored" in result || "lateScore" in result.data) headers.set("X-New-Try", "1");
+    if ("scored" in result) headers.set("X-New-Try", "1");
   }
   return NextResponse.json(result.data, { headers });
 }

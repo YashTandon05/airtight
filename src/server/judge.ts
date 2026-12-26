@@ -99,13 +99,13 @@ export async function judgmentOrClaim(
     [game.id, game.judgeVersion, rule],
   );
   if (!judgment) return { claim: claimed?.claim };
-  if (claimed) await db.query("delete from pending_readings where id = $1", [claimed.claim]);
+  if (claimed) await letGo(db, claimed.claim);
   return judgment;
 }
 
-/** Gives up a claim, once its try is saved or there won't be one. */
-export function letGo(claim: string) {
-  return transaction((db) => db.query("delete from pending_readings where id = $1", [claim]));
+/** Give up the claim in the same transaction as the try, or once there won't be one. */
+export function letGo(db: Connection, claim: string) {
+  return db.query("delete from pending_readings where id = $1", [claim]);
 }
 
 /** Has the game's judge read a claimed rule and saves its ten verdicts, or says why there are none. */
