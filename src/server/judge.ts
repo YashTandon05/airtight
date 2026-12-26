@@ -38,7 +38,7 @@ A vague clause adds no specific restriction. Enforce any explicit limit alongsid
 Return a JSON object with a verdicts array. For each case ID give exactly one caseId, verdict ("allowed" or "banned") and short reason.`;
 
 type Cases = Pick<Puzzle, "setting" | "cases">;
-type Reply = { answer?: unknown; usage?: Usage };
+type Reply = { answer?: unknown; usage?: Usage; httpStatus?: number; servedModel?: string };
 export type FreshJudge = {
   /** One independent reading against the testing allowance. Never reads or saves a game's judgments. */
   fresh(pack: Cases, rule: string): Promise<Outcome<Reply>>;
@@ -47,6 +47,10 @@ export type FreshJudge = {
 /** Everything the model is sent. ADR 3 keeps the goal and targets out. */
 export type JudgeInput = { instructions: string; setting: string; rule: string; cases: { id: string; situation: string }[] };
 
+export function judgeInput({ setting, cases }: Cases, rule: string): JudgeInput {
+  return { instructions, setting, rule, cases: cases.map(({ id, situation }) => ({ id, situation })) };
+}
+
 // No character takes more than four bytes, so no rule costs more to read.
 const LONGEST_RULE = "\u{20000}".repeat(MAX_CHARACTERS);
 
@@ -54,14 +58,14 @@ const LONGEST_RULE = "\u{20000}".repeat(MAX_CHARACTERS);
 export function paidJudge(
   provider: Provider<Reply>,
   prepare: (input: JudgeInput) => PaidRequest,
+  keepForLater = 0,
 ): Judge & FreshJudge {
-  const request = ({ setting, cases }: Cases, rule: string) =>
-    prepare({ instructions, setting, rule, cases: cases.map(({ id, situation }) => ({ id, situation })) });
+  const request = (pack: Cases, rule: string) => prepare(judgeInput(pack, rule));
   const outOfBudget = ({ pack }: DailyGame) =>
     isSpent("play", provider.prices, request(pack, LONGEST_RULE));
   return {
     outOfBudget,
-    fresh: (pack, rule) => dispatch({ allowance: "testing" }, provider, request(pack, rule)),
+    fresh: (pack, rule) => dispatch({ allowance: "testing", keepForLater }, provider, request(pack, rule)),
     async read(game, rule, network) {
       // Holds for every rule or none, so a short one can't be read after the demo has given the puzzle away.
       if (await outOfBudget(game)) {

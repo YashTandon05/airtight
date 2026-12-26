@@ -10,10 +10,10 @@ export type Allowance = keyof typeof ALLOWANCES;
 // causes. This leaves room for 20 full games a day behind one shared address.
 const DAILY_CALLS_PER_NETWORK = 60;
 /** Who a call is for. Play names the player's network, which has a daily limit. */
-export type Payer = { allowance: "testing" } | { allowance: "play"; network: string };
+export type Payer = { allowance: "testing"; keepForLater?: number } | { allowance: "play"; network: string };
 
 // The judge reads a rule and ten short cases, so a larger call is a mistake.
-const MAX_INPUT_BYTES = 16_000;
+export const MAX_INPUT_BYTES = 16_000;
 const MAX_OUTPUT_TOKENS = 4_000;
 // Room for the tokens a provider adds around the input.
 const FRAMING_TOKENS = 500;
@@ -86,7 +86,11 @@ export async function dispatch<Reply extends { usage?: Usage }>(
     // Reservations queue on this row, so each one counts all the earlier ones.
     const { rows: [ledger] } = await db.query("select 1 from ledger for update");
     if (!ledger) return { reason: "no ledger" };
-    if (most > await remaining(db, payer.allowance)) return { reason: "over budget" };
+    // Check the holdout under the same lock, even if another experiment spent since planning.
+    const keep = payer.allowance === "testing" ? payer.keepForLater ?? 0 : 0;
+    if (!Number.isSafeInteger(keep) || keep < 0 || most + keep > await remaining(db, payer.allowance)) {
+      return { reason: "over budget" };
+    }
     if (payer.allowance === "play" && !await countCall(db, payer.network)) return { reason: "too many calls" };
     const { rows: [call] } = await db.query<{ callId: string }>(
       `insert into paid_calls (allowance, model, input_price, output_price, reserved, reserved_at)
@@ -110,7 +114,7 @@ export async function dispatch<Reply extends { usage?: Usage }>(
   }
 }
 
-function mostItCosts(
+export function mostItCosts(
   prices: Record<string, Price>, { model, input, maxOutputTokens }: PaidRequest,
 ): { price: Price; most: number } | { reason: RefusalReason } {
   // A token covers at least one byte, so the byte count bounds the input tokens.

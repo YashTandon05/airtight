@@ -14,3 +14,7 @@
 - [ ] If the candidate falls short, stay unlisted. Keep the original result and collect fresh unseen examples after tuning against failures.
 
 **Decisions** · Q29–30, Q33, Q39 · ADRs 3–4, 6
+
+## Comments
+
+- **From ticket 12.** The [development comparison](../../../docs/model-comparison.md) leaves room for 40 calls at the higher candidate’s maximum. Check the current prices, actual requests and remaining testing balance again before dispatch. Use the selected judge for a single fresh reading per rule. Keep the development command and both of its reference files out of the held-out run.

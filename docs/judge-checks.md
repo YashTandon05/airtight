@@ -84,4 +84,4 @@ Use an authored example that actually reproduces the error. A player who submits
 - Keep examples used for tuning separate from unseen examples used to estimate accuracy. Report the number of rules, cases and fresh runs alongside any percentages.
 - Count paid evaluation calls against the $5 testing allowance within the $20 cap. Run repeatability checks separately from the player's submission. A stored result contributes no new evidence about model repeatability.
 
-These checks have not run against a live model. Neither the illustrative table nor the [library walkthrough](library-example.md) is a measured judge result.
+The [development comparison](model-comparison.md) describes the two candidates, the human readings and what remains to measure. The illustrative table and [library walkthrough](library-example.md) are synthetic.

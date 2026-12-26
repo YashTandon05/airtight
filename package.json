@@ -18,6 +18,7 @@
     "read": "node scripts/read.ts",
     "check:readings": "node scripts/check-readings.ts",
     "check:judge": "node scripts/check-judge.ts",
+    "compare:judges": "node scripts/compare-judges.ts",
     "check": "npm run typecheck && npm test && npm run test:build",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
