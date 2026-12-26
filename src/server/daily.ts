@@ -21,6 +21,13 @@ export async function dailyGame(db: Connection, day = pacificDay()): Promise<Dai
 
 export const gameEnded: Refusal = { error: "This game has ended. Refresh for today's puzzle.", status: 409 };
 
+/** Throw inside a transaction so a write blocked across reset rolls back. */
+export class DailyReset extends Error {}
+
+export function requireActiveGame(resetAt: number) {
+  if (Date.now() >= resetAt) throw new DailyReset();
+}
+
 /** The game a page was opened for, unless it was left open past midnight. */
 export async function currentGame(gameId: string): Promise<DailyGame | Refusal> {
   const game = await transaction((db) => dailyGame(db));

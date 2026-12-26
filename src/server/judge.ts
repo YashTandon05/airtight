@@ -67,7 +67,7 @@ export function paidJudge(
       if (await outOfBudget(game)) {
         return { error: "Airtight has spent its budget for scoring new rules. No try used.", status: 503 };
       }
-      const outcome = await dispatch({ allowance: "play", network, resetAt: game.resetAt }, provider, request(game.pack, rule));
+      const outcome = await dispatch({ allowance: "play", network }, provider, request(game.pack, rule), game.resetAt);
       if (outcome.status !== "refused") return { answer: outcome.reply?.answer };
       if (outcome.reason === "over budget") {
         return { error: "Airtight can't pay for another reading until the current ones end. No try used. Try again in a minute.", status: 503 };

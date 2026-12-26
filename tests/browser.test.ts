@@ -188,6 +188,31 @@ test("a shared rule stays out of previews and the whole result disappears at res
   expect((await bea.content()).includes(practice.winning.rule)).toBe(false);
 });
 
+test("a tab suspended before hydration does not restart the server’s midnight countdown", async () => {
+  const page = await chrome.newPage();
+  await page.addInitScript(() => {
+    const elapsed = performance.now.bind(performance);
+    performance.now = () => elapsed() + 26 * 60 * 60 * 1000;
+  });
+  await page.goto(site.origin, { waitUntil: "networkidle" });
+  expect(await page.getByText("Today’s links have expired. Refresh for the new puzzle.").count()).toBe(1);
+});
+
+test("a full score reply replayed into a new session cannot restore yesterday’s history", async () => {
+  const first = await visit();
+  const reply = first.waitForResponse("**/api/tries");
+  await submit(first, seven);
+  await see(first, "2 tries left");
+  const response = await reply;
+  const saved = { headers: response.headers(), body: await response.body() };
+  const other = await visit();
+  await other.route("**/api/tries", (route) => route.fulfill(saved));
+  await submit(other, eight);
+  await other.getByRole("button", { name: "Scoring…" }).waitFor({ state: "hidden" });
+  expect(await other.locator(".history details").count()).toBe(0);
+  await see(other, "Couldn’t confirm your score. Retry this submission without using an extra try.");
+});
+
 test("a reply delayed in transit across reset shows the last score without unlocking the cases", async () => {
   const page = await visit();
   await page.clock.install();

@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can share scores and compare rules after both friends finish. They can send a verdict they question to a reviewer without changing a score. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. No live model has judged a rule and no live results have been measured.
+Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can share scores and compare rules after both friends finish. They can send a verdict they question to a reviewer without changing a score. At midnight Pacific, links expire and everyone gets three fresh tries. A late score appears once. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. No live model has judged a rule and no live results have been measured.
 
 Each item belongs to the numbered first-build tickets below. When completing those tickets, link the public evidence here and check the item only after someone can reproduce or inspect it. Update the project status above and in the README as the build progresses.
 

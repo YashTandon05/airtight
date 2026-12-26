@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { Client } from "pg";
 import { afterEach, expect, test, vi } from "vitest";
 import practice from "../../puzzles/practice-umbrellas.json" with { type: "json" };
+import { holdQueries } from "../../tests/hold-queries.ts";
 import { play, submit } from "../../tests/play.ts";
 import { openPaidGame, simulateJudge, usage, verdictsFor } from "../../tests/simulated-judge.ts";
 import { clearExpiredGames } from "./cleanup.ts";
@@ -70,29 +70,16 @@ test.runIf(process.env.TEST_DATABASE_URL)("a visit during cleanup skips the day 
   const { gameId } = await openGame();
   await submit(gameId, practice.winning.rule);
   vi.setSystemTime(new Date("2026-11-02T09:00:00Z"));
-  const gate = new Client({ connectionString: process.env.DATABASE_URL });
-  await gate.connect();
-  try {
-    await gate.query("begin; lock table daily_totals in access exclusive mode");
-    const cleanup = transaction(clearExpiredGames);
-    await vi.waitFor(async () => {
-      const waiting = await gate.query("select 1 from pg_locks where relation = 'daily_totals'::regclass and not granted");
-      expect(waiting.rowCount).toBe(1);
-    });
-    let opened = false;
-    const visit = openGame().then((game) => {
-      opened = true;
-      return game;
-    });
-    await vi.waitFor(async () => {
-      const waiting = await gate.query("select 1 from pg_locks where relation = 'daily_totals'::regclass and not granted");
-      expect(opened || waiting.rowCount === 2).toBe(true);
-    });
-    await gate.query("commit");
-    await Promise.all([cleanup, visit]);
-    const totals = await gate.query("select tries, finishes from daily_totals where day = '2026-11-01'");
-    expect(totals.rows).toEqual([{ tries: 1, finishes: 1 }]);
-  } finally {
-    await gate.end();
-  }
+  const gate = await holdQueries("lock table daily_totals in access exclusive mode");
+  const cleanup = transaction(clearExpiredGames);
+  await gate.waitFor(1);
+  let opened = false;
+  const visit = openGame().then(() => { opened = true; });
+  await vi.waitFor(async () => {
+    expect(opened || (await gate.waiting()) === 2).toBe(true);
+  }, { timeout: 5000 });
+  await gate.release();
+  await Promise.all([cleanup, visit]);
+  const totals = await gate.client.query("select tries, finishes from daily_totals where day = '2026-11-01'");
+  expect(totals.rows).toEqual([{ tries: 1, finishes: 1 }]);
 });

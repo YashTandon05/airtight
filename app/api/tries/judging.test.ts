@@ -1,13 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { inspect } from "node:util";
-import { Client } from "pg";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { puzzleSchema } from "../../../src/game/puzzle.ts";
 import { openGame } from "../../../src/server/game.ts";
 import { judges, paidJudge } from "../../../src/server/judge.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
+import { holdQueries } from "../../../tests/hold-queries.ts";
 import { pick, play, submit } from "../../../tests/play.ts";
 import { leaveInPlay, openPaidGame, runOut, simulateJudge, usage, verdictsFor } from "../../../tests/simulated-judge.ts";
 
@@ -212,7 +212,10 @@ test("a failed submission can be retried with a new paid reading, and spends one
   judge.reply = reply;
   const scored = await (await play(gameId, guest, action)).json();
   expect(scored).toMatchObject({ triesLeft: 2, history: [{ score: 8 }] });
-  expect(await (await play(gameId, guest, action)).json()).toEqual(scored);
+  const recovered = await play(gameId, guest, action);
+  expect(recovered.headers.get("X-Submission-Id")).toBe(action.submissionId);
+  expect(recovered.headers.has("X-New-Try")).toBe(false);
+  expect(await recovered.json()).toEqual(scored);
   expect(judge.sent).toHaveLength(2);
 });
 
@@ -338,48 +341,34 @@ test.runIf(process.env.TEST_DATABASE_URL)("a refresh and a demo reveal delayed a
   const { gameId } = await openPaidGame();
   await submit(gameId, eight, guest);
   await runOut();
-  const gate = new Client({ connectionString: process.env.DATABASE_URL });
-  await gate.connect();
-  try {
-    await gate.query("begin; lock table ledger in access exclusive mode");
-    const page = openGame(guest);
-    const demo = pick(gameId, { perfect: true });
-    await vi.waitFor(async () => {
-      const blocked = await gate.query("select 1 from pg_locks where relation = 'ledger'::regclass and not granted");
-      expect(blocked.rowCount).toBe(2);
-    }, { timeout: 5000 });
-    vi.setSystemTime(new Date("2026-03-09T07:00:00Z"));
-    await gate.query("commit");
-    const [refreshed, revealed] = await Promise.all([page, demo]);
-    expect(refreshed.gameId).not.toBe(gameId);
-    expect(refreshed.progress).toEqual({ triesLeft: 3, history: [] });
-    expect(revealed.status).toBe(409);
-  } finally {
-    await gate.end();
-  }
+  const gate = await holdQueries("lock table ledger in access exclusive mode");
+  const page = openGame(guest);
+  const demo = pick(gameId, { perfect: true });
+  await gate.waitFor(2);
+  vi.setSystemTime(new Date("2026-03-09T07:00:00Z"));
+  await gate.release();
+  const [refreshed, revealed] = await Promise.all([page, demo]);
+  expect(refreshed.gameId).not.toBe(gameId);
+  expect(refreshed.progress).toEqual({ triesLeft: 3, history: [] });
+  expect(revealed.status).toBe(409);
 });
 
-test.runIf(process.env.TEST_DATABASE_URL)("a submission still waiting for the ledger at reset cannot charge today", async () => {
+test.runIf(process.env.TEST_DATABASE_URL).each([
+  ["the ledger", "select 1 from ledger for update"],
+  ["the daily limit", "lock table daily_calls in access exclusive mode"],
+  ["the reservation", "lock table paid_calls in share mode"],
+])("a submission still waiting for %s at reset cannot charge today", async (_, lock) => {
   vi.setSystemTime(new Date("2026-11-02T07:59:59Z"));
   const { gameId } = await openPaidGame();
-  const gate = new Client({ connectionString: process.env.DATABASE_URL });
-  await gate.connect();
-  try {
-    await gate.query("begin; select 1 from ledger for update");
-    const waiting = submit(gameId, eight);
-    await vi.waitFor(async () => {
-      const blocked = await gate.query("select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))");
-      expect(blocked.rowCount).toBe(1);
-    }, { timeout: 5000 });
-    vi.setSystemTime(new Date("2026-11-02T08:00:00Z"));
-    await gate.query("commit");
-    expect((await waiting).status).toBe(409);
-    expect(judge.sent).toHaveLength(0);
-    expect(await budgetLeft("play")).toBe(15_000_000);
-    expect((await gate.query("select 1 from daily_calls")).rowCount).toBe(0);
-  } finally {
-    await gate.end();
-  }
+  const gate = await holdQueries(lock);
+  const waiting = submit(gameId, eight);
+  await gate.waitFor(1);
+  vi.setSystemTime(new Date("2026-11-02T08:00:00Z"));
+  await gate.release();
+  expect((await waiting).status).toBe(409);
+  expect(judge.sent).toHaveLength(0);
+  expect(await budgetLeft("play")).toBe(15_000_000);
+  expect((await gate.client.query("select 1 from daily_calls")).rowCount).toBe(0);
 });
 
 test("an unsafe, stale or finished submission never reaches the provider", async () => {

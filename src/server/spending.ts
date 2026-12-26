@@ -1,4 +1,4 @@
-import { pacificDay } from "./daily.ts";
+import { DailyReset, pacificDay, requireActiveGame } from "./daily.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
 // Millionths of a dollar. Neither allowance resets, and only a new decision can raise one.
@@ -10,7 +10,7 @@ export type Allowance = keyof typeof ALLOWANCES;
 // causes. This leaves room for 20 full games a day behind one shared address.
 const DAILY_CALLS_PER_NETWORK = 60;
 /** Who a call is for. Play names the player's network, which has a daily limit. */
-export type Payer = { allowance: "testing" } | { allowance: "play"; network: string; resetAt?: number };
+export type Payer = { allowance: "testing" } | { allowance: "play"; network: string };
 
 // The judge reads a rule and ten short cases, so a larger call is a mistake.
 const MAX_INPUT_BYTES = 16_000;
@@ -77,6 +77,7 @@ export async function dispatch<Reply extends { usage?: Usage }>(
   provider: Provider<Reply>,
   // Copied on arrival, so what is sent is exactly what was measured.
   { model, input, maxOutputTokens }: PaidRequest,
+  resetAt?: number,
 ): Promise<Outcome<Reply>> {
   const bound = mostItCosts(provider.prices, { model, input, maxOutputTokens });
   if ("reason" in bound) return { status: "refused", ...bound };
@@ -87,18 +88,18 @@ export async function dispatch<Reply extends { usage?: Usage }>(
     const { rows: [ledger] } = await db.query("select 1 from ledger for update");
     if (!ledger) return { reason: "no ledger" };
     if (most > await remaining(db, payer.allowance)) return { reason: "over budget" };
-    // Waiting for the ledger can take us past midnight. Use one instant for the limit and the reservation.
-    const now = new Date();
-    if (payer.allowance === "play") {
-      if (payer.resetAt !== undefined && now.getTime() >= payer.resetAt) return { reason: "game ended" };
-      if (!await countCall(db, payer.network, pacificDay(now))) return { reason: "too many calls" };
-    }
+    if (payer.allowance === "play" && !await countCall(db, payer.network)) return { reason: "too many calls" };
     const { rows: [call] } = await db.query<{ callId: string }>(
       `insert into paid_calls (allowance, model, input_price, output_price, reserved, reserved_at)
        values ($1, $2, $3, $4, $5, $6) returning id as "callId"`,
-      [payer.allowance, model, price.input, price.output, most, now],
+      [payer.allowance, model, price.input, price.output, most, new Date()],
     );
+    // Any of these writes can block. Roll back both the network count and the reservation together.
+    if (resetAt !== undefined) requireActiveGame(resetAt);
     return call;
+  }).catch((error) => {
+    if (error instanceof DailyReset) return { reason: "game ended" as const };
+    throw error;
   });
   if ("reason" in reserved) return { status: "refused", ...reserved };
 
@@ -165,7 +166,8 @@ async function recordCharge(callId: string, usage: Usage) {
 }
 
 /** Counts one more call for a network today, unless it has reached the limit. Yesterday's counts go. */
-async function countCall(db: Connection, network: string, today: string) {
+async function countCall(db: Connection, network: string) {
+  const today = pacificDay();
   await db.query("delete from daily_calls where day < $1", [today]);
   const { rows } = await db.query(
     `insert into daily_calls as count (day, network, calls) values ($1, $2, 1)

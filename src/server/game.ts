@@ -5,7 +5,7 @@ import { checkRule } from "../game/rule.ts";
 import { answerSchema, scoreAnswer } from "../game/score.ts";
 import { saveReport } from "../reports/reports.ts";
 import { clearExpiredGames } from "./cleanup.ts";
-import { currentGame, gameEnded, openToday, savedGame, type DailyGame, type Refusal } from "./daily.ts";
+import { currentGame, DailyReset, gameEnded, openToday, requireActiveGame, savedGame, type DailyGame, type Refusal } from "./daily.ts";
 import { demoView } from "./demo.ts";
 import { isOutOfBudget, judgmentOrClaim, letGo, readRule } from "./judge.ts";
 import { transaction, type Connection } from "./postgres.ts";
@@ -82,15 +82,19 @@ type Scored = { data: Progress; scored: number };
 /** A rule without a judgment. It comes with a claim if this request is the one that should have it read. */
 type Unjudged = { unjudged: string; claim?: string };
 
-export async function playGame(guest: string, network: string, action: PlayRequest): Promise<Reply> {
+export async function playGame(guest: string, network: string, action: PlayRequest): Promise<Reply | Scored> {
   // Accepting a request settles its date. A reading that ends after midnight still belongs to this game.
   // A report changes no game and returns nothing about one, so yesterday's page can still send it.
   const game = await ("disagree" in action ? savedGame : currentGame)(action.gameId);
   if ("error" in game) return game;
   const reply = await completeAction(game, guest, network, action);
+  if ("data" in reply && "lateScore" in reply.data) return reply;
   // Check after the transaction and claim release. Either can hold a reply past midnight.
   if (!("disagree" in action) && Date.now() >= game.resetAt) {
-    return "scored" in reply ? { data: { lateScore: reply.scored } } : gameEnded;
+    if ("scored" in reply && "submissionId" in action) {
+      return transaction((db) => scoreOnly(db, action.submissionId, reply.scored));
+    }
+    return gameEnded;
   }
   return reply;
 }
@@ -111,10 +115,19 @@ async function completeAction(game: DailyGame, guest: string, network: string, a
         await sleep(POLL_MS); // This rule, or this guest's last one, is still being read.
       }
     }
+  } catch (error) {
+    if (error instanceof DailyReset) return gameEnded;
+    throw error;
   } finally {
     // Not before the try is saved, or this guest's next rule could be read for a try they no longer have.
     if (claim) await letGo(claim);
   }
+}
+
+/** A late finish never showed the player the cases, so it cannot unlock reports about them. */
+async function scoreOnly(db: Connection, submissionId: string, score: number) {
+  await db.query("update scored_tries set score_only = true where submission_id = $1", [submissionId]);
+  return { data: { lateScore: score } };
 }
 
 /** Carries out one action, unless its rule needs a judgment first. */
@@ -122,6 +135,7 @@ function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<
   return transaction(async (db) => {
     // A score and a surrender must never race past the same remaining try.
     await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, guest]);
+    if (!("submissionId" in action || "disagree" in action)) requireActiveGame(game.resetAt);
     const tries = await savedTries(db, game, guest, "disagree" in action);
     const current = progress(game, tries);
     if ("share" in action) {
@@ -136,12 +150,12 @@ function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<
           where game_id = $1 and guest_id = $2 and included_try is not distinct from $3`, choice,
       );
       if (existing) return { data: existing };
-      if (Date.now() >= game.resetAt) return gameEnded;
       const { rows } = await db.query<{ resultId: string }>(
         `insert into shared_results (game_id, guest_id, included_try)
          values ($1, $2, $3) returning id as "resultId"`,
         choice,
       );
+      requireActiveGame(game.resetAt);
       return { data: rows[0] };
     }
     if ("viewResult" in action) {
@@ -177,7 +191,8 @@ function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<
     if ("confirmGiveUp" in action) {
       if (!current.history.length) return { error: "Score a try before giving up.", status: 409 };
       await db.query("insert into surrenders (game_id, guest_id) values ($1, $2)", [game.id, guest]);
-      return { data: await loadProgress(db, game, guest) };
+      requireActiveGame(game.resetAt);
+      return { data: progress(game, tries.map((entry) => ({ ...entry, surrendered: true }))) };
     }
 
     const { rule, submissionId } = action;
@@ -197,10 +212,11 @@ function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<
     const result = scoreAnswer(cases, judgment.answer);
     if (result.status === "rejected") throw new Error("A saved judgment has no score");
     await db.query(
-      `insert into scored_tries (submission_id, judgment_id, score, allowed_in_error, banned_in_error, score_only)
-       values ($1, $2, $3, $4, $5, $6)`,
-      [submissionId, judgment.id, result.score, result.allowedInError, result.bannedInError, Date.now() >= game.resetAt],
+      `insert into scored_tries (submission_id, judgment_id, score, allowed_in_error, banned_in_error)
+       values ($1, $2, $3, $4, $5)`,
+      [submissionId, judgment.id, result.score, result.allowedInError, result.bannedInError],
     );
+    if (Date.now() >= game.resetAt) return scoreOnly(db, submissionId, result.score);
     return { data: await loadProgress(db, game, guest), scored: result.score };
   });
 }

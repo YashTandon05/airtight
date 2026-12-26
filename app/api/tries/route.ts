@@ -44,8 +44,9 @@ export async function POST(request: NextRequest) {
   if ("error" in result) return refuse(result.status, result.error);
   const headers = new Headers({ "Cache-Control": "private, no-store" });
   // A newly scored try can still arrive late in transit. A replay has no new score.
-  if (("scored" in result || "lateScore" in result.data) && "submissionId" in input.data) {
+  if ("submissionId" in input.data) {
     headers.set("X-Submission-Id", input.data.submissionId);
+    if ("scored" in result || "lateScore" in result.data) headers.set("X-New-Try", "1");
   }
   return NextResponse.json(result.data, { headers });
 }
