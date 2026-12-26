@@ -17,4 +17,4 @@
 
 ## Comments
 
-- **From ticket 07.** [`reviewedReports()`](../../../src/reports/reports.ts) lists the confirmed judge errors. Each one holds a player's words and a private case, and neither may be published. Write an original example that causes the same mistake. `npm run check:private` looks for private puzzle text but doesn't know what players wrote, so compare the example with the report yourself before publishing.
+- **From ticket 07.** [`reviewedReports()`](../../../src/reports/reports.ts) lists every reviewed report. Only those with `judgeError` are confirmed judge errors. Each one holds a player's words and a private case, and neither may be published. Write an original example that causes the same mistake. `npm run check:private` looks for private puzzle text but doesn't know what players wrote, so compare the example with the report yourself before publishing.

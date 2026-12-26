@@ -5,6 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bestScore, type Progress } from "../src/game/progress.ts";
 import { checkRule, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
 import type { PlayRequest } from "../src/server/game.ts";
+import type { OwnTry } from "./disagree.tsx";
 import { Feedback } from "./feedback.tsx";
 import { Result } from "./result.tsx";
 import { sendPlayRequest } from "./send-play-request.ts";
@@ -23,6 +24,7 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
   const [reply, setReply] = useState(progress);
   // A refreshed page can know more than the last reply, for example if another tab scored a try.
   const { history, triesLeft, finish } = progress.triesLeft < reply.triesLeft ? progress : reply;
+  const tries = history.map((entry, index): OwnTry => ({ ...entry, gameId, number: index + 1 }));
   const [rule, setRule] = useState("");
   const [example, setExample] = useState<string>();
   const [linksExpired, setLinksExpired] = useState(false);
@@ -91,7 +93,7 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
     return (
       <section className="play" aria-labelledby="play" ref={result} tabIndex={-1}>
         {friend}
-        <Result gameId={gameId} history={history} finish={finish}>
+        <Result tries={tries} finish={finish}>
           {!linksExpired && <Share gameId={gameId} history={history} />}
           <div className="reveal" aria-live="polite">
             {example ? (
@@ -164,14 +166,14 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
         <p id="problem" role="status" className="warning">{error || (rule && problem)}</p>
       </form>
       <div className="history" aria-live="polite">
-        {history.map((entry, index) => (
-          <details key={index} open={index === history.length - 1}>
+        {tries.map((entry, index) => (
+          <details key={index} open={index === tries.length - 1}>
             <summary>
               <strong>{`Try ${index + 1}`}</strong>
               <strong className="points">{`${entry.score}/10`}</strong>
               <span>{entry.rule}</span>
             </summary>
-            <Feedback {...entry} source={{ gameId, number: index + 1, ...entry }} />
+            <Feedback {...entry} ownTry={entry} />
           </details>
         ))}
       </div>

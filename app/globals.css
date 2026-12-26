@@ -302,11 +302,12 @@ dialog p {
   color: var(--accent);
 }
 
-dialog blockquote {
-  margin: 0.75rem 0 0;
+blockquote {
+  margin: 0.875rem 0 0;
   padding-left: 0.875rem;
   border-left: 3px solid var(--accent);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 dialog [role="status"]:empty {
@@ -324,11 +325,15 @@ dialog [role="status"]:empty {
   padding: 0.25rem 0.75rem;
 }
 
-.disagree dialog p {
+.report {
+  font-size: 0.9375rem;
+}
+
+.report p {
   margin: 0.75rem 0 0;
 }
 
-.disagree dialog form {
+.report form {
   margin-top: 1.25rem;
 }
 
@@ -364,14 +369,6 @@ dialog [role="status"]:empty {
 
 .friend h2, .friend p {
   margin: 0;
-}
-
-.friend blockquote {
-  margin: 0.875rem 0 0;
-  padding-left: 0.875rem;
-  border-left: 3px solid var(--accent);
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
 }
 
 .friend ol {

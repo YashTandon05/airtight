@@ -1,23 +1,27 @@
 import { useState } from "react";
+import { createPortal } from "react-dom";
+import type { ScoredTry } from "../src/game/progress.ts";
 import { sendPlayRequest } from "./send-play-request.ts";
 
-/** The player's own try that a verdict came from. */
-export type Source = { gameId: string; number: number; rule: string; reported?: string[] };
-type Props = { source: Source; situation: string };
+/** A player's own try, with what the server needs to find it. The first one is number 1. */
+export type OwnTry = ScoredTry & { gameId: string; number: number };
+type Props = { ownTry: OwnTry; situation: string };
 
 /** Offers to send one verdict for review. Nothing leaves the page before "Send report". */
-export function Disagree({ source, situation }: Props) {
+export function Disagree({ ownTry, situation }: Props) {
   const [asking, setAsking] = useState(false);
   const [sent, setSent] = useState(false);
-  const reported = sent || source.reported?.includes(situation);
+  const reported = sent || ownTry.reported?.includes(situation);
   return (
     <div className="disagree">
       {!reported && (
         <button type="button" aria-label={`I disagree: ${situation}`} onClick={() => setAsking(true)}>I disagree</button>
       )}
       <span role="status">{reported && "Reported"}</span>
-      {asking && !reported && (
-        <ReportForm source={source} situation={situation} onClose={() => setAsking(false)} onSent={() => setSent(true)} />
+      {/* A new score closes the details around this button. A form inside them would vanish and still block the page. */}
+      {asking && !reported && createPortal(
+        <ReportForm ownTry={ownTry} situation={situation} onClose={() => setAsking(false)} onSent={() => setSent(true)} />,
+        document.body,
       )}
     </div>
   );
@@ -26,7 +30,7 @@ export function Disagree({ source, situation }: Props) {
 // Defined once, so React calls it when the form appears and not on every change.
 const open = (dialog: HTMLDialogElement | null) => dialog?.showModal();
 
-function ReportForm({ source: { gameId, number, rule }, situation, onClose, onSent }: Props & { onClose(): void; onSent(): void }) {
+function ReportForm({ ownTry: { gameId, number, rule }, situation, onClose, onSent }: Props & { onClose(): void; onSent(): void }) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
 
@@ -45,7 +49,7 @@ function ReportForm({ source: { gameId, number, rule }, situation, onClose, onSe
   }
 
   return (
-    <dialog ref={open} aria-labelledby="misread" aria-describedby="terms" onClose={onClose}>
+    <dialog className="report" ref={open} aria-labelledby="misread" aria-describedby="terms" onClose={onClose}>
       <h3 id="misread">Was your rule misread?</h3>
       <blockquote>{rule}</blockquote>
       <p>{situation}</p>
@@ -57,7 +61,8 @@ function ReportForm({ source: { gameId, number, rule }, situation, onClose, onSe
         </p>
       </div>
       <form className="actions" method="dialog">
-        <button type="submit" className="secondary">Cancel</button>
+        {/* Once a report is on its way, closing the form can't take it back. */}
+        <button type="submit" className="secondary">{pending || error ? "Close" : "Cancel"}</button>
         <button type="button" disabled={pending} onClick={send}>{pending ? "Sending…" : "Send report"}</button>
       </form>
       <p role="status" className="warning">{error}</p>

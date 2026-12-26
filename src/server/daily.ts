@@ -27,7 +27,7 @@ export async function currentGame(gameId: string): Promise<DailyGame | Refusal> 
   return game?.id === gameId ? game : gameEnded;
 }
 
-/** The game a page was opened for, even past midnight, until its tries are deleted. */
+/** The game a page was opened for, even past midnight, for as long as it's saved. */
 export async function savedGame(gameId: string): Promise<DailyGame | Refusal> {
   const { rows } = await transaction((db) => db.query<DailyGame>(`${games} where g.id = $1`, [gameId]));
   return rows[0] ?? gameEnded;

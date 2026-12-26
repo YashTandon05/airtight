@@ -55,6 +55,16 @@ test("a reviewer can change their answer", async () => {
   expect((await reports()).reviewed).toMatchObject([{ id, reference: "allowed", judgeError: false }]);
 });
 
+test("a reviewer who is no longer sure can take their answer back", async () => {
+  await report(mia);
+  const { reports, answer } = await openReview();
+  const { waiting: [before] } = await reports();
+  await answer(before.id, "banned");
+  expect((await answer(before.id, null)).status).toBe(204);
+  expect(await reports()).toEqual({ waiting: [before], reviewed: [] });
+  expect(await reviewedReports()).toEqual([]);
+});
+
 test("later evaluation gets only the reports someone has reviewed", async () => {
   await report(mia, ana);
   const { reports, answer } = await openReview();
@@ -139,6 +149,10 @@ test("a website that points its own address at this computer can't read or chang
   expect(await visit("DELETE", `/reports/${id}`, `rebound.example:${port}`)).toBe(403);
   expect(await visit("GET", "/reports", `localhost:${port}`)).toBe(200);
   expect((await reports()).waiting).toHaveLength(1);
+});
+
+test("the reviewer's browser is told to keep no copy of a report", async () => {
+  expect((await (await openReview()).send("/reports")).headers.get("cache-control")).toBe("no-store");
 });
 
 test("the review page is HTML and gives the same reading guide as the reading page", async () => {

@@ -6,11 +6,12 @@ type Change = { file: string; from: string; to: string };
 type Lock = Change & { test: string };
 
 // A lock keeps two requests apart. The script finds locking SQL that isn't listed here. Anything else that
-// does the job, such as the order of two writes, has to be added by hand. Every change stays in memory.
+// does the job, such as the order of two writes, has to be added by hand. Every change stays in memory, so the file
+// that keeps a second program out of the local database can't be here. Its test starts programs that read the disk.
 const locks: Lock[] = [
   {
     file: "src/reports/reports.ts",
-    from: "         on conflict do nothing",
+    from: "           on conflict do nothing",
     to: "",
     test: "guests who question the same verdict on the same wording leave one report, even if it's already reviewed",
   },

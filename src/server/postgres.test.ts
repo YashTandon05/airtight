@@ -12,7 +12,7 @@ test("a transaction inside another fails at once instead of waiting forever", as
   expect(await transaction(async () => "next")).toBe("next");
 });
 
-test("a second program waits its turn for the local database, then finds everything the first one saved", async () => {
+test("a second program is refused the local database until the first one stops, then finds everything it saved", async () => {
   const folder = mkdtempSync(join(tmpdir(), "airtight-local-"));
   // Saves a row in the local database at the start, and another for each line it reads.
   const program = `

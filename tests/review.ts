@@ -14,6 +14,6 @@ export async function openReview() {
     send,
     /** Every report as the page receives it. */
     reports: async () => (await send("/reports")).json(),
-    answer: (id: string, reference: string) => send(`/reports/${id}`, "PUT", JSON.stringify({ reference })),
+    answer: (id: string, reference: string | null) => send(`/reports/${id}`, "PUT", JSON.stringify({ reference })),
   };
 }

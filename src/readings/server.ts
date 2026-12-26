@@ -3,7 +3,7 @@ import { createServer, type Server } from "node:http";
 import { dirname } from "node:path";
 import { text } from "node:stream/consumers";
 import type { Puzzle } from "../game/puzzle.ts";
-import { localPage } from "./local-page.ts";
+import { localPage, parseJson } from "./local-page.ts";
 import { decisionsSchema, readingsSchema, type Readings, type RuleSet } from "./readings.ts";
 
 type Options = { puzzle: Puzzle; ruleSet: RuleSet; file: string; reader: string; seenBefore: string };
@@ -50,12 +50,4 @@ export function createReadingServer({ puzzle, ruleSet, file, reader, seenBefore 
       response.writeHead(404).end();
     }
   });
-}
-
-function parseJson(body: string): unknown {
-  try {
-    return JSON.parse(body);
-  } catch {
-    return undefined;
-  }
 }

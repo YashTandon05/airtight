@@ -45,15 +45,18 @@ function claimLocalDatabase() {
   const folder = localFolder();
   if (process.env.DATABASE_URL || folder.startsWith("memory://")) return;
   const file = join(folder, "airtight.pid");
-  const holder = existsSync(file) ? Number(readFileSync(file, "utf8")) : process.pid;
-  if (holder !== process.pid && isRunning(holder)) {
-    throw new Error(
-      `The local database in ${folder} is open in another program (process ${holder}). `
-      + `Stop that one first. If nothing else is running, delete ${file}.`,
-    );
+  if (existsSync(file)) {
+    const holder = Number(readFileSync(file, "utf8"));
+    if (holder !== process.pid && isRunning(holder)) {
+      throw new Error(
+        `The local database in ${folder} is open in another program (process ${holder}). `
+        + `Stop that one first. If nothing else is running, delete ${file}.`,
+      );
+    }
+    rmSync(file); // Its program was killed before it could do this.
   }
   mkdirSync(folder, { recursive: true });
-  writeFileSync(file, String(process.pid));
+  writeFileSync(file, String(process.pid), { flag: "wx" }); // Fails if another program got here first.
   process.once("exit", () => rmSync(file, { force: true }));
 }
 
@@ -78,8 +81,8 @@ const inTransaction = new AsyncLocalStorage<true>();
 export async function transaction<T>(run: (client: Connection) => Promise<T>): Promise<T> {
   if (inTransaction.getStore()) throw new Error("Already in a transaction. Pass its connection instead.");
   if (!server.airtightDb) claimLocalDatabase(); // If it refuses, the next request asks again.
-  const db = await (server.airtightDb ??= connect());
   try {
+    const db = await (server.airtightDb ??= connect());
     return await inTransaction.run(true, () => db.transaction(run));
   } catch (error) {
     throw error instanceof Error && "severity" in error ? withoutValues(error as DatabaseError) : error;

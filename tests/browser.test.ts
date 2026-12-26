@@ -263,6 +263,25 @@ test("a finished page can report a match on the best try and a miss on the last 
   await see(page, "Best score 9/10");
 });
 
+test("the report form stays open and usable when a score arrives behind it", async () => {
+  const page = await visit();
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  let release = () => {};
+  const held = new Promise<void>((resolve) => void (release = resolve));
+  await page.route("**/api/tries", async (route) => {
+    await held;
+    await route.continue();
+  }, { times: 1 });
+  await submit(page, eight);
+  await disagree(page.locator(".history article", { hasText: mia })).click();
+  release();
+  await see(page, "1 try left");
+  expect(await page.getByRole("dialog").isVisible()).toBe(true);
+  await press(page, "Cancel");
+  await editor(page).fill("Take one umbrella."); // A form that's hidden but still open would block the page.
+});
+
 test("a report whose reply got lost can be sent again", async () => {
   const page = await visit();
   await submit(page, seven);
@@ -277,6 +296,7 @@ test("a report whose reply got lost can be sent again", async () => {
   await disagree(miss).click();
   await press(page, "Send report");
   await see(page, "Couldn’t confirm your report. Send it again.");
+  expect(await page.getByRole("dialog").getByRole("button").allTextContents()).toEqual(["Close", "Send report"]); // Too late to cancel.
   await press(page, "Send report");
   await reported(miss);
   expect(replies).toBe(2);

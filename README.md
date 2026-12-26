@@ -51,13 +51,15 @@ The practice puzzle has one 9/10 example. The [sharing tests](app/api/tries/shar
 
 ## Report a misread rule
 
+These steps stop the game, which loses anything saved with `AIRTIGHT_PGDATA=memory://`. If you practice that way, use an empty folder outside the repository in its place, for both the game and the review.
+
 1. In a fresh profile, submit the second practice example. It lets Mia keep an umbrella for good. Under that case, choose **I disagree**. Read what a report keeps, then choose **Cancel**. Nothing is sent.
 2. Choose **I disagree** again and then **Send report**. The button changes to **Reported**. You still have 7/10 and two tries.
 3. Stop the game and run `npm run review`. Open the address it prints. The page shows the rule and the case, and hides what the judge said.
 4. Choose **Allowed**, which is how the rule reads. The judge agrees, so this isn't an error. Choose **Banned** to see how a judge error looks.
 5. Stop the review, start the game and refresh. The score is still 7/10.
 
-The review page runs only on your computer. It uses the same database as `npm run dev`. **Delete** removes a report for good.
+The review page runs only on your computer. It uses the same database as `npm run dev`. **Clear answer** returns a report to the ones still to review. **Delete** removes it for good.
 
 ## Check the judge offline
 
@@ -80,9 +82,9 @@ By default a single Next.js process runs embedded Postgres with PGlite in the ig
 
 - `npm run typecheck` checks TypeScript.
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings and spending.
-- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays in your copy of Chrome.
+- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game and reviews reports in your copy of Chrome.
 
-Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI runs two more checks on a real server. With PostgreSQL installed, both start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
+Tests use isolated Postgres databases, in memory or in a temporary folder. PGlite handles one transaction at a time, so CI runs two more checks on a real server. With PostgreSQL installed, both start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
 
 - `npm run test:postgres` runs the same tests as `npm test`. Both can run part of them, as in `npm run test:postgres -- spending`.
 - `npm run test:locks` takes out each lock in turn and fails unless a test notices.

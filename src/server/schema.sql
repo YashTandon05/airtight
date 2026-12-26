@@ -105,7 +105,7 @@ create table if not exists daily_calls (
 );
 
 -- One verdict a player disagreed with, copied so a reviewer can still check it once the day's game is deleted.
--- Nothing here leads back to the player. Don't add a guest, game, submission or judgment ID, or a time of day.
+-- After that, nothing may lead back to the player. Don't add a guest, game, submission or judgment ID, or a time of day.
 create table if not exists reports (
   id uuid primary key default gen_random_uuid(),
   day date not null,

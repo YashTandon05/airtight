@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { inspect } from "node:util";
+import { Client } from "pg";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../../../src/server/game.ts";
@@ -83,23 +84,22 @@ test("only a verdict the player has seen can be reported, and every refusal is t
   expect((await (await openReview()).reports()).waiting).toEqual([]);
 });
 
-test("after finishing, all ten verdicts on the best rule can be reported, even one that earned a point", async () => {
+test("after finishing, all ten verdicts on the best rule can be reported, even those that earned a point", async () => {
   const guest = randomUUID();
   const { gameId } = await openGame();
   for (const rule of [five, nine, seven]) await submit(gameId, rule, guest);
 
   const report = async (number: number, situation: string) =>
     (await play(gameId, guest, { disagree: number, situation })).status;
-  expect(await report(2, ben)).toBe(200); // The 9/10 rule allows Ben, and so does the goal.
-  expect(await report(2, ana)).toBe(200);
+  for (const { situation } of practice.cases) expect(await report(2, situation), situation).toBe(200); // Nine of them match the goal.
   expect(await report(3, mia)).toBe(200); // The last try keeps the two misses it would have shown.
   expect(await report(3, leo)).toBe(409); // Leo is no secret now, but how the last rule was read on him is.
 
   const { waiting } = await (await openReview()).reports();
   const kept = waiting.map(({ rule, situation }: { rule: string; situation: string }) => ({ rule, situation }));
-  expect(kept).toHaveLength(3);
+  expect(kept).toHaveLength(11);
   expect(kept).toEqual(expect.arrayContaining([
-    { rule: nine, situation: ben }, { rule: nine, situation: ana }, { rule: seven, situation: mia },
+    ...practice.cases.map(({ situation }) => ({ rule: nine, situation })), { rule: seven, situation: mia },
   ]));
 });
 
@@ -198,6 +198,28 @@ test("a report outlives the game it came from and can still be reviewed", async 
 
   const late = await play(gameId, guest, { disagree: 1, situation: ana });
   expect([late.status, await late.json()]).toEqual([409, { error: "This game has ended. Refresh for today's puzzle." }]);
+});
+
+// Only a separate Postgres server can hold the cleanup open while a report waits for it.
+test.runIf(process.env.TEST_DATABASE_URL)("a report that arrives during the daily cleanup never claims to be kept when it isn't", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openGame();
+  await submit(gameId, seven, guest);
+  const cleanup = new Client({ connectionString: process.env.DATABASE_URL });
+  await cleanup.connect();
+  try {
+    await cleanup.query("begin; delete from scored_tries");
+    const late = play(gameId, guest, { disagree: 1, situation: mia });
+    await vi.waitFor(async () => {
+      const { rowCount } = await cleanup.query("select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))");
+      expect(rowCount).toBe(1);
+    }, { timeout: 5000 });
+    await cleanup.query("commit");
+    expect((await late).status).toBe(409);
+  } finally {
+    await cleanup.end();
+  }
+  expect((await (await openReview()).reports()).waiting).toEqual([]);
 });
 
 test("a confirmed judge error changes no score, shared result or friend's try", async () => {
