@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { checkRule } from "./rule.ts";
 import { scoreAnswer, verdictSchema } from "./score.ts";
 
 const nonBlank = z.string().trim().min(1);
@@ -19,7 +20,7 @@ export const puzzleSchema = z.object({
 export type Puzzle = z.infer<typeof puzzleSchema>;
 
 /** Lists everything that stops a puzzle from being played. */
-export function checkPuzzle({ cases, winning, examples }: Puzzle): string[] {
+export function checkPuzzle({ cases, winning, examples, bannedForms }: Puzzle): string[] {
   const problems: string[] = [];
 
   const allowed = cases.filter(({ target }) => target === "allowed").length;
@@ -30,11 +31,15 @@ export function checkPuzzle({ cases, winning, examples }: Puzzle): string[] {
   if (hasRepeats(cases)) problems.push("Repeated case ID");
   if (hasRepeats(examples)) problems.push("Repeated example ID");
 
+  const { problem } = checkRule(winning.rule, bannedForms);
+  if (problem) problems.push(`Winning rule: ${problem}`);
   const win = scoreAnswer(cases, winning.judgment);
   if (win.status === "rejected") problems.push(`The winning rule has no score: ${win.problem}`);
   else if (win.score !== 10) problems.push(`The winning rule scores ${win.score}`);
 
-  for (const { id, judgment } of examples) {
+  for (const { id, rule, judgment } of examples) {
+    const { problem } = checkRule(rule, bannedForms);
+    if (problem) problems.push(`Example ${id}: ${problem}`);
     const result = scoreAnswer(cases, judgment);
     if (result.status === "rejected") problems.push(`Example ${id} has no score: ${result.problem}`);
     else if (result.score === 10) problems.push(`Example ${id} gives away a perfect rule`);

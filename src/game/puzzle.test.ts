@@ -10,6 +10,16 @@ test("the public practice puzzle is ready to play", () => {
   expect(checkPuzzle(practicePuzzle())).toEqual([]);
 });
 
+test("every fixed rule, including the winning rule, must pass the player's checks", () => {
+  const puzzle = practicePuzzle();
+  puzzle.winning.rule = "Return the umbrella.";
+  puzzle.examples[0].rule = "umbrella ".repeat(16);
+  expect(checkPuzzle(puzzle)).toEqual([
+    "Winning rule: Replace the highlighted words.",
+    "Example a: Use at most 120 characters.",
+  ]);
+});
+
 test("five targets must be allowed and five banned", () => {
   const puzzle = practicePuzzle();
   puzzle.cases[0].target = "allowed";

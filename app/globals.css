@@ -6,6 +6,7 @@
   --line: light-dark(#c9d4da, #35434c);
   --accent: light-dark(#0b6478, #6fcbe0);
   --tint: light-dark(#e2eff3, #1c2e36);
+  --warning: light-dark(#9a3222, #ffae9e);
 }
 
 body {
@@ -89,7 +90,7 @@ button {
   cursor: pointer;
 }
 
-button:hover {
+button:enabled:hover, select:hover {
   border-color: var(--accent);
 }
 
@@ -98,7 +99,7 @@ button[aria-pressed="true"] {
   background: var(--tint);
 }
 
-button:focus-visible {
+:focus-visible {
   outline: 3px solid var(--accent);
   outline-offset: 2px;
 }
@@ -125,4 +126,145 @@ article p {
 
 .reason {
   color: var(--quiet);
+}
+
+.play {
+  margin-top: 2rem;
+}
+
+.row, .actions {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+
+.row strong, .points {
+  color: var(--accent);
+}
+
+.play h2 {
+  margin: 0;
+}
+
+.editor {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  margin: 0.5rem 0 0.25rem;
+  background: light-dark(white, #1b2227);
+  border-radius: 0.5rem;
+}
+
+.editor > * {
+  grid-area: 1 / 1;
+  box-sizing: border-box;
+  width: 100%;
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  font: inherit;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.editor > div, mark {
+  color: transparent;
+  pointer-events: none;
+}
+
+mark {
+  background: light-dark(#ffdbbf, #6a382b);
+  box-shadow: 0 2px var(--warning);
+}
+
+textarea {
+  position: relative;
+  resize: none;
+  background: transparent;
+  color: inherit;
+}
+
+.editor textarea {
+  border-color: var(--line);
+}
+
+#counts, #local, #problem {
+  font-size: 0.9375rem;
+}
+
+#counts, #local {
+  color: var(--quiet);
+  margin-bottom: 0.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.warning {
+  color: var(--warning);
+}
+
+#problem:not(:empty) {
+  margin-top: 0.75rem;
+}
+
+.actions > * {
+  min-width: 0;
+  flex: 1;
+  min-height: 3rem;
+  padding: 0.5rem;
+  border-radius: 0.5rem;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+select {
+  border: 1px solid var(--line);
+  color: inherit;
+  background: var(--paper);
+}
+
+.actions button {
+  background: var(--accent);
+  color: var(--paper);
+  border-color: var(--accent);
+  text-align: center;
+}
+
+.actions button:enabled:hover {
+  filter: brightness(1.12);
+}
+
+.actions :disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+.history details {
+  margin-top: 1.25rem;
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+}
+
+.history summary {
+  cursor: pointer;
+}
+
+.points {
+  float: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.history summary span {
+  display: block;
+  margin-top: 0.25rem;
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 27rem) {
+  .actions {
+    flex-direction: column;
+    align-items: stretch;
+  }
 }
