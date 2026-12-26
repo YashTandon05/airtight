@@ -4,6 +4,7 @@ import { bestScore, type Progress, type ScoredTry } from "../game/progress.ts";
 import { checkRule } from "../game/rule.ts";
 import { answerSchema, scoreAnswer } from "../game/score.ts";
 import { saveReport } from "../reports/reports.ts";
+import { clearExpiredGames } from "./cleanup.ts";
 import { currentGame, gameEnded, openToday, savedGame, type DailyGame, type Refusal } from "./daily.ts";
 import { demoView } from "./demo.ts";
 import { isOutOfBudget, judgmentOrClaim, letGo, readRule } from "./judge.ts";
@@ -21,7 +22,7 @@ export type PlayRequest = z.infer<typeof playRequest>;
 
 type SavedTry = Required<ScoredTry> & { submissionId: string; surrendered: boolean; answer: unknown };
 
-async function savedTries(db: Connection, game: DailyGame, guest?: string): Promise<SavedTry[]> {
+async function savedTries(db: Connection, game: DailyGame, guest?: string, forReport = false): Promise<SavedTry[]> {
   if (!guest) return [];
   const { rows } = await db.query<SavedTry>(
     `select s.id as "submissionId", j.rule, j.answer, t.score, t.reported,
@@ -30,8 +31,8 @@ async function savedTries(db: Connection, game: DailyGame, guest?: string): Prom
        from submissions s join scored_tries t on t.submission_id = s.id
        join judgments j on j.id = t.judgment_id
        left join surrenders g on g.game_id = s.game_id and g.guest_id = s.guest_id
-      where s.game_id = $1 and s.guest_id = $2 order by t.id`,
-    [game.id, guest],
+      where s.game_id = $1 and s.guest_id = $2 and not ($3 and t.score_only) order by t.id`,
+    [game.id, guest, forReport],
   );
   return rows;
 }
@@ -60,19 +61,24 @@ async function loadProgress(db: Connection, game: DailyGame, guest?: string) {
 }
 
 export async function openGame(guest?: string) {
-  const { game, progress } = await transaction(async (db) => {
-    const game = await openToday(db);
-    return { game, progress: await loadProgress(db, game, guest) };
-  });
-  const outOfBudget = await isOutOfBudget(game);
-  // A device's clock may be fast or slow. Let the browser count down from the server's time.
-  const resetInMs = Math.max(0, game.resetAt - Date.now());
-  return { gameId: game.id, resetInMs, ...demoView(game.pack), progress, outOfBudget };
+  for (;;) {
+    const { game, progress } = await transaction(async (db) => {
+      await clearExpiredGames(db);
+      const game = await openToday(db);
+      return { game, progress: await loadProgress(db, game, guest) };
+    });
+    const outOfBudget = await isOutOfBudget(game);
+    // Count down from the server's clock. If the page itself crossed midnight, open the new game.
+    const resetInMs = game.resetAt - Date.now();
+    if (resetInMs > 0) return { gameId: game.id, resetInMs, ...demoView(game.pack), progress, outOfBudget };
+  }
 }
 
 const POLL_MS = 250;
 export type SharedResult = { scores: number[]; includesRule: boolean; rule?: string };
-type Reply = { data: Progress | { rule: string } | { resultId: string } | SharedResult | { reported: true } } | Refusal;
+type Reply = { data: Progress | { lateScore: number } | { rule: string } | { resultId: string } | SharedResult | { reported: true } } | Refusal;
+/** Only the request that inserted the try may deliver its score after midnight. */
+type Scored = { data: Progress; scored: number };
 /** A rule without a judgment. It comes with a claim if this request is the one that should have it read. */
 type Unjudged = { unjudged: string; claim?: string };
 
@@ -81,15 +87,23 @@ export async function playGame(guest: string, network: string, action: PlayReque
   // A report changes no game and returns nothing about one, so yesterday's page can still send it.
   const game = await ("disagree" in action ? savedGame : currentGame)(action.gameId);
   if ("error" in game) return game;
+  const reply = await completeAction(game, guest, network, action);
+  // Check after the transaction and claim release. Either can hold a reply past midnight.
+  if (!("disagree" in action) && Date.now() >= game.resetAt) {
+    return "scored" in reply ? { data: { lateScore: reply.scored } } : gameEnded;
+  }
+  return reply;
+}
+
+async function completeAction(game: DailyGame, guest: string, network: string, action: PlayRequest): Promise<Reply | Scored> {
   let claim: string | undefined;
   try {
     for (;;) {
       const outcome = await carryOut(game, guest, action);
-      // Unlike a late score, a link or shared result must not leave the server after reset.
-      if (("share" in action || "viewResult" in action) && Date.now() >= game.resetAt) return gameEnded;
       if (!("unjudged" in outcome)) return outcome;
       claim = outcome.claim;
       if (claim) {
+        if (Date.now() >= game.resetAt) return gameEnded;
         // A judge can take seconds, so it reads outside the transaction. Then carryOut checks the tries again.
         const refusal = await readRule(game, outcome.unjudged, network);
         if (refusal) return refusal;
@@ -104,11 +118,11 @@ export async function playGame(guest: string, network: string, action: PlayReque
 }
 
 /** Carries out one action, unless its rule needs a judgment first. */
-function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<Reply | Unjudged> {
+function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<Reply | Scored | Unjudged> {
   return transaction(async (db) => {
     // A score and a surrender must never race past the same remaining try.
     await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, guest]);
-    const tries = await savedTries(db, game, guest);
+    const tries = await savedTries(db, game, guest, "disagree" in action);
     const current = progress(game, tries);
     if ("share" in action) {
       if (!current.finish) return { error: "Finish before sharing your result.", status: 409 };
@@ -183,10 +197,10 @@ function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<
     const result = scoreAnswer(cases, judgment.answer);
     if (result.status === "rejected") throw new Error("A saved judgment has no score");
     await db.query(
-      `insert into scored_tries (submission_id, judgment_id, score, allowed_in_error, banned_in_error)
-       values ($1, $2, $3, $4, $5)`,
-      [submissionId, judgment.id, result.score, result.allowedInError, result.bannedInError],
+      `insert into scored_tries (submission_id, judgment_id, score, allowed_in_error, banned_in_error, score_only)
+       values ($1, $2, $3, $4, $5, $6)`,
+      [submissionId, judgment.id, result.score, result.allowedInError, result.bannedInError, Date.now() >= game.resetAt],
     );
-    return { data: await loadProgress(db, game, guest) };
+    return { data: await loadProgress(db, game, guest), scored: result.score };
   });
 }

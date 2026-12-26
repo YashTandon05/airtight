@@ -89,7 +89,10 @@ export async function transaction<T>(run: (client: Connection) => Promise<T>): P
   }
 }
 
-/** A database error can quote the row it failed on. Keep what players wrote out of the logs. */
-function withoutValues({ message, stack, code, table, constraint }: DatabaseError) {
-  return Object.assign(new Error(message), { stack, code, table, constraint });
+/** Even the first line of a Postgres error can quote a parameter. Rebuild the stack without it. */
+function withoutValues({ code, table, constraint }: DatabaseError) {
+  const message = constraint
+    ? `Write violates ${code === "23514" ? "check " : ""}constraint "${constraint}"`
+    : `Postgres error ${code}`;
+  return Object.assign(new Error(message), { code, table, constraint });
 }

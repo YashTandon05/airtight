@@ -1,9 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
+import { inspect } from "node:util";
+import { Client } from "pg";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { puzzleSchema } from "../../../src/game/puzzle.ts";
 import { openGame } from "../../../src/server/game.ts";
+import { judges, paidJudge } from "../../../src/server/judge.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
 import { pick, play, submit } from "../../../tests/play.ts";
 import { leaveInPlay, openPaidGame, runOut, simulateJudge, usage, verdictsFor } from "../../../tests/simulated-judge.ts";
@@ -84,6 +87,31 @@ test.each(failures)("a judge that %s after 8/10 leaves 8/10 and two tries, and t
   const finished = await (await play(gameId, guest, { confirmGiveUp: true })).json();
   expect(finished).toMatchObject({ triesLeft: 0, history: before.history, finish: { bestIndex: 0 } });
   expect(finished.finish.cases).toHaveLength(10);
+});
+
+test("judge preparation and provider errors keep quoted wording out of responses, logs and traces", async ({ onTestFinished }) => {
+  const { gameId } = await openPaidGame();
+  const logs: unknown[] = [];
+  for (const method of ["log", "info", "debug", "warn", "error", "trace"] as const) {
+    const spy = vi.spyOn(console, method).mockImplementation((...args) => { logs.push(args); });
+    onTestFinished(() => spy.mockRestore());
+  }
+  const wording = "Carry the mauve umbrella.";
+  judge.reply = () => { throw new Error(`The provider quoted “${wording}” in the saffron explanation.`); };
+  const failed = await submit(gameId, wording);
+  expect(failed.status).toBe(503);
+  judges["simulated-v1"] = paidJudge(
+    { prices: { simulated: { input: 10, output: 10 } }, send: async () => ({ usage }) },
+    ({ rule }) => {
+      if (rule === wording) throw new Error(`Cannot prepare ${rule}`, { cause: "saffron explanation" });
+      return { model: "simulated", input: rule, maxOutputTokens: 1000 };
+    },
+  );
+  const refused = await submit(gameId, wording);
+  expect(refused.status).toBe(503);
+  expect(inspect([logs, await failed.json(), await refused.json()], { depth: Infinity, showHidden: true }))
+    .not.toMatch(/mauve|saffron/);
+  expect(await budgetLeft("play")).toBe(14_950_000);
 });
 
 test("once the budget is spent, players hear that instead of a problem with their rule", async () => {
@@ -257,21 +285,101 @@ test("a rule stays claimed for as long as its reading can take, and a very late 
   expect(judge.sent).toHaveLength(2);
 });
 
-test("a reading that ends after midnight scores the game that accepted it, not the new one", async () => {
+test("a third try accepted at 11:59:59 Pacific returns only its score once at 12:00:02", async () => {
   vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
   const guest = randomUUID();
-  const yesterday = await openPaidGame();
+  const { gameId } = await openPaidGame();
+  await submit(gameId, seven, guest);
+  await submit(gameId, nine, guest);
+  const action = { submissionId: randomUUID(), rule: eight };
   const { reply } = judge;
   judge.reply = (rule) => {
     vi.setSystemTime(new Date("2026-07-02T07:00:02Z"));
     return reply(rule);
   };
-  const late = await (await submit(yesterday.gameId, eight, guest)).json();
-  expect(late).toMatchObject({ triesLeft: 2, history: [{ score: 8 }] });
+  const late = await play(gameId, guest, action);
+  expect(late.headers.get("cache-control")).toContain("no-store");
+  expect(late.headers.get("x-submission-id")).toBe(action.submissionId);
+  expect(await late.json()).toEqual({ lateScore: 8 });
+  for (const replay of [
+    play(gameId, guest, action), play(gameId, randomUUID(), action),
+    play(gameId, guest, { share: "scores" }), play(gameId, guest, { revealExample: true }),
+  ]) {
+    const refused = await replay;
+    expect(refused.status).toBe(409);
+    expect(await refused.json()).toEqual({ error: expect.any(String) });
+  }
   const today = await openGame(guest);
-  expect(today.gameId).not.toBe(yesterday.gameId);
+  expect(today.gameId).not.toBe(gameId);
   expect(today.progress).toEqual({ triesLeft: 3, history: [] });
-  expect((await submit(yesterday.gameId, eight, guest)).status).toBe(409);
+  expect(judge.sent).toHaveLength(3);
+});
+
+test("two deliveries in flight at reset get one score and unlock no verdicts for reporting", async () => {
+  vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  const action = { submissionId: randomUUID(), rule: seven };
+  const answer = holdAnswer();
+  const deliveries = [play(gameId, guest, action), play(gameId, guest, action)];
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
+  vi.setSystemTime(new Date("2026-07-02T07:00:02Z"));
+  answer();
+  const replies = await Promise.all(deliveries);
+  expect(replies.map(({ status }) => status).sort()).toEqual([200, 409]);
+  expect(await replies.find((reply) => reply.ok)!.json()).toEqual({ lateScore: 7 });
+  const situation = practice.cases[0].situation;
+  expect((await play(gameId, guest, { disagree: 1, situation })).status).toBe(409);
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("a refresh and a demo reveal delayed across midnight give away no expired result", async () => {
+  vi.setSystemTime(new Date("2026-03-09T06:59:59Z"));
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  await submit(gameId, eight, guest);
+  await runOut();
+  const gate = new Client({ connectionString: process.env.DATABASE_URL });
+  await gate.connect();
+  try {
+    await gate.query("begin; lock table ledger in access exclusive mode");
+    const page = openGame(guest);
+    const demo = pick(gameId, { perfect: true });
+    await vi.waitFor(async () => {
+      const blocked = await gate.query("select 1 from pg_locks where relation = 'ledger'::regclass and not granted");
+      expect(blocked.rowCount).toBe(2);
+    }, { timeout: 5000 });
+    vi.setSystemTime(new Date("2026-03-09T07:00:00Z"));
+    await gate.query("commit");
+    const [refreshed, revealed] = await Promise.all([page, demo]);
+    expect(refreshed.gameId).not.toBe(gameId);
+    expect(refreshed.progress).toEqual({ triesLeft: 3, history: [] });
+    expect(revealed.status).toBe(409);
+  } finally {
+    await gate.end();
+  }
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("a submission still waiting for the ledger at reset cannot charge today", async () => {
+  vi.setSystemTime(new Date("2026-11-02T07:59:59Z"));
+  const { gameId } = await openPaidGame();
+  const gate = new Client({ connectionString: process.env.DATABASE_URL });
+  await gate.connect();
+  try {
+    await gate.query("begin; select 1 from ledger for update");
+    const waiting = submit(gameId, eight);
+    await vi.waitFor(async () => {
+      const blocked = await gate.query("select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))");
+      expect(blocked.rowCount).toBe(1);
+    }, { timeout: 5000 });
+    vi.setSystemTime(new Date("2026-11-02T08:00:00Z"));
+    await gate.query("commit");
+    expect((await waiting).status).toBe(409);
+    expect(judge.sent).toHaveLength(0);
+    expect(await budgetLeft("play")).toBe(15_000_000);
+    expect((await gate.query("select 1 from daily_calls")).rowCount).toBe(0);
+  } finally {
+    await gate.end();
+  }
 });
 
 test("an unsafe, stale or finished submission never reaches the provider", async () => {

@@ -10,7 +10,7 @@ export type Allowance = keyof typeof ALLOWANCES;
 // causes. This leaves room for 20 full games a day behind one shared address.
 const DAILY_CALLS_PER_NETWORK = 60;
 /** Who a call is for. Play names the player's network, which has a daily limit. */
-export type Payer = { allowance: "testing" } | { allowance: "play"; network: string };
+export type Payer = { allowance: "testing" } | { allowance: "play"; network: string; resetAt?: number };
 
 // The judge reads a rule and ten short cases, so a larger call is a mistake.
 const MAX_INPUT_BYTES = 16_000;
@@ -39,7 +39,7 @@ export type Provider<Reply extends { usage?: Usage }> = {
   send(request: PaidRequest): Promise<Reply>;
 };
 
-type RefusalReason = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls";
+type RefusalReason = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls" | "game ended";
 export type Outcome<Reply> =
   | { status: "refused"; reason: RefusalReason }
   | { status: "settled"; reply: Reply; charged: number }
@@ -87,11 +87,16 @@ export async function dispatch<Reply extends { usage?: Usage }>(
     const { rows: [ledger] } = await db.query("select 1 from ledger for update");
     if (!ledger) return { reason: "no ledger" };
     if (most > await remaining(db, payer.allowance)) return { reason: "over budget" };
-    if (payer.allowance === "play" && !await countCall(db, payer.network)) return { reason: "too many calls" };
+    // Waiting for the ledger can take us past midnight. Use one instant for the limit and the reservation.
+    const now = new Date();
+    if (payer.allowance === "play") {
+      if (payer.resetAt !== undefined && now.getTime() >= payer.resetAt) return { reason: "game ended" };
+      if (!await countCall(db, payer.network, pacificDay(now))) return { reason: "too many calls" };
+    }
     const { rows: [call] } = await db.query<{ callId: string }>(
       `insert into paid_calls (allowance, model, input_price, output_price, reserved, reserved_at)
        values ($1, $2, $3, $4, $5, $6) returning id as "callId"`,
-      [payer.allowance, model, price.input, price.output, most, new Date()],
+      [payer.allowance, model, price.input, price.output, most, now],
     );
     return call;
   });
@@ -105,7 +110,9 @@ export async function dispatch<Reply extends { usage?: Usage }>(
     const charged = await recordCharge(callId, reply.usage);
     if (charged === undefined) return { status: "unconfirmed", callId, reply };
     return { status: "settled", reply, charged };
-  } catch (error) {
+  } catch {
+    // Provider exceptions can attach the entire request and response, even inside a nested cause.
+    const error = new Error(reply ? "Could not record the bill" : "Could not confirm the provider's reply");
     return { status: "unconfirmed", callId, reply, error };
   }
 }
@@ -158,8 +165,7 @@ async function recordCharge(callId: string, usage: Usage) {
 }
 
 /** Counts one more call for a network today, unless it has reached the limit. Yesterday's counts go. */
-async function countCall(db: Connection, network: string) {
-  const today = pacificDay();
+async function countCall(db: Connection, network: string, today: string) {
   await db.query("delete from daily_calls where day < $1", [today]);
   const { rows } = await db.query(
     `insert into daily_calls as count (day, network, calls) values ($1, $2, 1)

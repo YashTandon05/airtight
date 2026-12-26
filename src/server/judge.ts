@@ -67,7 +67,7 @@ export function paidJudge(
       if (await outOfBudget(game)) {
         return { error: "Airtight has spent its budget for scoring new rules. No try used.", status: 503 };
       }
-      const outcome = await dispatch({ allowance: "play", network }, provider, request(game.pack, rule));
+      const outcome = await dispatch({ allowance: "play", network, resetAt: game.resetAt }, provider, request(game.pack, rule));
       if (outcome.status !== "refused") return { answer: outcome.reply?.answer };
       if (outcome.reason === "over budget") {
         return { error: "Airtight can't pay for another reading until the current ones end. No try used. Try again in a minute.", status: 503 };
@@ -110,13 +110,21 @@ export function letGo(claim: string) {
 
 /** Has the game's judge read a claimed rule and saves its ten verdicts, or says why there are none. */
 export async function readRule(game: DailyGame, rule: string, network: string): Promise<Refusal | undefined> {
-  const reading = await judges[game.judgeVersion].read(game, rule, network);
+  const started = Date.now();
+  let reading;
+  try {
+    reading = await judges[game.judgeVersion].read(game, rule, network);
+  } catch {
+    // An adapter can quote the player's input even before it sends a request.
+    return unscored;
+  }
+  const readingMs = Math.max(0, Date.now() - started);
   if ("error" in reading) return reading;
   if (scoreAnswer(game.pack.cases, reading.answer).status === "rejected") return unscored;
   // The first complete reading stands, even if another one finishes later.
   await transaction((db) => db.query(
-    `insert into judgments (game_id, judge_version, rule, answer) values ($1, $2, $3, $4)
+    `insert into judgments (game_id, judge_version, rule, answer, reading_ms) values ($1, $2, $3, $4, $5)
      on conflict (game_id, judge_version, rule) do nothing`,
-    [game.id, game.judgeVersion, rule, reading.answer],
+    [game.id, game.judgeVersion, rule, reading.answer, readingMs],
   ));
 }

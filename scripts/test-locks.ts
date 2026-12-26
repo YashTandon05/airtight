@@ -10,6 +10,12 @@ type Lock = Change & { test: string };
 // that keeps a second program out of the local database can't be here. Its test starts programs that read the disk.
 const locks: Lock[] = [
   {
+    file: "src/server/cleanup.ts",
+    from: " for update skip locked",
+    to: "",
+    test: "a visit during cleanup skips the day already being counted",
+  },
+  {
     file: "src/reports/reports.ts",
     from: "           on conflict do nothing",
     to: "",

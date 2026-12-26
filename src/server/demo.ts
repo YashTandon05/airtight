@@ -1,7 +1,7 @@
 import { z } from "zod";
 import type { Puzzle } from "../game/puzzle.ts";
 import { scoreAnswer, type ScoreFeedback } from "../game/score.ts";
-import { currentGame, type Refusal } from "./daily.ts";
+import { currentGame, gameEnded, type Refusal } from "./daily.ts";
 import { isOutOfBudget } from "./judge.ts";
 import { transaction } from "./postgres.ts";
 
@@ -25,6 +25,7 @@ export async function replayExample(choice: DemoRequest): Promise<{ data: DemoSc
     }
     // Saved before the rule goes out, because someone may have had it read already. Playing it back must not score.
     await transaction((db) => db.query("update daily_games set perfect_example_shown = true where id = $1", [game.id]));
+    if (Date.now() >= game.resetAt) return gameEnded;
     return { data: { rule: winning.rule, ...replay(cases, winning.judgment) } };
   }
   const example = examples.find(({ id }) => id === choice.exampleId);

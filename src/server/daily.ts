@@ -7,7 +7,7 @@ export type DailyGame = { id: string; judgeVersion: string; pack: Puzzle; perfec
 export type Refusal = { error: string; status: number };
 
 const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
-export const pacificDay = () => pacific.format(new Date());
+export const pacificDay = (time = new Date()) => pacific.format(time);
 
 const games = `
   select g.id, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown",
@@ -24,7 +24,7 @@ export const gameEnded: Refusal = { error: "This game has ended. Refresh for tod
 /** The game a page was opened for, unless it was left open past midnight. */
 export async function currentGame(gameId: string): Promise<DailyGame | Refusal> {
   const game = await transaction((db) => dailyGame(db));
-  return game?.id === gameId ? game : gameEnded;
+  return game?.id === gameId && Date.now() < game.resetAt ? game : gameEnded;
 }
 
 /** The game a page was opened for, even past midnight, for as long as it's saved. */

@@ -12,7 +12,7 @@ Each item belongs to the numbered first-build tickets below. When completing tho
 - [x] **03–05** Show one submission from browser to server to Postgres in a small diagram. Explain why a delivery retry, deliberate repeat and second guest produce different histories. Link the tests that prove it.
   - Follow [one submission and its retries](#saving-a-try) through to [finishing and revealing cases](#finishing-and-revealing-cases). The [submission tests](../app/api/tries/route.test.ts) check separate histories and judgment reuse. The [production checks](../tests/build.test.ts) cover concurrent deliveries, a lost final reply and refresh. The [browser tests](../tests/browser.test.ts) lose a reply in Chrome and recover its score.
 - [ ] **08–10** Run offline tests and typechecking in CI without production secrets. Link a passing run showing the three-cent race, uncertain billing, incomplete verdicts and a late score across Pacific midnight.
-  - Ticket 08 covers [the three-cent race and uncertain billing](#holding-the-20-cap). Ticket 09 covers [incomplete verdicts](#when-judging-fails). Still to do are the late score (ticket 10) and the link to a passing CI run that shows all four.
+  - Reproduce [the three-cent race and uncertain billing](#holding-the-20-cap), [incomplete verdicts](#when-judging-fails) and [a late score](#crossing-pacific-midnight) with [the local checks](../README.md#checks). Still needed is a link to a passing [CI run](../.github/workflows/check.yml) that includes all four.
 
 ### Saving a try
 
@@ -63,7 +63,7 @@ The [server](../src/server/game.ts) reads the verdicts from the judgment that ea
 
 The [link](../app/share.tsx) carries a random ID after `#`. The browser leaves that part out of the page request and asks for the result separately. [Postgres](../src/server/schema.sql) records the daily game, sender and optional try number. The [server](../src/server/game.ts) checks the sender’s best score when creating the link and the recipient’s finish when reading it. Sharing makes no copy of the wording for review.
 
-The [sharing tests](../app/api/tries/sharing.test.ts) give two different rules 9/10, reject the 7/10 rule and check that the friend sees just the chosen wording. They also check a perfect demo, a repeated puzzle and the Pacific reset on both clock changes. On a separate Postgres server, one test holds a link request and a read across midnight. Both return only an expiry error. Ticket 10 still covers deleting expired data.
+The [sharing tests](../app/api/tries/sharing.test.ts) give two different rules 9/10, reject the 7/10 rule and check that the friend sees just the chosen wording. They also check a perfect demo, a repeated puzzle and the Pacific reset on both clock changes. On a separate Postgres server, one test holds a link request and a read across midnight. Both return only an expiry error.
 
 ### Reporting a misread rule
 
@@ -75,7 +75,7 @@ The [sharing tests](../app/api/tries/sharing.test.ts) give two different rules 9
 | The verdict, its reason and the judge's version | Any ID for the player, their game or their try |
 | The date and the puzzle's ID | The time of day |
 
-Players who submit the same words share a judgment, so they also share a report. Its [row in Postgres](../src/server/schema.sql) points at no other row, so deleting a day's games can't delete it. Until then, each try remembers which of its verdicts were reported. Once ticket 10 deletes a past day's tries, only the rule's own words could show who sent a report.
+Players who submit the same words share a judgment, so they also share a report. Its [row in Postgres](../src/server/schema.sql) points at no other row, so deleting a day's games can't delete it. Until then, each try remembers which of its verdicts were reported. Once cleanup deletes a past day's tries, only the rule's own words could show who sent a report.
 
 On the [review page](../src/reports/review.html), a person reads the rule before the judge's verdict appears. If they read it differently, that's a judge error. They can change their answer afterwards, so only the first one is blind. Later evaluation gets only the reviewed reports. The score that was issued stays, along with any shared result. A report gives no permission to publish, so a public example has to be written from scratch.
 
@@ -111,13 +111,23 @@ Only ten valid verdicts spend a try. Each row starts from a player with 8/10 and
 
 The [judging tests](../app/api/tries/judging.test.ts) reproduce these rows through the submission route with a simulated judge. They also cover a retry after a failure, a reading lost in a crash and one that ends after midnight. The [spending tests](../src/server/spending.test.ts) check the one-minute limit.
 
-The daily limit sits inside the [spending guard](../src/server/spending.ts), so a new browser can't get around it. The guard stores a keyed hash of the network's address. The first paid call on a later day deletes it, and ticket 10 still has to clean up when no such call comes.
+The daily limit sits inside the [spending guard](../src/server/spending.ts), so a new browser can't get around it. The guard stores a keyed hash of the network's address. The first paid call on a later day or the daily cleanup deletes it, whichever comes first.
 
 When the money runs out, [a new visitor](../app/page.tsx) gets a notice and the labeled demo in place of the editor. A player keeps their scores, tries and **Give up**. Both can reveal one 10/10 example. The demo never reads the guest cookie, so it can't change anyone's score or finish their game. The [page tests](../app/page.test.ts) repeat this when a puzzle returns two days later.
 
 That example is the puzzle's winning rule, so it must never help a live score. The [server](../src/server/demo.ts) shows it only once the money can't cover any new rule. Money held by a running reading may come back, so it doesn't count as spent. From then on the rule can't score in that day's game, even if someone had it read earlier. A player who already scored with it keeps that score. Review found four ways around an earlier version of this, and the [demo tests](../app/api/demo/route.test.ts) and judging tests now cover each one. A [test that plays random games](../app/api/tries/random-games.test.ts) looks for others. It fails on that earlier version.
 
 Racing two tabs for the last try on PostgreSQL 17 exposed a bug that the embedded database had hidden. The server gave up its claim before it saved the try, so the second tab could pay for a reading it couldn't use. The claim now lasts until the try is saved. The [race tests](../app/api/tries/judging.test.ts) fail without that order or without either of the claim's unique keys. CI [takes out each one](../scripts/test-locks.ts) to make sure.
+
+### Crossing Pacific midnight
+
+The [judging tests](../app/api/tries/judging.test.ts) accept a third rule at 11:59:59 p.m. Pacific after scores of 7 and 9. At 12:00:02 a.m. the player sees **8/10** once. The response leaves out the earlier scores, words and all ten cases. Replaying the submission gets an expiry error. A refresh shows three new tries. A submission still waiting to reserve money at midnight stops without a charge.
+
+The [Chrome tests](../tests/browser.test.ts) delay a reply in transit, replay a late score in a different browser and restore a tab from memory. The [reporting tests](../app/api/tries/reporting.test.ts) send a report from yesterday’s open page at 12:59:59 a.m. and start cleanup one second later. A reviewer can still check that verdict.
+
+The [cleanup tests](../src/server/cleanup.test.ts) use different words for a shared rule, a reported rule, a failed attempt and the explanations. They check the stored rows after two cleanups and settle an outstanding bill. The rehearsal leaves counts of players with a score, submissions, tries, finishes, links and judgments. Two timed judgments total 2,500 simulated milliseconds. A third try reused one. This measures time spent on successful readings. Time to visible feedback belongs to ticket 14.
+
+The [production check](../tests/build.test.ts) looks for distinctive wording in server output and [OpenTelemetry traces](../tests/record-traces.cjs) using the public practice puzzle. [Provider](../src/server/spending.test.ts) and [database](../src/server/postgres.test.ts) failures exercise errors that quote input. These are local checks. Hosting, database service and provider logs still need separate checks before the pilot.
 
 ## Inspect the AI engineering
 

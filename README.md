@@ -8,7 +8,9 @@ Airtight is a daily puzzle game about finding gaps like that one. You have three
 
 Play without an account. This browser remembers your progress. While you can still revise, you see up to two examples with reasons. One shows what slipped through and the other shows what your rule blocked by mistake.
 
-Local play uses fixed readings. Only an exact match can earn a score. If a reply gets lost, choose **Retry submission** to recover it without spending another try. Deliberately submitting the same words again uses another try. Refresh to resume that day’s game. A different browser starts fresh. Everyone gets a new game at midnight Pacific time.
+Local play uses fixed readings. Only an exact match can earn a score. If a reply gets lost, choose **Retry submission** that day to recover it without spending another try. Deliberately submitting the same words again uses another try. Refresh to resume that day’s game. A different browser starts fresh.
+
+Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when the puzzle repeats. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
 
 Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Share your scores with a friend and optionally include a best rule for them to read after they finish. If a rule was misread, choose **I disagree** to have a person check it. Your score stays the same. Live AI judging is still planned.
 
@@ -77,6 +79,14 @@ All examples are synthetic. The command uses an in-memory ledger, ignores the co
 ## Storage and checks
 
 By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. Two programs using it at once would lose saved rows, so the second one refuses to open it. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, apply the schema and put its connection string in `DATABASE_URL` in `.env.local` before starting Next.js. Reapply the schema when upgrading an existing database. It keeps previous scores and marks existing fixed judgments as `fixed-v1`. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+
+### Daily cleanup
+
+An open page can still send a report while its try is saved. After the first hour of the new Pacific day, the next visit [clears expired games](src/server/cleanup.ts). This removes rules, explanations, links and the record of who reported a verdict. Reports, daily totals and the spending ledger survive. [See what the tests verify](docs/portfolio.md#crossing-pacific-midnight).
+
+On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily schedule](vercel.json) calls [the cleanup route](app/api/cleanup/route.ts) at 09:00 UTC so it also runs on quiet days. The route requires [Vercel’s authorization header](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#securing-cron-jobs). The [actual start time can vary](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing#hobby-scheduling-limits). Link expiry is independent of that schedule.
+
+### Checks
 
 `npm run check` runs these three, and CI runs it on every push. The last one needs Google Chrome.
 

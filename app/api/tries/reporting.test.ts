@@ -182,13 +182,19 @@ test("yesterday's verdict can still be reported after midnight, and today's game
 });
 
 test("a report outlives the game it came from and can still be reviewed", async () => {
+  vi.setSystemTime(new Date("2026-07-06T06:59:59Z"));
   const guest = randomUUID();
   const { gameId } = await openGame();
   await submit(gameId, seven, guest);
-  await play(gameId, guest, { disagree: 1, situation: mia });
+  await submit(gameId, nine, guest);
+  await play(gameId, guest, { confirmGiveUp: true });
+  expect((await play(gameId, guest, { share: 2 })).status).toBe(200);
 
-  // Nothing deletes a finished day yet, so empty every table that a daily game leads to.
-  await transaction((db) => db.query("truncate puzzles cascade"));
+  vi.setSystemTime(new Date("2026-07-06T07:59:59Z"));
+  const today = await openGame(guest);
+  expect((await play(gameId, guest, { disagree: 1, situation: mia })).status).toBe(200);
+  vi.setSystemTime(new Date("2026-07-06T08:00:00Z"));
+  expect((await openGame(guest)).gameId).toBe(today.gameId);
   expect((await transaction((db) => db.query("select * from judgments"))).rows).toEqual([]);
   const { reports, answer } = await openReview();
   const { waiting } = await reports();

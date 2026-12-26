@@ -42,5 +42,10 @@ export async function POST(request: NextRequest) {
   if (!guest) return refuse(400, "Allow cookies and refresh the puzzle before submitting.");
   const result = await playGame(guest, readNetwork(request.headers), input.data);
   if ("error" in result) return refuse(result.status, result.error);
-  return NextResponse.json(result.data, { headers: { "Cache-Control": "private, no-store" } });
+  const headers = new Headers({ "Cache-Control": "private, no-store" });
+  // A newly scored try can still arrive late in transit. A replay has no new score.
+  if (("scored" in result || "lateScore" in result.data) && "submissionId" in input.data) {
+    headers.set("X-Submission-Id", input.data.submissionId);
+  }
+  return NextResponse.json(result.data, { headers });
 }
