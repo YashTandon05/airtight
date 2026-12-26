@@ -11,8 +11,8 @@ Each item belongs to the numbered first-build tickets below. When completing tho
   - Verified on 2026-12-25 from an anonymous clone of commit `3b5e022`: the demo, `npm test` and `npm run test:build` all worked without credentials or the private puzzle.
 - [x] **03–05** Show one submission from browser to server to Postgres in a small diagram. Explain why a delivery retry, deliberate repeat and second guest produce different histories. Link the tests that prove it.
   - Follow [one submission and its retries](#saving-a-try) through to [finishing and revealing cases](#finishing-and-revealing-cases). The [submission tests](../app/api/tries/route.test.ts) check separate histories and judgment reuse. The [production checks](../tests/build.test.ts) cover concurrent deliveries, a lost final reply and refresh. The [browser tests](../tests/browser.test.ts) lose a reply in Chrome and recover its score.
-- [ ] **08–10** Run offline tests and typechecking in CI without production secrets. Link a passing run showing the three-cent race, uncertain billing, incomplete verdicts and a late score across Pacific midnight.
-  - Reproduce [the three-cent race and uncertain billing](#holding-the-20-cap), [incomplete verdicts](#when-judging-fails) and [a late score](#crossing-pacific-midnight) with [the local checks](../README.md#checks). Still needed is a link to a passing run of [the CI workflow](../.github/workflows/check.yml) that includes all four.
+- [x] **08–10** Run offline tests and typechecking in CI without production secrets. Link a passing run showing the three-cent race, uncertain billing, incomplete verdicts and a late score across Pacific midnight.
+  - [CI passed on the ticket 10 merge `e73b6d9`](https://github.com/YashTandon05/airtight/actions/runs/51951237414). The [workflow at that commit](https://github.com/YashTandon05/airtight/blob/e73b6d997479976d2a2ecfd26702973f26aa3ce0/.github/workflows/check.yml) ran typechecking, the offline suite, PostgreSQL 17 and the lock checks. Reproduce [the three-cent race and uncertain billing](#holding-the-20-cap), [incomplete verdicts](#when-judging-fails) and [a late score](#crossing-pacific-midnight) with [the local checks](../README.md#checks).
 
 ### Saving a try
 
@@ -30,8 +30,7 @@ sequenceDiagram
     S->>S: Have the judge read it, with no transaction open
     S->>P: Save the ten verdicts as the judgment
     S->>P: Lock and check the tries again, then link the judgment to A in one try
-    P-->>S: Commit the score
-    S->>P: Give up the claim
+    P-->>S: Commit the score and release the claim together
     S--xB: Lost reply
     B->>S: Retry A with the same wording and cookie
     S->>P: Find A in this guest's history for today's game
@@ -122,6 +121,8 @@ Racing two tabs for the last try on PostgreSQL 17 exposed a bug that the embedde
 ### Crossing Pacific midnight
 
 The [judging tests](../app/api/tries/judging.test.ts) accept a third rule at 11:59:59 p.m. Pacific after scores of 7 and 9. At 12:00:02 a.m. the player sees **8/10** once. The response leaves out the earlier scores, words and all ten cases. Replaying the submission gets an expiry error. A refresh shows three new tries. A submission still waiting to reserve money at midnight stops without a charge.
+
+One PostgreSQL test holds the claim open across midnight. Saving the third try and releasing the claim used to take two transactions. In between, a report could preserve a verdict the player never saw. Both changes now commit together. While the claim waits, the player can still report a miss shown on the second try. Only that report survives cleanup.
 
 The [Chrome tests](../tests/browser.test.ts) delay a reply in transit, replay a late score in a different browser and restore a tab from memory. The [reporting tests](../app/api/tries/reporting.test.ts) send a report from yesterday’s open page at 12:59:59 a.m. and start cleanup one second later. A reviewer can still check that verdict.
 
