@@ -17,12 +17,13 @@ export function verdictsFor(rule: string) {
 }
 
 /**
- * Starts with a full ledger and no games, and puts a simulated provider behind
- * a paid judge. No network, key or charge. Without padding, a longer rule reserves more.
+ * A paid judge with a simulated provider. No network, key or charge.
+ * Without padding, a longer rule reserves more.
  */
 export async function simulateJudge({ padded = true } = {}) {
   await transaction(async (db) => {
-    await db.query("truncate daily_games, ledger, paid_calls, daily_calls cascade");
+    // Reports and daily totals survive game deletion. Each test starts without either.
+    await db.query("truncate daily_games, ledger, paid_calls, daily_calls, daily_totals, reports cascade");
     await db.query("insert into ledger default values");
   });
   const simulated = {
