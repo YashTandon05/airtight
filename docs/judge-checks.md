@@ -35,9 +35,9 @@ Each fresh reading goes through the spending guard under testing. The rehearsal 
 
 ### How to read the counts
 
-- Human agreement counts every attempted reading against one reference per case. An invalid reading earns zero matches and stays in the denominator. A complete judgment needs all ten matches.
+- Human agreement counts every attempted reading against one reference per case. An invalid reading earns zero matches and stays in the denominator. Whole-judgment agreement requires all ten verdicts to match the references.
 - Repeatability counts each case once per rule with at least two readings. Every reading must agree. An invalid reading prevents the rule from earning repeatability credit. Changed case IDs require complete readings.
-- Paraphrases marked equivalent are compared within the same run number. Incomplete pairs are counted separately. A verdict change can leave the score unchanged.
+- Paraphrases marked equivalent are compared within the same run number. Each pair needs two distinct rules and one decision about their meaning. If either reading is invalid, the comparison is counted separately. A verdict change can leave the score unchanged.
 - A refused call stops the run and preserves earlier results. Unconfirmed charges stay separate from the sum of settled bills.
 
 ## What to measure

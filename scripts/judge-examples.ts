@@ -4,13 +4,14 @@ import { paidJudge } from "../src/server/judge.ts";
 import type { PaidRequest } from "../src/server/spending.ts";
 
 const ids = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
-function cases(banned: string[]): SealedCase[] {
+
+export function numberedCases(...banned: string[]): SealedCase[] {
   return ids.map((id) => ({
     id, situation: `Numbered case ${id} (arithmetic only)`, target: banned.includes(id) ? "banned" : "allowed",
   }));
 }
 
-function answer(...banned: string[]) {
+export function answer(...banned: string[]) {
   return {
     verdicts: ids.map((caseId) => ({
       caseId, verdict: banned.includes(caseId) ? "banned" : "allowed", reason: `Synthetic reading of case ${caseId}`,
@@ -60,7 +61,7 @@ const examples = [
 
 /** These public fixtures have no connection to the sealed puzzle or private human readings. */
 export async function rehearse() {
-  const puzzle = { setting: "Worked example", bannedForms: [], cases: cases(["2", "4", "6", "8", "10"]) };
+  const puzzle = { setting: "Worked example", bannedForms: [], cases: numberedCases("2", "4", "6", "8", "10") };
   const rules = [{ id: "example", rule: "Take one seat." }];
   const a = answer("2", "4", "6", "8", "9");
   const b = answer("2", "4", "6", "7", "10");
@@ -69,9 +70,9 @@ export async function rehearse() {
 
   // The library walkthrough gives inferred targets and a reading, but no case descriptions.
   const library = await evaluate(replay(answer("6", "7", "10")),
-    { setting: "Library", bannedForms: [], cases: cases(["2", "3", "4", "6", "9"]) },
+    { setting: "Library", bannedForms: [], cases: numberedCases("2", "3", "4", "6", "9") },
     [{ id: "library", rule: "Student on seat: mocks, lectures, make notes, atleast 50mins per 60" }], 1, {
-      verdicts: ids.map((caseId) => ({
+      verdicts: ids.toReversed().map((caseId) => ({
         ruleId: "library", caseId, verdict: ["6", "7", "10"].includes(caseId) ? "banned" : "allowed",
       })),
       pairs: [],

@@ -9,19 +9,28 @@ beforeAll(async () => {
   report = await rehearse();
 });
 
-test("the public report keeps both worked examples, the faulty reply and simulated costs out of measured evidence", async () => {
-  expect(report.source).toBe("synthetic");
+test("the two 8/10 judgments agree only on cases 1–6, even when the second arrives backwards", () => {
   expect(report.repeat.readings).toMatchObject([{ score: 8 }, { score: 8 }]);
-  expect(report.repeat.repeatability).toMatchObject({
-    cases: { matches: 6, total: 10 }, changes: [{ caseIds: ["7", "8", "9", "10"] }],
+  expect(report.repeat.repeatability).toEqual({
+    cases: { matches: 6, total: 10 }, rules: { matches: 0, total: 1 },
+    changes: [{ ruleId: "example", caseIds: ["7", "8", "9", "10"] }],
   });
   expect(report.repeat.human).toBeUndefined();
+});
+
+test("the library rule scores 4/10 and agrees with all ten reference verdicts", () => {
   expect(report.library.readings).toMatchObject([{ score: 4 }]);
-  expect(report.library.human).toMatchObject({
-    cases: { matches: 10, total: 10 }, judgments: { matches: 1, total: 1 },
+  expect(report.library.human).toEqual({
+    cases: { matches: 10, total: 10 }, judgments: { matches: 1, total: 1 }, differences: [],
   });
+  expect(report.library.repeatability.rules.total).toBe(0);
+});
+
+test("the rehearsal labels its results and bills even the invalid reading to simulated testing", async () => {
+  expect(report.source).toBe("synthetic");
   expect(report.incomplete).toMatchObject({ invalid: 1, readings: [{ status: "invalid" }] });
   expect(report.incomplete.charged).toBeGreaterThan(0);
+  expect(await budgetLeft("testing")).toBe(4_980_000);
   expect(await budgetLeft("play")).toBe(15_000_000);
 });
 

@@ -1,6 +1,6 @@
 import type { Puzzle } from "../game/puzzle.ts";
 import { checkRule } from "../game/rule.ts";
-import { answerSchema, scoreAnswer, type Verdict } from "../game/score.ts";
+import { scoreWithVerdicts, type Verdict } from "../game/score.ts";
 import type { FreshJudge } from "../server/judge.ts";
 import type { Readings } from "./readings.ts";
 
@@ -16,11 +16,22 @@ type Reading = {
   | { status: "invalid" }
 );
 
-/** Run the judge again for every reading. Only code on this side of the call sees targets. */
-export async function evaluate(judge: FreshJudge, pack: Pack, rules: Rule[], runs: number, references?: References) {
+/** Reject an ambiguous comparison before dispatching even the first reading. */
+function checkInputs(pack: Pack, rules: Rule[], runs: number, references?: References) {
+  if (!Number.isSafeInteger(runs) || runs < 1) throw new Error("Expected a positive, whole run count");
   const caseIds = pack.cases.map(({ id }) => id);
   if (caseIds.length !== 10 || new Set(caseIds).size !== 10) throw new Error("Expected ten distinct cases");
-  if (new Set(rules.map(({ id }) => id)).size !== rules.length) throw new Error("Repeated rule ID");
+  const ruleIds = new Set(rules.map(({ id }) => id));
+  if (ruleIds.size !== rules.length) throw new Error("Repeated rule ID");
+  if (new Set(rules.map(({ rule }) => rule)).size !== rules.length) throw new Error("Repeated rule wording");
+  const pairs = new Set<string>();
+  for (const { ruleIds: [a, b] } of references?.pairs ?? []) {
+    const key = JSON.stringify([a, b].sort());
+    if (a === b || !ruleIds.has(a) || !ruleIds.has(b) || pairs.has(key)) {
+      throw new Error("Expected a single decision per pair of distinct rules");
+    }
+    pairs.add(key);
+  }
   for (const { id, rule } of rules) {
     const { problem } = checkRule(rule, pack.bannedForms);
     if (problem) throw new Error(`Rule ${id} breaks the puzzle limits. ${problem}`);
@@ -31,6 +42,12 @@ export async function evaluate(judge: FreshJudge, pack: Pack, rules: Rule[], run
       }
     }
   }
+  return caseIds;
+}
+
+/** Run the judge again for every reading. Only code on this side of the call sees targets. */
+export async function evaluate(judge: FreshJudge, pack: Pack, rules: Rule[], runs: number, references?: References) {
+  const caseIds = checkInputs(pack, rules, runs, references);
   const readings: Reading[] = [];
   let stopped: { ruleId: string; run: number; reason: string } | undefined;
   checks: for (const { id, rule } of rules) {
@@ -45,16 +62,14 @@ export async function evaluate(judge: FreshJudge, pack: Pack, rules: Rule[], run
         ruleId: id, run, elapsedMs: performance.now() - start,
         charged: result.status === "settled" ? result.charged : null,
       };
-      const answer = result.reply?.answer;
-      const score = scoreAnswer(pack.cases, answer);
-      if (score.status === "rejected") {
+      const score = scoreWithVerdicts(pack.cases, result.reply?.answer);
+      if ("problem" in score) {
         readings.push({ ...attempt, status: "invalid" });
         continue;
       }
-      const { verdicts } = answerSchema.parse(answer);
       readings.push({
-        ...attempt, status: "scored", score: score.score,
-        verdicts: Object.fromEntries(verdicts.map(({ caseId, verdict }) => [caseId, verdict])),
+        ...attempt, status: "scored", score: score.feedback.score,
+        verdicts: Object.fromEntries(score.verdicts.map(({ caseId, verdict }) => [caseId, verdict])),
       });
     }
   }

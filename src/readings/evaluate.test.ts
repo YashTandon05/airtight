@@ -1,64 +1,28 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { beforeEach, expect, test } from "vitest";
+import { answer, numberedCases } from "../../scripts/judge-examples.ts";
 import { simulateJudge, usage } from "../../tests/simulated-judge.ts";
-import type { SealedCase } from "../game/score.ts";
 import { paidJudge } from "../server/judge.ts";
 import { evaluate } from "./evaluate.ts";
+import type { Readings } from "./readings.ts";
 
-const ids = ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"];
-const cases: SealedCase[] = ids.map((id) => ({
-  id, situation: `Action ${id}`, target: ["2", "4", "6", "8", "10"].includes(id) ? "banned" : "allowed",
-}));
+const cases = numberedCases("2", "4", "6", "8", "10");
+const ids = cases.map(({ id }) => id);
 const puzzle = { setting: "A study room", cases, bannedForms: ["reserve"] };
 const rules = [{ id: "time", rule: "Leave after 30 minutes." }];
 
-function answer(...banned: string[]) {
-  return {
-    verdicts: ids.map((caseId) => ({
-      caseId, verdict: banned.includes(caseId) ? "banned" : "allowed", reason: `Reading of case ${caseId}`,
-    })),
-  };
+function allowAll(rules: { id: string }[]) {
+  return rules.flatMap(({ id }) => ids.map((caseId) => ({ ruleId: id, caseId, verdict: "allowed" as const })));
 }
 
 let judge: Awaited<ReturnType<typeof simulateJudge>>;
 beforeEach(async () => void (judge = await simulateJudge()));
 
-test("the two 8/10 judgments agree only on cases 1–6, even if the second arrives backwards", async () => {
-  const a = answer("2", "4", "6", "8", "9");
-  const b = answer("2", "4", "6", "7", "10");
-  b.verdicts.reverse();
-  const replies = [a, b];
-  judge.reply = () => ({ answer: replies.shift(), usage });
-
-  const report = await evaluate(judge, puzzle, rules, 2);
-  expect(report.readings).toMatchObject([{ score: 8 }, { score: 8 }]);
-  expect(report.repeatability).toEqual({
-    cases: { matches: 6, total: 10 },
-    rules: { matches: 0, total: 1 },
-    changes: [{ ruleId: "time", caseIds: ["7", "8", "9", "10"] }],
-  });
-});
-
-test("the library rule scores 4/10 and agrees with all ten reference verdicts", async () => {
-  const library = {
-    setting: "Library arithmetic only",
-    bannedForms: [],
-    cases: cases.map(({ id, situation }): SealedCase => ({
-      id, situation, target: ["2", "3", "4", "6", "9"].includes(id) ? "banned" : "allowed",
-    })),
-  };
-  const reference = ids.toReversed().map((caseId) => ({
-    ruleId: "library", caseId, verdict: ["6", "7", "10"].includes(caseId) ? "banned" as const : "allowed" as const,
-  }));
-  judge.reply = () => ({ answer: answer("6", "7", "10"), usage });
-  const report = await evaluate(judge, library, [
-    { id: "library", rule: "Student on seat: mocks, lectures, make notes, atleast 50mins per 60" },
-  ], 1, { verdicts: reference, pairs: [] });
-  expect(report.readings).toMatchObject([{ score: 4 }]);
-  expect(report.human).toEqual({
-    cases: { matches: 10, total: 10 }, judgments: { matches: 1, total: 1 }, differences: [],
-  });
-  expect(report.repeatability.rules.total).toBe(0);
+test("reject a missing or fractional run count before making any calls", async () => {
+  for (const runs of [0, -1, NaN, Infinity, 1.5]) {
+    await expect(evaluate(judge, puzzle, rules, runs)).rejects.toThrow(/run count/i);
+  }
+  expect(judge.sent).toEqual([]);
 });
 
 test("an incomplete reading costs time and money but earns no score, matches or repeatability credit", async () => {
@@ -69,8 +33,7 @@ test("an incomplete reading costs time and money but earns no score, matches or 
     await sleep(15);
     return { answer: replies.shift(), usage };
   };
-  const verdicts = ids.map((caseId) => ({ ruleId: "time", caseId, verdict: "allowed" as const }));
-  const report = await evaluate(judge, puzzle, rules, 3, { verdicts, pairs: [] });
+  const report = await evaluate(judge, puzzle, rules, 3, { verdicts: allowAll(rules), pairs: [] });
   expect(report.readings[1]).toMatchObject({ status: "invalid", run: 2, charged: 15_000 });
   expect(report.readings[1]).not.toHaveProperty("score");
   expect(report.readings[1].elapsedMs).toBeGreaterThanOrEqual(10);
@@ -89,11 +52,8 @@ test("compare verified paraphrases within each run, including different verdicts
   ];
   const half = [answer("1", "2"), answer("2")];
   judge.reply = (rule) => ({ answer: rule === variants[1].rule ? half.shift() : answer(), usage });
-  const verdicts = variants.flatMap(({ id }) => ids.map((caseId) => ({
-    ruleId: id, caseId, verdict: "allowed" as const,
-  })));
   const report = await evaluate(judge, puzzle, variants, 2, {
-    verdicts,
+    verdicts: allowAll(variants),
     pairs: [
       { ruleIds: ["time", "half"], sameMeaning: true },
       { ruleIds: ["time", "other"], sameMeaning: false },
@@ -138,11 +98,29 @@ test("check the whole batch against the play limits before paying for the first 
 });
 
 test("an ambiguous rule, case or reference ID cannot count as a comparison", async () => {
-  const verdicts = ids.map((caseId) => ({ ruleId: "time", caseId, verdict: "allowed" as const }));
+  const verdicts = allowAll(rules);
   await expect(evaluate(judge, puzzle, [...rules, { id: "time", rule: "Stand." }], 1)).rejects.toThrow(/rule/i);
   await expect(evaluate(judge, { ...puzzle, cases: [...cases.slice(1), cases[1]] }, rules, 1)).rejects.toThrow(/case/i);
   for (const incomplete of [verdicts.slice(1), [...verdicts, verdicts[0]], [...verdicts.slice(1), verdicts[1]]]) {
     await expect(evaluate(judge, puzzle, rules, 1, { verdicts: incomplete, pairs: [] })).rejects.toThrow(/reference/i);
   }
+  expect(judge.sent).toEqual([]);
+});
+
+test("a paraphrase needs one decision about two distinct wordings before the judge reads either", async () => {
+  const variants = [...rules, { id: "half", rule: "Leave after half an hour." }];
+  const verdicts = allowAll(variants);
+  const pair: Readings["pairs"][number] = { ruleIds: ["time", "half"], sameMeaning: true };
+  const ambiguous: Readings["pairs"][] = [
+    [{ ruleIds: ["time", "time"], sameMeaning: true }],
+    [{ ruleIds: ["time", "missing"], sameMeaning: true }],
+    [pair, { ruleIds: ["half", "time"], sameMeaning: true }],
+    [pair, { ruleIds: ["time", "half"], sameMeaning: false }],
+  ];
+  for (const pairs of ambiguous) {
+    await expect(evaluate(judge, puzzle, variants, 1, { verdicts, pairs })).rejects.toThrow(/pair/i);
+  }
+  variants[1].rule = variants[0].rule;
+  await expect(evaluate(judge, puzzle, variants, 1, { verdicts, pairs: [pair] })).rejects.toThrow(/wording/i);
   expect(judge.sent).toEqual([]);
 });

@@ -24,11 +24,16 @@ export type Scored = ScoreFeedback & { status: "scored" };
 
 export type Rejected = { status: "rejected"; problem: string };
 
-/**
- * Scores a judge's raw answer against the targets. Anything short of exactly
- * one valid verdict per case is rejected, so it can never become a score.
- */
+/** Play only gets the score and the feedback a player can see while revising. */
 export function scoreAnswer(cases: SealedCase[], answer: unknown): Scored | Rejected {
+  const result = scoreWithVerdicts(cases, answer);
+  return "feedback" in result ? result.feedback : result;
+}
+
+/** Keep the validated verdicts for evaluation. Anything short of one per case is rejected. */
+export function scoreWithVerdicts(
+  cases: SealedCase[], answer: unknown,
+): { feedback: Scored; verdicts: CaseVerdict[] } | Rejected {
   const parsed = answerSchema.safeParse(answer);
   if (!parsed.success) return rejected(z.prettifyError(parsed.error));
 
@@ -49,7 +54,7 @@ export function scoreAnswer(cases: SealedCase[], answer: unknown): Scored | Reje
     else if (verdict === "allowed") result.allowedInError ??= { situation, reason };
     else result.bannedInError ??= { situation, reason };
   }
-  return result;
+  return { feedback: result, verdicts: parsed.data.verdicts };
 }
 
 function rejected(problem: string): Rejected {
