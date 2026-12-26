@@ -12,7 +12,7 @@ Each item belongs to the numbered first-build tickets below. When completing tho
 - [x] **03–05** Show one submission from browser to server to Postgres in a small diagram. Explain why a delivery retry, deliberate repeat and second guest produce different histories. Link the tests that prove it.
   - Follow [one submission and its retries](#saving-a-try) through to [finishing and revealing cases](#finishing-and-revealing-cases). The [submission tests](../app/api/tries/route.test.ts) check separate histories and judgment reuse. The [production checks](../tests/build.test.ts) cover concurrent deliveries, a lost final reply and refresh. The [browser tests](../tests/browser.test.ts) lose a reply in Chrome and recover its score.
 - [ ] **08–10** Run offline tests and typechecking in CI without production secrets. Link a passing run showing the three-cent race, uncertain billing, incomplete verdicts and a late score across Pacific midnight.
-  - Reproduce [the three-cent race and uncertain billing](#holding-the-20-cap), [incomplete verdicts](#when-judging-fails) and [a late score](#crossing-pacific-midnight) with [the local checks](../README.md#checks). Still needed is a link to a passing [CI run](../.github/workflows/check.yml) that includes all four.
+  - Reproduce [the three-cent race and uncertain billing](#holding-the-20-cap), [incomplete verdicts](#when-judging-fails) and [a late score](#crossing-pacific-midnight) with [the local checks](../README.md#checks). Still needed is a link to a passing run of [the CI workflow](../.github/workflows/check.yml) that includes all four.
 
 ### Saving a try
 
