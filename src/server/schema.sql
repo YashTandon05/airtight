@@ -71,6 +71,9 @@ create table if not exists scored_tries (
   banned_in_error jsonb
 );
 
+-- The situations this player has already reported. Nothing else shows who sent a report, so it must go when the try does.
+alter table scored_tries add column if not exists reported text[] not null default '{}';
+
 -- One row, inserted by hand once for the whole project, opens the ledger. Its
 -- entries are in paid_calls. Without the row no paid call starts, so an empty or
 -- replaced database can't quietly grant another $20.
@@ -99,4 +102,23 @@ create table if not exists daily_calls (
   network text not null,
   calls integer not null,
   primary key (day, network)
+);
+
+-- One verdict a player disagreed with, copied so a reviewer can still check it once the day's game is deleted.
+-- Nothing here leads back to the player. Don't add a guest, game, submission or judgment ID, or a time of day.
+create table if not exists reports (
+  id uuid primary key default gen_random_uuid(),
+  day date not null,
+  puzzle_id text not null,
+  judge_version text not null,
+  setting text not null,
+  rule text not null,
+  case_id text not null,
+  situation text not null,
+  verdict text not null,
+  reason text not null,
+  -- The reviewer's own reading. Until there is one, the report proves nothing about the judge.
+  reference text check (reference in ('allowed', 'banned')),
+  -- Guests who submit the same words share a judgment, so they question the same verdict.
+  unique (day, puzzle_id, judge_version, rule, case_id)
 );

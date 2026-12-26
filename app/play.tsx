@@ -91,7 +91,7 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
     return (
       <section className="play" aria-labelledby="play" ref={result} tabIndex={-1}>
         {friend}
-        <Result history={history} finish={finish}>
+        <Result gameId={gameId} history={history} finish={finish}>
           {!linksExpired && <Share gameId={gameId} history={history} />}
           <div className="reveal" aria-live="polite">
             {example ? (
@@ -171,7 +171,7 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
               <strong className="points">{`${entry.score}/10`}</strong>
               <span>{entry.rule}</span>
             </summary>
-            <Feedback {...entry} />
+            <Feedback {...entry} source={{ gameId, number: index + 1, ...entry }} />
           </details>
         ))}
       </div>

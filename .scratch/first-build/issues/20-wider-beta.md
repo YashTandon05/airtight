@@ -14,3 +14,7 @@
 - [ ] Stay unlisted if the accuracy threshold, visible label or public error evidence is missing. Verify that 388/400 alone cannot authorize promotion. Record readiness without automatically promoting.
 
 **Decisions** · Q4, Q25, Q32–34, Q39 · ADR 5
+
+## Comments
+
+- **From ticket 07.** [`reviewedReports()`](../../../src/reports/reports.ts) lists the confirmed judge errors. Each one holds a player's words and a private case, and neither may be published. Write an original example that causes the same mistake. `npm run check:private` looks for private puzzle text but doesn't know what players wrote, so compare the example with the report yourself before publishing.

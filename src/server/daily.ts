@@ -9,13 +9,13 @@ export type Refusal = { error: string; status: number };
 const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
 export const pacificDay = () => pacific.format(new Date());
 
+const games = `
+  select g.id, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown",
+         extract(epoch from ((g.day + 1)::timestamp at time zone 'America/Los_Angeles'))::float8 * 1000 as "resetAt"
+    from daily_games g join puzzles p on p.id = g.puzzle_id`;
+
 export async function dailyGame(db: Connection, day = pacificDay()): Promise<DailyGame | undefined> {
-  const { rows } = await db.query<DailyGame>(
-    `select g.id, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown",
-            extract(epoch from ((g.day + 1)::timestamp at time zone 'America/Los_Angeles'))::float8 * 1000 as "resetAt"
-       from daily_games g join puzzles p on p.id = g.puzzle_id where g.day = $1`,
-    [day],
-  );
+  const { rows } = await db.query<DailyGame>(`${games} where g.day = $1`, [day]);
   return rows[0];
 }
 
@@ -25,6 +25,12 @@ export const gameEnded: Refusal = { error: "This game has ended. Refresh for tod
 export async function currentGame(gameId: string): Promise<DailyGame | Refusal> {
   const game = await transaction((db) => dailyGame(db));
   return game?.id === gameId ? game : gameEnded;
+}
+
+/** The game a page was opened for, even past midnight, until its tries are deleted. */
+export async function savedGame(gameId: string): Promise<DailyGame | Refusal> {
+  const { rows } = await transaction((db) => db.query<DailyGame>(`${games} where g.id = $1`, [gameId]));
+  return rows[0] ?? gameEnded;
 }
 
 /** Pin one puzzle for the day, even if the first visitors arrive together. */

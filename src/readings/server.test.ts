@@ -89,7 +89,11 @@ test.each(["", "{}", '{"verdicts":[{"ruleId":"r01","caseId":"u01","verdict":"may
 
 test("the home page is HTML", async () => {
   const { get } = await open();
-  expect((await get("/")).headers.get("content-type")).toBe("text/html; charset=utf-8");
+  const home = await get("/");
+  expect(home.headers.get("content-type")).toBe("text/html; charset=utf-8");
+  const html = await home.text();
+  expect(html).toContain("Go by its words, not what you think its writer was after.");
+  expect(html).not.toContain("include");
 });
 
 test("no other file is served", async () => {

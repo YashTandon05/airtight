@@ -3,6 +3,7 @@ import { createServer, type Server } from "node:http";
 import { dirname } from "node:path";
 import { text } from "node:stream/consumers";
 import type { Puzzle } from "../game/puzzle.ts";
+import { localPage } from "./local-page.ts";
 import { decisionsSchema, readingsSchema, type Readings, type RuleSet } from "./readings.ts";
 
 type Options = { puzzle: Puzzle; ruleSet: RuleSet; file: string; reader: string; seenBefore: string };
@@ -40,7 +41,7 @@ export function createReadingServer({ puzzle, ruleSet, file, reader, seenBefore 
   return createServer(async (request, response) => {
     const route = `${request.method} ${request.url}`;
     if (route === "GET /") {
-      response.setHeader("content-type", "text/html; charset=utf-8").end(readFileSync(new URL("sheet.html", import.meta.url)));
+      response.setHeader("content-type", "text/html; charset=utf-8").end(localPage(new URL("sheet.html", import.meta.url)));
     } else if (route === "GET /sheet") {
       response.setHeader("content-type", "application/json").end(JSON.stringify(sheet()));
     } else if (route === "PUT /decisions") {

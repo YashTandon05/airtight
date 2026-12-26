@@ -9,6 +9,12 @@ type Lock = Change & { test: string };
 // does the job, such as the order of two writes, has to be added by hand. Every change stays in memory.
 const locks: Lock[] = [
   {
+    file: "src/reports/reports.ts",
+    from: "         on conflict do nothing",
+    to: "",
+    test: "guests who question the same verdict on the same wording leave one report, even if it's already reviewed",
+  },
+  {
     file: "src/server/daily.ts",
     from: "values ($1, $2) on conflict do nothing",
     to: "values ($1, $2)",

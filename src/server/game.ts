@@ -3,7 +3,8 @@ import { z } from "zod";
 import { bestScore, type Progress, type ScoredTry } from "../game/progress.ts";
 import { checkRule } from "../game/rule.ts";
 import { answerSchema, scoreAnswer } from "../game/score.ts";
-import { currentGame, gameEnded, openToday, type DailyGame, type Refusal } from "./daily.ts";
+import { saveReport } from "../reports/reports.ts";
+import { currentGame, gameEnded, openToday, savedGame, type DailyGame, type Refusal } from "./daily.ts";
 import { demoView } from "./demo.ts";
 import { isOutOfBudget, judgmentOrClaim, letGo, readRule } from "./judge.ts";
 import { transaction, type Connection } from "./postgres.ts";
@@ -14,15 +15,16 @@ export const playRequest = z.union([
   z.strictObject({ gameId: z.uuidv4(), revealExample: z.literal(true) }),
   z.strictObject({ gameId: z.uuidv4(), share: z.union([z.literal("scores"), z.int().min(1).max(3)]) }),
   z.strictObject({ gameId: z.uuidv4(), viewResult: z.uuidv4() }),
+  z.strictObject({ gameId: z.uuidv4(), disagree: z.int().min(1).max(3), situation: z.string() }),
 ]);
 export type PlayRequest = z.infer<typeof playRequest>;
 
-type SavedTry = ScoredTry & { submissionId: string; surrendered: boolean; answer: unknown };
+type SavedTry = Required<ScoredTry> & { submissionId: string; surrendered: boolean; answer: unknown };
 
 async function savedTries(db: Connection, game: DailyGame, guest?: string): Promise<SavedTry[]> {
   if (!guest) return [];
   const { rows } = await db.query<SavedTry>(
-    `select s.id as "submissionId", j.rule, j.answer, t.score,
+    `select s.id as "submissionId", j.rule, j.answer, t.score, t.reported,
             t.allowed_in_error as "allowedInError", t.banned_in_error as "bannedInError",
             g.guest_id is not null as surrendered
        from submissions s join scored_tries t on t.submission_id = s.id
@@ -35,8 +37,8 @@ async function savedTries(db: Connection, game: DailyGame, guest?: string): Prom
 }
 
 function progress(game: DailyGame, rows: SavedTry[]): Progress {
-  const history = rows.map(({ rule, score, allowedInError, bannedInError }) => ({
-    rule, score, allowedInError, bannedInError,
+  const history = rows.map(({ rule, score, allowedInError, bannedInError, reported }) => ({
+    rule, score, allowedInError, bannedInError, reported: reported.length ? reported : undefined,
   }));
   const best = bestScore(history);
   if (history.length < 3 && best !== 10 && !rows[0]?.surrendered) {
@@ -70,13 +72,14 @@ export async function openGame(guest?: string) {
 
 const POLL_MS = 250;
 export type SharedResult = { scores: number[]; includesRule: boolean; rule?: string };
-type Reply = { data: Progress | { rule: string } | { resultId: string } | SharedResult } | Refusal;
+type Reply = { data: Progress | { rule: string } | { resultId: string } | SharedResult | { reported: true } } | Refusal;
 /** A rule without a judgment. It comes with a claim if this request is the one that should have it read. */
 type Unjudged = { unjudged: string; claim?: string };
 
 export async function playGame(guest: string, network: string, action: PlayRequest): Promise<Reply> {
   // Accepting a request settles its date. A reading that ends after midnight still belongs to this game.
-  const game = await currentGame(action.gameId);
+  // A report changes no game and returns nothing about one, so yesterday's page can still send it.
+  const game = await ("disagree" in action ? savedGame : currentGame)(action.gameId);
   if ("error" in game) return game;
   let claim: string | undefined;
   try {
@@ -137,6 +140,7 @@ function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<
       const rule = current.finish && link.included_try ? sender[link.included_try - 1].rule : undefined;
       return { data: { scores, includesRule: link.included_try !== null, rule } };
     }
+    if ("disagree" in action) return saveReport(db, current, tries, action);
     if ("submissionId" in action) {
       const prior = tries.find((entry) => entry.submissionId === action.submissionId);
       if (prior) {

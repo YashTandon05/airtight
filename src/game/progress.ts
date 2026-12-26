@@ -1,6 +1,7 @@
 import type { ScoreFeedback, Verdict } from "./score.ts";
 
-export type ScoredTry = { rule: string } & ScoreFeedback;
+/** `reported` lists the situations whose verdict this player has reported. */
+export type ScoredTry = { rule: string; reported?: string[] } & ScoreFeedback;
 type CaseResult = { situation: string; target: Verdict; verdict: Verdict; reason: string };
 export type Progress = {
   triesLeft: number;

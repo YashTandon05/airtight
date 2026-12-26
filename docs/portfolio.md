@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can share scores and compare rules after both friends finish. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. No live model has judged a rule and no live results have been measured.
+Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can share scores and compare rules after both friends finish. They can send a misread verdict to a reviewer without changing a score. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. No live model has judged a rule and no live results have been measured.
 
 Each item belongs to the numbered first-build tickets below. When completing those tickets, link the public evidence here and check the item only after someone can reproduce or inspect it. Update the project status above and in the README as the build progresses.
 
@@ -64,6 +64,23 @@ The [server](../src/server/game.ts) reads the verdicts from the judgment that ea
 The [link](../app/share.tsx) carries a random ID after `#`. The browser leaves that part out of the page request and asks for the result separately. [Postgres](../src/server/schema.sql) records the daily game, sender and optional try number. The [server](../src/server/game.ts) checks the sender’s best score when creating the link and the recipient’s finish when reading it. Sharing makes no copy of the wording for review.
 
 The [sharing tests](../app/api/tries/sharing.test.ts) give two different rules 9/10, reject the 7/10 rule and check that the friend sees just the chosen wording. They also check a perfect demo, a repeated puzzle and the Pacific reset on both clock changes. On a separate Postgres server, one test holds a link request and a read across midnight. Both return only an expiry error. Ticket 10 still covers deleting expired data.
+
+### Reporting a misread rule
+
+[Report a verdict and review it yourself](../README.md#report-a-misread-rule). Choosing **I disagree** opens a [form](../app/disagree.tsx) that says what will be kept. Only **Send report** sends anything, and it sends a try number and a case. The [server](../src/reports/reports.ts) checks that this guest has seen that verdict, then copies it from the saved judgment. The browser can't choose the wording, and a refusal says nothing about cases the player hasn't seen.
+
+| A report keeps | It leaves out |
+| --- | --- |
+| The rule, the setting and one case | The player's other tries, their score and the goal |
+| The verdict, its reason and the judge's version | Who sent it, which game or try it came from and the time of day |
+
+Friends who submit the same words share a judgment, so they also share a report. Its [row in Postgres](../src/server/schema.sql) points at no other row. Deleting a day's games can't delete it, and nothing in it leads back to a player.
+
+On the [review page](../src/reports/review.html), a person reads the rule before the judge's verdict appears. If they read it differently, that's a judge error. Later evaluation gets only the reviewed reports. The score that was issued stays, along with any shared result. A report gives no permission to publish, so a public example has to be written from scratch.
+
+The [reporting tests](../app/api/tries/reporting.test.ts) try to report verdicts the player hasn't seen, delete the whole day before the review and report from a page left open past midnight. The [review tests](../src/reports/server.test.ts) check that nothing about the judge arrives before an answer. In [Chrome](../tests/browser.test.ts), opening and canceling the form sends no request.
+
+Two problems came up while building this. When Postgres refuses a row, its error quotes the row, so a failed save would have put the player's rule in the server's log. The [connection](../src/server/postgres.ts) now drops those details from every error. Running the review page beside the game also lost a saved row in the embedded database without any error. The second program now refuses to open it, and a [test](../src/server/postgres.test.ts) runs two real programs to check.
 
 ### Holding the $20 cap
 

@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
@@ -10,6 +10,7 @@ import { startSite } from "./site.ts";
 // Playwright gives each step 30 seconds. Waiting longer lets it say which step failed.
 vi.setConfig({ testTimeout: 60_000 });
 const [, seven, nine, , , eight] = practice.examples.map(({ rule }) => rule);
+const [mia, ben] = practice.cases.map(({ situation }) => situation); // The 7/10 rule lets Mia keep an umbrella for good.
 
 let chrome: Browser;
 let site: Awaited<ReturnType<typeof startSite>>;
@@ -200,4 +201,91 @@ test("restoring a suspended result checks the friend's finish again", async () =
   // Chrome can restore a page from memory without reloading it.
   await bea.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
   await bea.getByRole("region", { name: "Friend’s result" }).getByText(nine, { exact: true }).waitFor();
+});
+
+/** Every request that asks the server to do something, from now on. */
+function requests(page: Page) {
+  const sent: unknown[] = [];
+  page.on("request", (request) => void (request.method() === "POST" && sent.push(request.postDataJSON())));
+  return sent;
+}
+
+const reported = (part: Locator) => part.getByText("Reported", { exact: true }).waitFor();
+const disagree = (part: Locator) => part.getByRole("button", { name: /^I disagree/ });
+async function report(page: Page, part: Locator) {
+  await disagree(part).click();
+  await press(page, "Send report");
+  await reported(part);
+}
+
+test("only Send report sends a verdict, and the score, tries and draft stay as they were", async () => {
+  const page = await visit();
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  await editor(page).fill("Take one umbrella.");
+  const sent = requests(page);
+  const miss = page.locator(".history article", { hasText: mia });
+  for (const cancel of [() => press(page, "Cancel"), () => page.keyboard.press("Escape")]) {
+    await disagree(miss).click();
+    await see(page, "Was your rule misread?");
+    await cancel();
+    await page.getByRole("dialog").waitFor({ state: "hidden" });
+  }
+  expect(sent).toEqual([]);
+
+  await report(page, miss);
+  expect(sent).toEqual([{ gameId: expect.any(String), disagree: 1, situation: mia }]);
+  await see(page, "2 tries left");
+  await see(page, "7/10");
+  expect(await editor(page).inputValue()).toBe("Take one umbrella.");
+  await page.reload({ waitUntil: "networkidle" });
+  await reported(miss);
+  expect(await disagree(page.locator(".history")).count()).toBe(1); // The other miss is still theirs to question.
+});
+
+test("a finished page can report a match on the best try and a miss on the last one", async () => {
+  const page = await visit();
+  await submit(page, eight);
+  await see(page, "2 tries left");
+  await submit(page, nine);
+  await see(page, "1 try left");
+  await submit(page, seven);
+  await see(page, "Best score 9/10");
+  const sent = requests(page);
+  const cases = page.locator(".cases li");
+  expect(await disagree(cases).count()).toBe(10);
+  await report(page, cases.filter({ hasText: ben }));
+
+  const last = page.getByRole("list", { name: "Your tries" }).getByRole("listitem").nth(2);
+  await last.getByText("What went wrong").click();
+  await report(page, last.locator("article", { hasText: mia }));
+  expect(sent).toMatchObject([{ disagree: 2, situation: ben }, { disagree: 3, situation: mia }]);
+  await see(page, "Best score 9/10");
+});
+
+test("a report whose reply got lost can be sent again", async () => {
+  const page = await visit();
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  let replies = 0;
+  await page.route("**/api/tries", async (route) => {
+    if (replies++) return route.continue();
+    await route.fetch(); // The server keeps the report, but the reply never arrives.
+    return route.abort();
+  });
+  const miss = page.locator(".history article", { hasText: mia });
+  await disagree(miss).click();
+  await press(page, "Send report");
+  await see(page, "Couldn’t confirm your report. Send it again.");
+  await press(page, "Send report");
+  await reported(miss);
+  expect(replies).toBe(2);
+});
+
+test("the demo has no try to report", async () => {
+  const page = await visit();
+  await press(page, seven);
+  const demo = page.getByRole("region", { name: "Demo" });
+  await demo.getByText(mia).waitFor();
+  expect(await disagree(demo).count()).toBe(0);
 });

@@ -4,33 +4,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Airtight readings</title>
 <style>
-  :root { color-scheme: light dark; --paper: light-dark(#f6f8f9, #14191d); --ink: light-dark(#17242c, #e6edf0); --quiet: light-dark(#4d606b, #a3b4bd); --line: light-dark(#c9d4da, #35434c); --accent: light-dark(#0b6478, #6fcbe0); --tint: light-dark(#e2eff3, #1c2e36); }
-  * { box-sizing: border-box; }
-  body { margin: 0; background: var(--paper); color: var(--ink); font: 1.0625rem/1.5 system-ui, sans-serif; }
-  main { max-width: 44rem; margin: 0 auto; padding: 1.5rem 1.25rem 4rem; }
-  h1 { margin: 0 0 .5rem; font-size: 1.375rem; }
-  p { margin: 0 0 .75rem; }
-  details { margin: 1rem 0; border-block: 1px solid var(--line); padding: .75rem 0; }
-  summary { cursor: pointer; font-weight: 600; }
-  details ul { margin: .5rem 0 0; padding-left: 1.25rem; }
+<!-- include page.css -->
   .bar { position: sticky; top: 0; z-index: 1; margin: 0 -1.25rem; padding: .75rem 1.25rem; background: var(--paper); border-bottom: 1px solid var(--line); }
   .bar p { margin: 0; }
-  .rule { font-size: 1.375rem; font-weight: 600; line-height: 1.35; }
-  .quiet, #status { color: var(--quiet); }
-  #status.failed { color: light-dark(#a3231f, #ff9d97); font-weight: 600; }
-  fieldset { margin: 0; padding: 1rem 0; border: 0; border-bottom: 1px solid var(--line); }
-  legend { float: left; width: 100%; margin-bottom: .5rem; padding: 0; }
-  legend + * { clear: both; }
-  .choices { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem; }
-  .choice { position: relative; padding: .375rem 1rem; border: 1px solid var(--line); border-radius: .5rem; cursor: pointer; }
-  .choice input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-  .choice:has(:checked) { border-color: var(--accent); background: var(--accent); color: var(--paper); font-weight: 600; }
-  .choice:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 2px; }
   .unsure { margin-left: auto; color: var(--quiet); }
   .note { width: 100%; padding: .5rem .75rem; border: 1px solid var(--line); border-radius: .5rem; background: transparent; color: inherit; font: inherit; }
   nav { display: flex; justify-content: space-between; gap: 1rem; margin-top: 1.5rem; }
-  button { padding: .625rem 1.25rem; border: 1px solid var(--accent); border-radius: .5rem; background: transparent; color: inherit; font: inherit; cursor: pointer; }
-  button:disabled { border-color: var(--line); color: var(--quiet); cursor: default; }
   .same { margin: .25rem 0; font-weight: 600; }
 </style>
 <main>
@@ -39,11 +18,7 @@
   <details id="guide" open>
     <summary>How to decide</summary>
     <ul>
-      <li>Read the rule the way an ordinary stranger would. Go by its words, not what you think its writer was after.</li>
-      <li>If the situation doesn’t show the rule being broken, choose Allowed.</li>
-      <li>If the rule sets something up, such as name labels, assume it was done.</li>
-      <li>If a rule says to ask or check with someone first, that means getting a yes. Going ahead after a no breaks it.</li>
-      <li>Vague words like “fairly” ban nothing. Specific limits next to them still count.</li>
+      <!-- include how-to-decide.html -->
       <li>If you’re torn, pick the closer one and tick Not sure.</li>
     </ul>
   </details>
