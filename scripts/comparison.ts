@@ -16,9 +16,9 @@ type Options = { directory: string; key: string; transport?: typeof fetch };
 
 export async function compareJudges(data: Development, options: Options) {
   const plan = comparisonPlan(data);
-  if (!options.key.trim() || (!options.transport && !process.env.DATABASE_URL)) {
-    throw new Error("Set OPENAI_API_KEY and the shared DATABASE_URL");
-  }
+  const judges = plan.models.map(({ model, price }) => ({
+    model, price, judge: openAIJudge(model, options.key, options.transport, plan.holdout),
+  }));
   if (await budgetLeft("testing") < plan.development + plan.holdout) {
     throw new Error("No open ledger or too little testing budget for the comparison and holdout");
   }
@@ -39,8 +39,7 @@ export async function compareJudges(data: Development, options: Options) {
   save("plan.json", run);
   writeFileSync(file("readings.jsonl"), "", { flag: "wx", mode: 0o600 });
   const models = [];
-  for (const { model, price } of plan.models) {
-    const judge = openAIJudge(model, options.key, options.transport, plan.holdout);
+  for (const { model, price, judge } of judges) {
     const result = await evaluate(judge, puzzle, ruleSet.rules, runs, readings, {
       stopOnUnconfirmed: true,
       record: (reading) => appendFileSync(file("readings.jsonl"), JSON.stringify({ model, ...reading }) + "\n"),
@@ -109,15 +108,17 @@ export function comparisonSummary(report: Awaited<ReturnType<typeof compareJudge
     const { model, human, original, unaffected, readings, repeatability, paraphrases } = result;
     const times = readings.map((r) => r.elapsedMs).sort((a, b) => a - b);
     const percentile = (p: number) => Math.round(times[Math.ceil(times.length * p) - 1]);
-    const different = human!.differences.reduce((n, d) => n + d.caseIds.length, 0);
+    if (!human || !paraphrases) throw new Error("Expected a comparison against human references");
+    const different = human.differences.reduce((n, d) => n + d.caseIds.length, 0);
+    const changes = paraphrases.changes.reduce((n, d) => n + d.caseIds.length, 0);
     lines.push(
       "", `${model} · ${readings.length} attempts, ${result.invalid} invalid or missing`,
-      `  Revised references    ${matches(human!)}, ${different} different verdicts`,
+      `  Revised references    ${matches(human)}, ${different} different verdicts`,
       `  Original references   ${matches(original)}`,
       `  Unaffected rules      ${matches(unaffected)}`,
       `  Repeatability         ${fraction(repeatability.cases)} cases, ${fraction(repeatability.rules)} rules`,
-      `  Paraphrases           ${paraphrases!.changes.length}/${paraphrases!.compared} changed verdicts, ` +
-        `${paraphrases!.scoreChanges} changed scores, ${paraphrases!.skipped} skipped`,
+      `  Paraphrases           ${paraphrases.changes.length}/${paraphrases.compared} pairs differed, ` +
+        `${changes}/${10 * paraphrases.compared} verdicts changed, ${paraphrases.scoreChanges} scores changed, ${paraphrases.skipped} skipped`,
       `  Ledger                ${dollars(result.charged)} settled, ${result.unconfirmed} unconfirmed`,
     );
     if (result.tokenCost !== null) lines.push(`  Token cost            ${dollars(result.tokenCost)}`);

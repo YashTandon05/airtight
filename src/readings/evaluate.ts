@@ -2,7 +2,7 @@ import type { Puzzle } from "../game/puzzle.ts";
 import { checkRule } from "../game/rule.ts";
 import { scoreWithVerdicts, type Verdict } from "../game/score.ts";
 import type { FreshJudge } from "../server/judge.ts";
-import type { Usage } from "../server/spending.ts";
+import { isKnownUsage, type Usage } from "../server/spending.ts";
 import type { Readings } from "./readings.ts";
 
 type Pack = Pick<Puzzle, "setting" | "cases" | "bannedForms">;
@@ -71,7 +71,7 @@ export async function evaluate(
         charged: result.status === "settled" ? result.charged : null,
         callId: result.status === "unconfirmed" ? result.callId : undefined,
         httpStatus: result.reply?.httpStatus,
-        usage: result.status === "settled" ? result.reply.usage : undefined,
+        usage: isKnownUsage(result.reply?.usage) ? result.reply.usage : undefined,
         servedModel: result.reply?.servedModel,
       };
       const score = scoreWithVerdicts(pack.cases, result.reply?.answer);
@@ -85,6 +85,10 @@ export async function evaluate(
         });
       }
       options.record?.(readings.at(-1)!);
+      if (result.status === "settled" && result.exceededBound) {
+        stopped = { ruleId: id, run, reason: "token bound exceeded" };
+        break checks;
+      }
       if (result.status === "unconfirmed" && options.stopOnUnconfirmed) {
         stopped = { ruleId: id, run, reason: "unconfirmed charge" };
         break checks;

@@ -58,14 +58,14 @@ const LONGEST_RULE = "\u{20000}".repeat(MAX_CHARACTERS);
 export function paidJudge(
   provider: Provider<Reply>,
   prepare: (input: JudgeInput) => PaidRequest,
-  keepForLater = 0,
+  holdoutMicrodollars = 0,
 ): Judge & FreshJudge {
   const request = (pack: Cases, rule: string) => prepare(judgeInput(pack, rule));
   const outOfBudget = ({ pack }: DailyGame) =>
     isSpent("play", provider.prices, request(pack, LONGEST_RULE));
   return {
     outOfBudget,
-    fresh: (pack, rule) => dispatch({ allowance: "testing", keepForLater }, provider, request(pack, rule)),
+    fresh: (pack, rule) => dispatch({ allowance: "testing", holdoutMicrodollars }, provider, request(pack, rule)),
     async read(game, rule, network) {
       // Holds for every rule or none, so a short one can't be read after the demo has given the puzzle away.
       if (await outOfBudget(game)) {

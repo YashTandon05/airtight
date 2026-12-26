@@ -77,6 +77,7 @@ test.each([
   { usage: { ...usage, input_tokens_details: { cache_write_tokens: 800 } } },
   { usage, service_tier: "priority" },
   { usage, model: "other-model" },
+  { usage, model: "gpt-6-luna-unpriced" },
 ])("an uncertain bill holds the reservation without another attempt", async (fields) => {
   let attempts = 0;
   const judge = openAIJudge("gpt-6-luna", "test-key", async () => {

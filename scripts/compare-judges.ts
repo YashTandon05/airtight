@@ -2,6 +2,7 @@ import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { readingsSchema } from "../src/readings/readings.ts";
 import { PRIVATE_FOLDER } from "../src/server/load-puzzle.ts";
+import { checkOpenAIAccess } from "../src/server/openai.ts";
 import { compareJudges, comparisonPlan, comparisonSummary, dollars } from "./comparison.ts";
 import { loadReadingInputs, readJson, READINGS_FOLDER } from "./readings-files.ts";
 
@@ -30,9 +31,7 @@ async function main(args: string[]) {
   const env = join(PRIVATE_FOLDER, "..", ".env.local");
   if (existsSync(env)) process.loadEnvFile(env);
   const key = process.env.OPENAI_API_KEY;
-  if (!key || !process.env.DATABASE_URL) {
-    throw new Error("Set OPENAI_API_KEY and DATABASE_URL for the shared ledger. No calls made.");
-  }
+  checkOpenAIAccess(key);
   const folder = join(PRIVATE_FOLDER, "comparisons");
   mkdirSync(folder, { recursive: true, mode: 0o700 });
   const directory = mkdtempSync(join(folder, new Date().toISOString().replaceAll(":", "-") + "-"));

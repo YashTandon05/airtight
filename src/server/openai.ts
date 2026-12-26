@@ -48,15 +48,19 @@ const completed = z.object({
   ])),
 });
 
-export function openAIJudge(model: Model, key: string, transport = fetch, keepForLater = 0) {
-  if (!key.trim()) throw new Error("Missing OPENAI_API_KEY");
+export function checkOpenAIAccess(key: string | undefined, transport = fetch): asserts key is string {
+  if (!key?.trim()) throw new Error("Missing OPENAI_API_KEY");
   if (transport === fetch && !process.env.DATABASE_URL?.trim()) throw new Error("Missing shared DATABASE_URL");
+}
+
+export function openAIJudge(model: Model, key: string, transport = fetch, holdoutMicrodollars = 0) {
+  checkOpenAIAccess(key, transport);
   return paidJudge({
     prices,
-    async send({ input }) {
+    async send({ input }, callId) {
       const response = await transport("https://api.openai.com/v1/responses", {
         method: "POST", redirect: "error", signal: AbortSignal.timeout(55_000),
-        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}` },
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${key}`, "X-Client-Request-Id": callId },
         body: input,
       });
       const httpStatus = response.status;
@@ -65,7 +69,7 @@ export function openAIJudge(model: Model, key: string, transport = fetch, keepFo
       const details = data?.usage?.input_tokens_details;
       if (details?.cache_write_tokens || details?.cached_tokens ||
           (data?.service_tier && data.service_tier !== "default") ||
-          (data?.model && data.model !== model && !data.model.startsWith(model + "-"))) {
+          (data?.model !== undefined && data.model !== model)) {
         return { httpStatus }; // Different pricing. Leave the reservation for reconciliation.
       }
       const usage = { inputTokens: data?.usage?.input_tokens, outputTokens: data?.usage?.output_tokens };
@@ -79,5 +83,5 @@ export function openAIJudge(model: Model, key: string, transport = fetch, keepFo
         return { usage };
       }
     },
-  }, (input) => prepare(model, input), keepForLater);
+  }, (input) => prepare(model, input), holdoutMicrodollars);
 }

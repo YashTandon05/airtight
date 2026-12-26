@@ -109,7 +109,7 @@ test("both judges read the same ten rules three times, with no extra calls for t
     seen.set(model, inputs);
     const verdicts = data.puzzle.cases.map(({ id, target }) => ({ caseId: id, verdict: target, reason: "Practice." }));
     if (model === "gpt-6-luna" && inputs.length === 5) {
-      verdicts[1].verdict = verdicts[1].verdict === "banned" ? "allowed" : "banned";
+      for (const v of verdicts.slice(0, 2)) v.verdict = v.verdict === "banned" ? "allowed" : "banned";
     }
     if (model === "gpt-6-luna" && inputs.length === 30) verdicts.pop();
     return response(model, { verdicts: verdicts.reverse() });
@@ -125,10 +125,10 @@ test("both judges read the same ten rules three times, with no extra calls for t
     models: [
       {
         model: "gpt-6-luna", invalid: 1, charged: 10_500,
-        human: { cases: { matches: 289, total: 300 }, judgments: { matches: 28, total: 30 } },
-        original: { cases: { matches: 283, total: 300 } },
-        unaffected: { cases: { matches: 229, total: 240 } },
-        repeatability: { cases: { matches: 89, total: 100 }, rules: { matches: 8, total: 10 } },
+        human: { cases: { matches: 288, total: 300 }, judgments: { matches: 28, total: 30 } },
+        original: { cases: { matches: 282, total: 300 } },
+        unaffected: { cases: { matches: 228, total: 240 } },
+        repeatability: { cases: { matches: 88, total: 100 }, rules: { matches: 8, total: 10 } },
         paraphrases: { compared: 3, scoreChanges: 1 },
       },
       {
@@ -143,13 +143,14 @@ test("both judges read the same ten rules three times, with no extra calls for t
   expect(await budgetLeft("play")).toBe(15_000_000);
   const text = comparisonSummary(report);
   expect(text).toContain("Synthetic");
-  expect(text).toContain("289/300 verdicts");
+  expect(text).toContain("288/300 verdicts");
   expect(text).toContain("28/30 whole judgments");
-  expect(text).toContain("1 different verdict");
-  expect(text).toContain("89/100");
-  expect(text).toContain("1/3");
-  expect(text).toContain("283/300");
-  expect(text).toContain("229/240");
+  expect(text).toContain("2 different verdicts");
+  expect(text).toContain("88/100");
+  expect(text).toContain("1/3 pairs");
+  expect(text).toContain("2/30 verdicts changed");
+  expect(text).toContain("282/300");
+  expect(text).toContain("228/240");
   expect(text).toContain("1 invalid");
   expect(text).toMatch(/p95 \d+ ms/);
   expect(text).toContain("$0.220500");
@@ -228,13 +229,13 @@ test("the default command can plan without credentials and never starts the paid
     encoding: "utf8", env: { ...process.env, DATABASE_URL: "unreachable", OPENAI_API_KEY: "test-secret" },
   });
   expect([0, 1]).toContain(run.status);
-  expect(run.stdout + run.stderr).not.toContain("test-secret");
+  expect((run.stdout + run.stderr).includes("test-secret")).toBe(false);
   if (run.status === 0) {
-    expect(run.stdout).toContain("60 calls");
-    expect(run.stdout).toContain("40 holdout");
-    expect(run.stdout).toContain("No calls made");
+    expect(run.stdout.includes("60 calls")).toBe(true);
+    expect(run.stdout.includes("40 holdout")).toBe(true);
+    expect(run.stdout.includes("No calls made")).toBe(true);
   } else {
-    expect(run.stderr).toContain("private development");
+    expect(run.stderr.includes("private development")).toBe(true);
   }
 });
 
@@ -252,4 +253,46 @@ test("report token cost separately from the ledger rounding each charge up", asy
   // Luna costs $0.0003501 per call. The ledger rounds that up to $0.000351.
   expect(report.charged).toBe(220_590);
   expect(comparisonSummary(report)).toContain("$0.220563");
+});
+
+test.each([
+  { input_tokens: 16_501, output_tokens: 20 },
+  { input_tokens: 100, output_tokens: 3_001 },
+])("when usage breaks a token bound, settle the bill and stop the comparison", async (usage) => {
+  const data = examples();
+  let calls = 0;
+  const report = await compareJudges(data, { directory, key: "test", transport: async () => {
+    calls++;
+    const body = await response("gpt-6-luna", data.puzzle.winning.judgment).json();
+    return Response.json({ ...body, usage });
+  } });
+  expect(calls).toBe(1);
+  expect(report).toMatchObject({
+    complete: false, charged: null, models: [{ stopped: { reason: "token bound exceeded" }, unconfirmed: 0 }],
+  });
+  expect(await budgetLeft("testing")).toBeLessThan(5_000_000);
+});
+
+test("a failed settlement preserves provider usage and the same request ID without claiming a charge", async () => {
+  const data = examples();
+  let requestId: string | null = null;
+  // Let the isolated test ledger accept reservations but reject bills.
+  await transaction((db) => db.query("alter table paid_calls add constraint reject_bills check (charged is null)"));
+  try {
+    const report = await compareJudges(data, { directory, key: "test", transport: async (_, init) => {
+      requestId = new Headers(init?.headers).get("X-Client-Request-Id");
+      return response("gpt-6-luna", data.puzzle.winning.judgment);
+    } });
+    expect(requestId).toBeTruthy();
+    expect(report).toMatchObject({
+      charged: null, tokenCost: null, complete: false,
+      models: [{
+        charged: 0, unconfirmed: 1, tokenCost: null,
+        readings: [{ charged: null, callId: requestId, usage: { inputTokens: 1000, outputTokens: 500 } }],
+      }],
+    });
+    expect(await budgetLeft("testing")).toBeLessThan(4_998_500);
+  } finally {
+    await transaction((db) => db.query("alter table paid_calls drop constraint reject_bills"));
+  }
 });

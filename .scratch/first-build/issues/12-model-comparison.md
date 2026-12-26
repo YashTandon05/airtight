@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 Record 100 human readings · 08 Enforce the $20 cap with simulated calls · 11 Rehearse fresh judge checks offline
 
-**Status:** ready-for-agent
+**Status:** ready-for-human
 
 ## Acceptance criteria
 
@@ -25,3 +25,21 @@
 
 - The owner will set up Neon and OpenAI later. No paid calls have run. Keep the [portfolio item](../../../docs/portfolio.md#inspect-the-ai-engineering) open.
 - After setup, verify prices and the shared ledger, run the paid comparison and review the private readings. Record the measured results, consequential errors and decision in the comparison document. One reader knew the goal and demo, and revised nine decisions after feedback. Preserve that limitation.
+
+## Standards
+
+Review of `cb7c2ef` against `29bfaf7` found three issues and two suggestions. All five were addressed.
+
+- The [adapter](../../../src/server/openai.ts) accepted unpriced model names sharing a prefix with the requested model. It now checks the exact returned name.
+- The [command test](../../../scripts/comparison.test.ts) could repeat private command output on failure. It now compares booleans.
+- The [summary](../../../scripts/comparison.ts) labeled changed pairs as changed verdicts. It now counts both.
+- The review also suggested consolidating credential checks and naming the holdout amount’s units. The adapter now shares a single access check, and the guard names the amount in millionths of a dollar.
+
+## Spec
+
+- The live comparison and model decision await setup. The [portfolio standard](../../../docs/decisions.md#portfolio-evidence) needs a second reader to confirm the paraphrases. The first reader’s prior knowledge limits how far the results generalize.
+- A failed settlement lost known usage. The private record now keeps it beside the same request ID sent to OpenAI, with no settled charge.
+- An overrun could allow more calls. The guard now records the reported charge and the comparison stops after an input or output overrun.
+- A paraphrase could change several verdicts at once. A test now changes two verdicts in one pair and checks the counts separately.
+
+Of five standards findings, the most consequential was accepting an unpriced model. Of four spec findings, the outstanding one is the measured evidence and selection.
