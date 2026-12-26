@@ -1,7 +1,54 @@
-import { expect, test } from "vitest";
+import { spawn, type ChildProcess } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { createInterface } from "node:readline";
+import { expect, onTestFinished, test } from "vitest";
 import { transaction } from "./postgres.ts";
 
 test("a transaction inside another fails at once instead of waiting forever", async () => {
   await expect(transaction(() => transaction(async () => "inner"))).rejects.toThrow("Already in a transaction");
   expect(await transaction(async () => "next")).toBe("next");
+});
+
+test("a second program waits its turn for the local database, then finds everything the first one saved", async () => {
+  const folder = mkdtempSync(join(tmpdir(), "airtight-local-"));
+  // Saves a row in the local database at the start, and another for each line it reads.
+  const program = `
+    import { createInterface } from "node:readline";
+    import { transaction } from "./src/server/postgres.ts";
+    const count = () => transaction(async (db) => {
+      await db.query("insert into puzzles values (gen_random_uuid(), '{}')");
+      return (await db.query("select count(*)::int as saved from puzzles")).rows[0].saved;
+    });
+    const attempt = () => count().then((saved) => console.log("saved " + saved), ({ message }) => console.log(message));
+    await attempt();
+    for await (const line of createInterface({ input: process.stdin })) await attempt();
+  `;
+  const programs: ChildProcess[] = [];
+  const start = () => {
+    const child = spawn(process.execPath, ["--input-type=module", "--eval", program], {
+      env: { ...process.env, DATABASE_URL: "", AIRTIGHT_PGDATA: folder }, stdio: ["pipe", "pipe", "inherit"],
+    });
+    programs.push(child);
+    const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+    return { child, says: async () => (await lines.next()).value, again: () => child.stdin.write("\n") };
+  };
+  const stop = async (child: ChildProcess) => void (child.kill() && await once(child, "exit"));
+  onTestFinished(async () => {
+    await Promise.all(programs.map(stop));
+    rmSync(folder, { recursive: true, maxRetries: 20, retryDelay: 100 });
+  });
+
+  const first = start();
+  expect(await first.says()).toBe("saved 1");
+  const second = start();
+  expect(await second.says()).toMatch(/^The local database in .* is open in another program/);
+  first.again();
+  expect(await first.says()).toBe("saved 2");
+
+  await stop(first.child); // Killed, so it had no chance to tidy up.
+  second.again();
+  expect(await second.says()).toBe("saved 3");
 });
