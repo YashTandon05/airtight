@@ -14,9 +14,9 @@ const [, seven, , , , eight] = practice.examples.map(({ rule }) => rule);
 let chrome: Browser;
 let site: Awaited<ReturnType<typeof startSite>>;
 beforeAll(async () => {
-  chrome = await chromium.launch({ channel: "chrome" });
+  chrome = await chromium.launch({ channel: "chrome", timeout: 60_000 }); // Its first start on a fresh CI machine took up to 13 seconds.
   site = await startSite(PRACTICE_PUZZLE);
-}, 60_000);
+}, 90_000);
 afterAll(async () => {
   site?.stop();
   await chrome?.close();
