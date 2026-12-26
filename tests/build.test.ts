@@ -17,9 +17,11 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
   let origin: string;
   let stop: () => void;
   let page: string;
+  let diagnostics = "";
 
   beforeAll(async () => {
-    ({ origin, stop } = await startSite(file));
+    const capture = (text: string) => { diagnostics += text; };
+    ({ origin, stop } = await startSite(file, file === PRACTICE_PUZZLE ? capture : undefined));
     page = await (await fetch(origin)).text();
   }, 30_000);
   afterAll(() => stop?.());
@@ -61,6 +63,18 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     const refresh = async () => (await fetch(origin, { headers: { cookie } })).text();
     return { submit, refresh };
   }
+
+  test.runIf(file === PRACTICE_PUZZLE)("production logs and request traces omit rules and quoted explanations", async () => {
+    const { submit, refresh } = await newBrowser();
+    expect((await submit("Carry a coral hummingbird umbrella.")).status).toBe(422);
+    const scored = await submit(puzzle.examples[1].rule);
+    expect(scored.status).toBe(200);
+    const resumed = await refresh();
+    const markers = ["Never give or sell", "Mia takes only one", "Ana takes two"];
+    expect(markers.every((marker) => resumed.includes(marker))).toBe(true);
+    await expect.poll(() => diagnostics.includes("/api/tries")).toBe(true);
+    expect(["hummingbird", ...markers].some((marker) => diagnostics.includes(marker))).toBe(false);
+  });
 
   test.runIf(file === PRACTICE_PUZZLE)("refresh restores the score and both reasons only for the guest who submitted", async () => {
     const { submit, refresh } = await newBrowser();

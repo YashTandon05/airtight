@@ -1,4 +1,4 @@
-import { pacificDay } from "./daily.ts";
+import { DailyReset, pacificDay, requireActiveGame } from "./daily.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
 // Millionths of a dollar. Neither allowance resets, and only a new decision can raise one.
@@ -39,7 +39,7 @@ export type Provider<Reply extends { usage?: Usage }> = {
   send(request: PaidRequest): Promise<Reply>;
 };
 
-type RefusalReason = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls";
+type RefusalReason = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls" | "game ended";
 export type Outcome<Reply> =
   | { status: "refused"; reason: RefusalReason }
   | { status: "settled"; reply: Reply; charged: number }
@@ -77,6 +77,7 @@ export async function dispatch<Reply extends { usage?: Usage }>(
   provider: Provider<Reply>,
   // Copied on arrival, so what is sent is exactly what was measured.
   { model, input, maxOutputTokens }: PaidRequest,
+  resetAt?: number,
 ): Promise<Outcome<Reply>> {
   const bound = mostItCosts(provider.prices, { model, input, maxOutputTokens });
   if ("reason" in bound) return { status: "refused", ...bound };
@@ -93,7 +94,12 @@ export async function dispatch<Reply extends { usage?: Usage }>(
        values ($1, $2, $3, $4, $5, $6) returning id as "callId"`,
       [payer.allowance, model, price.input, price.output, most, new Date()],
     );
+    // Any of these writes can block. Roll back both the network count and the reservation together.
+    if (resetAt !== undefined) requireActiveGame(resetAt);
     return call;
+  }).catch((error) => {
+    if (error instanceof DailyReset) return { reason: "game ended" as const };
+    throw error;
   });
   if ("reason" in reserved) return { status: "refused", ...reserved };
 
@@ -105,7 +111,9 @@ export async function dispatch<Reply extends { usage?: Usage }>(
     const charged = await recordCharge(callId, reply.usage);
     if (charged === undefined) return { status: "unconfirmed", callId, reply };
     return { status: "settled", reply, charged };
-  } catch (error) {
+  } catch {
+    // Provider exceptions can attach the entire request and response, even inside a nested cause.
+    const error = new Error(reply ? "Could not record the bill" : "Could not confirm the provider's reply");
     return { status: "unconfirmed", callId, reply, error };
   }
 }

@@ -188,6 +188,84 @@ test("a shared rule stays out of previews and the whole result disappears at res
   expect((await bea.content()).includes(practice.winning.rule)).toBe(false);
 });
 
+test("a tab suspended before hydration does not restart the server’s midnight countdown", async () => {
+  const page = await chrome.newPage();
+  await page.addInitScript(() => {
+    const elapsed = performance.now.bind(performance);
+    performance.now = () => elapsed() + 26 * 60 * 60 * 1000;
+  });
+  await page.goto(site.origin, { waitUntil: "networkidle" });
+  expect(await page.getByText("Today’s links have expired. Refresh for the new puzzle.").count()).toBe(1);
+});
+
+test("a full score reply replayed into a new session cannot restore yesterday’s history", async () => {
+  const first = await visit();
+  const reply = first.waitForResponse("**/api/tries");
+  await submit(first, seven);
+  await see(first, "2 tries left");
+  const response = await reply;
+  const saved = { headers: response.headers(), body: await response.body() };
+  const other = await visit();
+  await other.route("**/api/tries", (route) => route.fulfill(saved));
+  await submit(other, eight);
+  await other.getByRole("button", { name: "Scoring…" }).waitFor({ state: "hidden" });
+  expect(await other.locator(".history details").count()).toBe(0);
+  await see(other, "Couldn’t confirm your score. Retry this submission without using an extra try.");
+});
+
+test("a reply delayed in transit across reset shows the last score without unlocking the cases", async () => {
+  const page = await visit();
+  await page.clock.install();
+  await page.reload({ waitUntil: "networkidle" });
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  await submit(page, nine);
+  await see(page, "1 try left");
+  const arrived = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await page.route("**/api/tries", async (route) => {
+    const response = await route.fetch();
+    arrived.resolve();
+    await release.promise;
+    await route.fulfill({ response });
+  });
+  await submit(page, eight);
+  await arrived.promise;
+  await page.clock.fastForward(26 * 60 * 60 * 1000);
+  release.resolve();
+  await see(page, "Yesterday’s score was 8/10.");
+  expect(await page.getByText("Best score 9/10").count()).toBe(0);
+  expect(await page.getByText("Create link").count()).toBe(0);
+});
+
+test("a late score replaces yesterday’s play once and cannot be replayed in another browser", async () => {
+  const page = await visit();
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  let submissionId: string;
+  const late = async (tab: Page) => {
+    await tab.route("**/api/tries", (route) => {
+      submissionId ??= route.request().postDataJSON().submissionId;
+      return route.fulfill({ json: { lateScore: 8 }, headers: { "X-Submission-Id": submissionId } });
+    });
+    await submit(tab, eight);
+  };
+  await late(page);
+  const score = "Yesterday’s score was 8/10.";
+  await see(page, score);
+  expect(await page.locator(".history, .sharing, #rule, .reveal").count()).toBe(0);
+  await page.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })));
+  await page.getByText(score).waitFor({ state: "hidden" });
+  await page.getByRole("link", { name: "Play today’s puzzle" }).click();
+  await editor(page).waitFor();
+  expect(await page.getByText(score).count()).toBe(0);
+
+  const friend = await visit();
+  await late(friend);
+  await see(friend, "Couldn’t confirm your score. Retry this submission without using an extra try.");
+  expect(await friend.getByText(score).count()).toBe(0);
+});
+
 test("restoring a suspended result checks the friend's finish again", async () => {
   const alex = await finishWithTie();
   await choice(alex).selectOption({ label: "Include rule from try 2" });

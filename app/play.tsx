@@ -28,6 +28,9 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
   const [rule, setRule] = useState("");
   const [example, setExample] = useState<string>();
   const [linksExpired, setLinksExpired] = useState(false);
+  const requestStart = useRef(0);
+  const resetAt = useRef(Infinity);
+  const [lateScore, setLateScore] = useState<number | "dismissed">();
   const [pending, setPending] = useState<PlayRequest>();
   const [retryId, setRetryId] = useState<string>();
   const [error, setError] = useState("");
@@ -37,9 +40,23 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
   const { words, characters, banned, problem } = checkRule(rule, bannedForms);
 
   useEffect(() => {
-    const timer = setTimeout(() => setLinksExpired(true), resetInMs);
+    // Start counting at navigation (zero on this clock) or refresh, before waiting for React.
+    resetAt.current = Math.min(resetAt.current, requestStart.current + resetInMs);
+    const timer = setTimeout(() => setLinksExpired(true), resetAt.current - performance.now());
     return () => clearTimeout(timer);
   }, [resetInMs]);
+
+  useEffect(() => {
+    if (typeof lateScore !== "number") return;
+    // A browser can restore this page from memory without asking the server again.
+    const dismiss = () => setLateScore("dismissed");
+    window.addEventListener("pagehide", dismiss);
+    window.addEventListener("pageshow", dismiss);
+    return () => {
+      window.removeEventListener("pagehide", dismiss);
+      window.removeEventListener("pageshow", dismiss);
+    };
+  }, [lateScore]);
 
   useEffect(() => {
     if (finish && !progress.finish) {
@@ -60,15 +77,24 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
     setPending(action);
     setError("");
     try {
-      const { response, data } = await sendPlayRequest(action);
+      const { response, data, newlyScored } = await sendPlayRequest(action);
       if (!response.ok) {
         // A failed retry cannot tell us whether the original delivery scored.
         if ("rule" in action && (response.status === 408 || response.status === 429 || response.status >= 500)) {
           setRetryId(action.submissionId);
         }
         // If the budget is spent, the page has something else to offer.
-        if (response.status === 503) router.refresh();
+        if (response.status === 503) {
+          requestStart.current = performance.now();
+          router.refresh();
+        }
         return setError(data.error);
+      }
+      if ("lateScore" in data) return setLateScore(data.lateScore);
+      // The server sent progress before midnight, but it crossed midnight on the way here.
+      if (performance.now() >= resetAt.current) {
+        if (newlyScored) setLateScore(data.history.at(-1).score);
+        return;
       }
       if ("revealExample" in action) return setExample(data.rule);
       setReply(data);
@@ -84,6 +110,15 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
     } finally {
       setPending(undefined);
     }
+  }
+
+  if (lateScore !== undefined) {
+    return (
+      <div className="notice" role="status">
+        {lateScore !== "dismissed" && <p>Yesterday’s score was {lateScore}/10.</p>}
+        <a href="/">Play today’s puzzle</a>
+      </div>
+    );
   }
 
   const friend = linksExpired

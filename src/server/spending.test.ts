@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { inspect } from "node:util";
 import { beforeEach, expect, test, vi } from "vitest";
 import { transaction } from "./postgres.ts";
 import { budgetLeft, dispatch, settle, type Allowance, type Outcome, type PaidRequest, type Price, type Provider, type Usage } from "./spending.ts";
@@ -156,6 +157,19 @@ test.each(unbilled)("a call that %s keeps its full reservation until its bill is
   expect(await budgetLeft("play")).toBe(14_980_000);
   expect(await settle(call, { inputTokens: 1000, outputTokens: 0 })).toBe(true);
   expect(await budgetLeft("play")).toBe(14_990_000);
+});
+
+test("a provider exception cannot leave the rule, a quote or the explanation in an error trace", async () => {
+  const provider = simulate(async () => {
+    const cause = new Error("The chartreuse clause has no deadline.");
+    throw Object.assign(new Error("Rejected: Carry a marzipan umbrella.", { cause }), {
+      request: { input: "Carry a marzipan umbrella." }, response: { excerpt: "pistachio" },
+    });
+  });
+  const result = await spend("play", 2, provider);
+  expect(result).toMatchObject({ status: "unconfirmed", error: expect.any(Error) });
+  expect(inspect(result, { depth: Infinity, showHidden: true })).not.toMatch(/marzipan|chartreuse|pistachio/);
+  expect(await budgetLeft("play")).toBe(14_980_000);
 });
 
 test("a provider that never answers is given up on after a minute and keeps its full reservation", async () => {

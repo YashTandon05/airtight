@@ -4,12 +4,19 @@ import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
+import { inspect } from "node:util";
 import { expect, onTestFinished, test } from "vitest";
 import { transaction } from "./postgres.ts";
 
 test("a transaction inside another fails at once instead of waiting forever", async () => {
   await expect(transaction(() => transaction(async () => "inner"))).rejects.toThrow("Already in a transaction");
   expect(await transaction(async () => "next")).toBe("next");
+});
+
+test("a database error that quotes a parameter exposes only the code in its trace", async () => {
+  const error = await transaction((db) => db.query("select $1::int", ["A cobalt umbrella."])).catch((error) => error);
+  expect(error).toMatchObject({ code: "22P02" });
+  expect(inspect(error, { depth: Infinity, showHidden: true })).not.toContain("cobalt");
 });
 
 test("a second program is refused the local database until the first one stops, then finds everything it saved", async () => {

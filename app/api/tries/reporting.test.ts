@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { inspect } from "node:util";
-import { Client } from "pg";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../../../src/server/game.ts";
 import { transaction } from "../../../src/server/postgres.ts";
+import { holdQueries } from "../../../tests/hold-queries.ts";
 import { play, submit } from "../../../tests/play.ts";
 import { openReview } from "../../../tests/review.ts";
 
@@ -182,13 +182,19 @@ test("yesterday's verdict can still be reported after midnight, and today's game
 });
 
 test("a report outlives the game it came from and can still be reviewed", async () => {
+  vi.setSystemTime(new Date("2026-07-06T06:59:59Z"));
   const guest = randomUUID();
   const { gameId } = await openGame();
   await submit(gameId, seven, guest);
-  await play(gameId, guest, { disagree: 1, situation: mia });
+  await submit(gameId, nine, guest);
+  await play(gameId, guest, { confirmGiveUp: true });
+  expect((await play(gameId, guest, { share: 2 })).status).toBe(200);
 
-  // Nothing deletes a finished day yet, so empty every table that a daily game leads to.
-  await transaction((db) => db.query("truncate puzzles cascade"));
+  vi.setSystemTime(new Date("2026-07-06T07:59:59Z"));
+  const today = await openGame(guest);
+  expect((await play(gameId, guest, { disagree: 1, situation: mia })).status).toBe(200);
+  vi.setSystemTime(new Date("2026-07-06T08:00:00Z"));
+  expect((await openGame(guest)).gameId).toBe(today.gameId);
   expect((await transaction((db) => db.query("select * from judgments"))).rows).toEqual([]);
   const { reports, answer } = await openReview();
   const { waiting } = await reports();
@@ -205,22 +211,40 @@ test.runIf(process.env.TEST_DATABASE_URL)("a report that arrives during the dail
   const guest = randomUUID();
   const { gameId } = await openGame();
   await submit(gameId, seven, guest);
-  const cleanup = new Client({ connectionString: process.env.DATABASE_URL });
-  await cleanup.connect();
-  try {
-    await cleanup.query("begin; delete from scored_tries");
-    const late = play(gameId, guest, { disagree: 1, situation: mia });
-    await vi.waitFor(async () => {
-      const { rowCount } = await cleanup.query("select 1 from pg_stat_activity where pg_backend_pid() = any(pg_blocking_pids(pid))");
-      expect(rowCount).toBe(1);
-    }, { timeout: 5000 });
-    await cleanup.query("commit");
-    expect((await late).status).toBe(409);
-  } finally {
-    await cleanup.end();
-  }
+  const cleanup = await holdQueries("delete from scored_tries");
+  const late = play(gameId, guest, { disagree: 1, situation: mia });
+  await cleanup.waitFor(1);
+  await cleanup.release();
+  expect((await late).status).toBe(409);
   expect((await (await openReview()).reports()).waiting).toEqual([]);
 });
+
+test.runIf(process.env.TEST_DATABASE_URL).each(["scored_tries", "surrenders", "shared_results"])(
+  "a delayed write to %s cannot unlock unseen verdicts or create a link after midnight",
+  async (table) => {
+    vi.setSystemTime(new Date("2026-07-06T06:59:59Z"));
+    const { gameId } = await openGame();
+    const guest = randomUUID();
+    await submit(gameId, seven, guest);
+    await submit(gameId, nine, guest);
+    if (table === "shared_results") await play(gameId, guest, { confirmGiveUp: true });
+    // SHARE permits the earlier reads and holds only the write.
+    const gate = await holdQueries(`lock table ${table} in share mode`);
+    const request = table === "scored_tries" ? submit(gameId, five, guest)
+      : play(gameId, guest, table === "surrenders" ? { confirmGiveUp: true } : { share: "scores" });
+    await gate.waitFor(1);
+    vi.setSystemTime(new Date("2026-07-06T07:00:02Z"));
+    await gate.release();
+    const reply = await request;
+    if (table === "scored_tries") expect(await reply.json()).toEqual({ lateScore: 5 });
+    else expect(reply.status).toBe(409);
+    expect((await gate.client.query("select 1 from shared_results")).rowCount).toBe(0);
+    if (table !== "shared_results") {
+      expect((await play(gameId, guest, { disagree: 2, situation: ben })).status).toBe(409);
+      expect((await play(gameId, guest, { disagree: 2, situation: ana })).status).toBe(200);
+    }
+  },
+);
 
 test("a confirmed judge error changes no score, shared result or friend's try", async () => {
   const guest = randomUUID();

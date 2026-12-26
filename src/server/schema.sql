@@ -45,6 +45,7 @@ create table if not exists judgments (
 
 -- Existing judgments all came from fixed-v1. Require the pinned version on new writes.
 alter table judgments add column if not exists judge_version text not null default 'fixed-v1';
+alter table judgments add column if not exists reading_ms integer;
 alter table judgments alter column judge_version drop default;
 alter table judgments drop constraint if exists judgments_game_id_rule_key;
 create unique index if not exists judgment_per_rule on judgments (game_id, judge_version, rule);
@@ -74,6 +75,9 @@ create table if not exists scored_tries (
 -- The situations this player has already reported. Nothing else shows who sent a report, so it must go when the try does.
 alter table scored_tries add column if not exists reported text[] not null default '{}';
 
+-- A score returned after midnight unlocks no verdicts to report, even on the last try.
+alter table scored_tries add column if not exists score_only boolean not null default false;
+
 -- One row, inserted by hand once for the whole project, opens the ledger. Its
 -- entries are in paid_calls. Without the row no paid call starts, so an empty or
 -- replaced database can't quietly grant another $20.
@@ -96,12 +100,25 @@ create table if not exists paid_calls (
 );
 
 -- How many paid calls each network has caused today. The network is a keyed hash
--- of the visitor's address. Only a paid call on a later day deletes these rows.
+-- of the visitor's address. Cleanup runs even if there's never another paid call.
 create table if not exists daily_calls (
   day date not null,
   network text not null,
   calls integer not null,
   primary key (day, network)
+);
+
+-- One day's counts, with no guest, link, rule, hash or verdict text. Older judgments have no timing.
+create table if not exists daily_totals (
+  day date primary key,
+  players integer not null,
+  submissions integer not null,
+  tries integer not null,
+  finishes integer not null,
+  links integer not null,
+  judgments integer not null,
+  timed_judgments integer not null,
+  reading_ms bigint not null
 );
 
 -- One verdict a player disagreed with, copied so a reviewer can still check it once the day's game is deleted.
