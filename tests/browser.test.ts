@@ -1,5 +1,5 @@
 import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
-import { afterAll, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
 import { startSite } from "./site.ts";
@@ -17,10 +17,14 @@ beforeAll(async () => {
   chrome = await chromium.launch({ channel: "chrome", timeout: 60_000 }); // Its first start on a fresh CI machine took up to 13 seconds.
   site = await startSite(PRACTICE_PUZZLE);
 }, 90_000);
+afterEach(async () => {
+  // Release every guest's tabs while the site is still running, including tabs with a simulated clock.
+  await Promise.all(chrome.contexts().map((guest) => guest.close()));
+}, 30_000);
 afterAll(async () => {
   site?.stop();
   await chrome?.close();
-});
+}, 30_000);
 
 /** Opens the page as a new guest, or in another tab of one who is already here. */
 async function visit(guest?: BrowserContext, url = site.origin) {

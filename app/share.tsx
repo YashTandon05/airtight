@@ -1,17 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { bestScore, type ScoredTry } from "../src/game/progress.ts";
-import type { PlayRequest, SharedResult } from "../src/server/game.ts";
-
-async function request(action: PlayRequest) {
-  const response = await fetch("/api/tries", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(action),
-  });
-  const data = await response.json();
-  if (!response.ok && typeof data.error !== "string") throw new Error("Missing error message");
-  return data;
-}
+import type { SharedResult } from "../src/server/game.ts";
+import { sendPlayRequest } from "./send-play-request.ts";
 
 export function Share({ gameId, history }: { gameId: string; history: ScoredTry[] }) {
   const best = bestScore(history);
@@ -25,8 +15,9 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
     setPending(true);
     setMessage("");
     try {
-      const data = await request({ gameId, share: choice === "scores" ? choice : Number(choice) });
-      if (data.error) return setMessage(data.error);
+      const share = choice === "scores" ? choice : Number(choice);
+      const { response, data } = await sendPlayRequest({ gameId, share });
+      if (!response.ok) return setMessage(data.error);
       // A fragment stays out of page requests, referrers and link previews.
       setLink(`${location.origin}/#result=${data.resultId}`);
     } catch {
@@ -49,8 +40,10 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
   return (
     <section className="sharing" aria-labelledby="share">
       <h3 id="share">Compare with a friend</h3>
-      <p>Friends see your scores right away. If you include a rule, they can read it after they finish.
-        {" "}Links expire at midnight Pacific time.</p>
+      <p>
+        Friends see your scores right away. If you include a rule, they can read it after they finish.
+        Links expire at midnight Pacific time.
+      </p>
       <div className="actions">
         <select aria-label="What to share" value={choice} disabled={pending} onChange={(event) => {
           setChoice(event.target.value);
@@ -87,8 +80,8 @@ export function FriendResult({ gameId, finished }: { gameId: string; finished: b
       if (!viewResult) return setResult(undefined);
       setResult("Opening shared result…");
       try {
-        const data = await request({ gameId, viewResult });
-        if (id === latest) setResult(data.error ?? data);
+        const { response, data } = await sendPlayRequest({ gameId, viewResult });
+        if (id === latest) setResult(response.ok ? data : data.error);
       } catch {
         if (id === latest) setResult("Couldn’t open this result. Refresh to try again.");
       }
@@ -115,7 +108,7 @@ export function FriendResult({ gameId, finished }: { gameId: string; finished: b
   if (typeof result === "string") return <p className="notice" role="status">{result}</p>;
   const best = Math.max(...result.scores);
   return (
-    <section className="friend" aria-labelledby="friend">
+    <section className="friend" aria-labelledby="friend" aria-live="polite">
       <h2 id="friend">Friend’s result</h2>
       <ol>
         {result.scores.map((score, index) => (
@@ -126,9 +119,13 @@ export function FriendResult({ gameId, finished }: { gameId: string; finished: b
           </li>
         ))}
       </ol>
-      <p aria-live="polite">{result.rule ?? (result.includesRule
-        ? "Finish today’s puzzle to see your friend’s rule."
-        : "Your friend shared scores only.")}</p>
+      {result.rule ? (
+        <blockquote aria-label="Friend’s rule">{result.rule}</blockquote>
+      ) : (
+        <p>{result.includesRule
+          ? "Finish today’s puzzle to see your friend’s rule."
+          : "Your friend shared scores only."}</p>
+      )}
     </section>
   );
 }

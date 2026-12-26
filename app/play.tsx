@@ -7,6 +7,7 @@ import { checkRule, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
 import type { PlayRequest } from "../src/server/game.ts";
 import { Feedback } from "./feedback.tsx";
 import { Result } from "./result.tsx";
+import { sendPlayRequest } from "./send-play-request.ts";
 import { FriendResult, Share } from "./share.tsx";
 
 type Props = {
@@ -57,14 +58,8 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
     setPending(action);
     setError("");
     try {
-      const response = await fetch("/api/tries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(action),
-      });
-      const data = await response.json();
+      const { response, data } = await sendPlayRequest(action);
       if (!response.ok) {
-        if (typeof data.error !== "string") throw new Error("Missing error message");
         // A failed retry cannot tell us whether the original delivery scored.
         if ("rule" in action && (response.status === 408 || response.status === 429 || response.status >= 500)) {
           setRetryId(action.submissionId);

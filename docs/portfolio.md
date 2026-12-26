@@ -63,7 +63,7 @@ The [server](../src/server/game.ts) reads the verdicts from the judgment that ea
 
 The [link](../app/share.tsx) carries a random ID after `#`. The browser leaves that part out of the page request and asks for the result separately. [Postgres](../src/server/schema.sql) records the daily game, sender and optional try number. The [server](../src/server/game.ts) checks the sender’s best score when creating the link and the recipient’s finish when reading it. Sharing makes no copy of the wording for review.
 
-The [sharing tests](../app/api/tries/sharing.test.ts) give two different rules 9/10, reject the 7/10 rule and check that the friend sees just the chosen wording. They also check a perfect demo, a repeated puzzle and the Pacific reset on both clock changes. Ticket 10 still covers deleting expired data.
+The [sharing tests](../app/api/tries/sharing.test.ts) give two different rules 9/10, reject the 7/10 rule and check that the friend sees just the chosen wording. They also check a perfect demo, a repeated puzzle and the Pacific reset on both clock changes. On a separate Postgres server, one test holds a link request and a read across midnight. Both return only an expiry error. Ticket 10 still covers deleting expired data.
 
 ### Holding the $20 cap
 

@@ -8,15 +8,20 @@ import { openPaidGame, runOut, simulateJudge, usage } from "../../../tests/simul
 
 const [, seven, nine] = practice.examples.map(({ rule }) => rule);
 
+async function createLink(gameId: string, guest: string, share: "scores" | number): Promise<string> {
+  const response = await play(gameId, guest, { share });
+  expect(response.status).toBe(200);
+  const link = await response.json();
+  expect(link).toEqual({ resultId: expect.stringMatching(/^[a-f0-9-]{36}$/) });
+  return link.resultId;
+}
+
 test("a friend gets the finished scores in order from an opaque link", async () => {
   const alex = randomUUID();
   const { gameId } = await openGame();
   for (const rule of [seven, nine, nine]) await submit(gameId, rule, alex);
 
-  const link = await play(gameId, alex, { share: "scores" });
-  expect(link.status).toBe(200);
-  const { resultId } = await link.json();
-  expect(resultId).toMatch(/^[a-f0-9-]{36}$/);
+  const resultId = await createLink(gameId, alex, "scores");
   expect([alex, gameId]).not.toContain(resultId);
 
   const reply = await play(gameId, randomUUID(), { viewResult: resultId });
@@ -49,23 +54,21 @@ test("each link reveals just the chosen tied rule, only after the friend finishe
     : fixed(rule);
   for (const rule of [seven, second, third]) expect((await submit(gameId, rule, alex)).status).toBe(200);
 
-  const results = [];
-  for (const share of ["scores", 2, 3]) {
-    const link = await play(gameId, alex, { share });
-    expect(link.status).toBe(200);
-    const { resultId } = await link.json();
-    results.push(async () => (await play(gameId, bea, { viewResult: resultId })).json());
-  }
+  expect((await play(gameId, alex, { share: 1 })).status).toBe(400);
+  const scoresOnly = await createLink(gameId, alex, "scores");
+  const tryTwo = await createLink(gameId, alex, 2);
+  const tryThree = await createLink(gameId, alex, 3);
+  const read = async (viewResult: string) => (await play(gameId, bea, { viewResult })).json();
   await submit(gameId, seven, bea);
   const scores = [7, 9, 9];
-  expect(await results[0]()).toEqual({ scores, includesRule: false });
-  expect(await results[1]()).toEqual({ scores, includesRule: true });
-  expect(await results[2]()).toEqual({ scores, includesRule: true });
+  expect(await read(scoresOnly)).toEqual({ scores, includesRule: false });
+  expect(await read(tryTwo)).toEqual({ scores, includesRule: true });
+  expect(await read(tryThree)).toEqual({ scores, includesRule: true });
 
   await play(gameId, bea, { confirmGiveUp: true });
-  expect(await results[0]()).toEqual({ scores, includesRule: false });
-  expect(await results[1]()).toEqual({ scores, includesRule: true, rule: second });
-  expect(await results[2]()).toEqual({ scores, includesRule: true, rule: third });
+  expect(await read(scoresOnly)).toEqual({ scores, includesRule: false });
+  expect(await read(tryTwo)).toEqual({ scores, includesRule: true, rule: second });
+  expect(await read(tryThree)).toEqual({ scores, includesRule: true, rule: third });
 });
 
 test("a sender cannot include a lower score, a missing try or supplied wording", async () => {
@@ -89,26 +92,24 @@ test("repeated requests reuse one link per choice, even from two tabs", async ()
   const { gameId } = await openGame();
   const guest = randomUUID();
   await submit(gameId, practice.winning.rule, guest);
-  const share = async (choice: number | string) => {
-    const link = await play(gameId, guest, { share: choice });
-    expect(link.status).toBe(200);
-    return (await link.json()).resultId;
-  };
-  const [scores, a, b, again] = await Promise.all([share("scores"), share(1), share(1), share("scores")]);
-  expect(a).toBe(b);
-  expect(scores).toBe(again);
-  expect(scores).not.toBe(a);
+  const [scoresOnly, withRule, sameRule, sameScores] = await Promise.all([
+    createLink(gameId, guest, "scores"), createLink(gameId, guest, 1),
+    createLink(gameId, guest, 1), createLink(gameId, guest, "scores"),
+  ]);
+  expect(withRule).toBe(sameRule);
+  expect(scoresOnly).toBe(sameScores);
+  expect(scoresOnly).not.toBe(withRule);
 });
 
 test("Pacific midnight expires the whole link and a previous finish, even on a repeat", async ({ onTestFinished }) => {
   onTestFinished(() => { vi.useRealTimers(); });
+  vi.useFakeTimers({ toFake: ["Date"] });
   vi.setSystemTime(new Date("2026-07-05T06:59:59Z"));
   const alex = randomUUID();
   const bea = randomUUID();
   const share = async (gameId: string) => {
     await submit(gameId, practice.winning.rule, alex);
-    const link = await play(gameId, alex, { share: 1 });
-    return (await link.json()).resultId;
+    return createLink(gameId, alex, 1);
   };
   const { gameId } = await openGame();
   const viewResult = await share(gameId);
@@ -136,7 +137,7 @@ test("a perfect demo example neither unlocks a friend's rule nor earns a link", 
   const bea = randomUUID();
   await submit(gameId, nine, alex);
   await play(gameId, alex, { confirmGiveUp: true });
-  const { resultId } = await (await play(gameId, alex, { share: 1 })).json();
+  const resultId = await createLink(gameId, alex, 1);
   await runOut();
   expect(await (await pick(gameId, { perfect: true })).json()).toMatchObject({ score: 10 });
   expect((await play(gameId, bea, { share: "scores" })).status).toBe(409);
@@ -156,7 +157,7 @@ test.for([
   expect(resetInMs).toBe(resetAt - Date.parse(start));
   const guest = randomUUID();
   await submit(gameId, practice.winning.rule, guest);
-  const { resultId } = await (await play(gameId, guest, { share: 1 })).json();
+  const resultId = await createLink(gameId, guest, 1);
   vi.setSystemTime(resetAt - 1);
   expect((await play(gameId, guest, { viewResult: resultId })).status).toBe(200);
   vi.setSystemTime(resetAt);
@@ -173,7 +174,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("a link read or created across midnigh
     const bea = randomUUID();
     await submit(gameId, practice.winning.rule, alex);
     await submit(gameId, practice.winning.rule, bea);
-    const { resultId } = await (await play(gameId, alex, { share: 1 })).json();
+    const resultId = await createLink(gameId, alex, 1);
 
     await gate.connect();
     await gate.query("begin; lock table shared_results in access exclusive mode");
@@ -182,7 +183,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("a link read or created across midnigh
     await vi.waitFor(async () => {
       const waiting = await gate.query("select 1 from pg_locks where relation = 'shared_results'::regclass and not granted");
       expect(waiting.rowCount).toBe(2);
-    });
+    }, { timeout: 5000 });
     vi.setSystemTime(new Date("2026-12-31T08:00:00Z"));
     await gate.query("commit");
     for (const reply of await Promise.all([read, create])) {

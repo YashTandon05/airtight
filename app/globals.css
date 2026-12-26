@@ -328,7 +328,14 @@ dialog p {
 
 .friend h2, .friend p {
   margin: 0;
+}
+
+.friend blockquote {
+  margin: 0.875rem 0 0;
+  padding-left: 0.875rem;
+  border-left: 3px solid var(--accent);
   overflow-wrap: anywhere;
+  white-space: pre-wrap;
 }
 
 .friend ol {
@@ -372,6 +379,10 @@ dialog p {
   color: var(--quiet);
   margin: 0.25rem 0 0.875rem;
   font-size: 0.9375rem;
+}
+
+.sharing select {
+  flex-grow: 1.5;
 }
 
 .sharing input {
