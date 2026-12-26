@@ -58,7 +58,13 @@ All examples are synthetic. The command uses an in-memory ledger, ignores the co
 
 By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, apply the schema and put its connection string in `DATABASE_URL` in `.env.local` before starting Next.js. Reapply the schema when upgrading an existing database. It keeps previous scores and marks existing fixed judgments as `fixed-v1`. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
 
-`npm run check` runs everything below, and CI runs it on every push. `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, failed readings and spending. `npm run typecheck` checks TypeScript. `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI also runs `npm test` against a real Postgres server. With PostgreSQL installed, `npm run test:postgres` does the same on a temporary server. To use a server you already have, set `TEST_DATABASE_URL` and run `npm test`. Each test file works in a temporary schema of its own.
+`npm run check` runs these three, and CI runs it on every push. The last one needs Google Chrome.
+
+- `npm run typecheck` checks TypeScript.
+- `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, failed readings and spending.
+- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays in your copy of Chrome.
+
+Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI also runs `npm test` against a real Postgres server. With PostgreSQL installed, `npm run test:postgres` does the same on a temporary server. To use a server you already have, set `TEST_DATABASE_URL` and run `npm test`. Each test file works in a temporary schema of its own.
 
 ### The $20 cap
 

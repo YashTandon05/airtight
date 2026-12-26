@@ -1,11 +1,10 @@
-import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { createServer, type AddressInfo } from "node:net";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { findSecrets } from "../scripts/puzzle-secrets.ts";
 import { puzzleSchema } from "../src/game/puzzle.ts";
 import { PRACTICE_PUZZLE, PRIVATE_PUZZLE } from "../src/server/load-puzzle.ts";
+import { startSite } from "./site.ts";
 
 // Runs against the output of `next build`. The private puzzle is also checked
 // on a machine that has it. Assertions compare
@@ -15,25 +14,15 @@ const files = [PRACTICE_PUZZLE, PRIVATE_PUZZLE].filter((file) => existsSync(file
 describe.concurrent.each(files)("the production build serving %s", (file) => {
   const puzzle = puzzleSchema.parse(JSON.parse(readFileSync(file, "utf8")));
 
-  let server: ChildProcess;
   let origin: string;
+  let stop: () => void;
   let page: string;
 
   beforeAll(async () => {
-    const port = await freePort();
-    origin = `http://127.0.0.1:${port}`;
-    // Only what Node needs to run, so a provider key can't be in use.
-    const { PATH, SystemRoot } = process.env;
-    server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
-      env: {
-        PATH, SystemRoot, NODE_ENV: "production", AIRTIGHT_PUZZLE_FILE: file,
-        DATABASE_URL: "", AIRTIGHT_PGDATA: "memory://",
-      },
-      stdio: "ignore",
-    });
-    page = await pageOnceReady(origin);
+    ({ origin, stop } = await startSite(file));
+    page = await (await fetch(origin)).text();
   }, 30_000);
-  afterAll(() => void server?.kill());
+  afterAll(() => stop?.());
 
   test("shows the setting, goal, banned forms and a labeled demo", () => {
     const { setting, goal, bannedForms, examples } = puzzle;
@@ -170,20 +159,4 @@ function gameIdOn(html: string) {
   const gameId = html.match(/name="gameId"[^>]*value="([a-f0-9-]+)"/)?.[1];
   if (!gameId) throw new Error("The page has no game ID");
   return gameId;
-}
-
-async function freePort() {
-  const probe = createServer().listen(0, "127.0.0.1");
-  await new Promise((resolve) => probe.once("listening", resolve));
-  const { port } = probe.address() as AddressInfo;
-  await new Promise((resolve) => probe.close(resolve));
-  return port;
-}
-
-async function pageOnceReady(origin: string) {
-  for (;;) {
-    const response = await fetch(origin).catch(() => undefined);
-    if (response) return response.text();
-    await new Promise((resolve) => setTimeout(resolve, 100));
-  }
 }
