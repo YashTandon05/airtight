@@ -3,7 +3,7 @@ import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../src/server/game.ts";
 import { judges, paidJudge } from "../src/server/judge.ts";
 import { transaction } from "../src/server/postgres.ts";
-import { budgetLeft, dispatch, type Usage } from "../src/server/spending.ts";
+import { budgetLeft, dispatch, type PaidRequest, type Usage } from "../src/server/spending.ts";
 
 type Reply = { answer?: unknown; usage?: Usage };
 
@@ -27,15 +27,15 @@ export async function simulateJudge({ padded = true } = {}) {
   });
   const simulated = {
     /** The full input of each request that reached the provider. */
-    sent: [] as string[],
+    sent: [] as PaidRequest[],
     reply: (rule: string): Reply | Promise<Reply> => ({ answer: { verdicts: verdictsFor(rule) }, usage }),
   };
-  judges["simulated-v1"] = paidJudge(
+  const judge = paidJudge(
     {
       prices: { simulated: { input: 10, output: 10 } },
-      async send({ input }) {
-        simulated.sent.push(input);
-        return simulated.reply(JSON.parse(input).rule);
+      async send(request) {
+        simulated.sent.push(request);
+        return simulated.reply(JSON.parse(request.input).rule);
       },
     },
     (input) => {
@@ -45,7 +45,8 @@ export async function simulateJudge({ padded = true } = {}) {
       return { model: "simulated", input: text + padding, maxOutputTokens: 1000 };
     },
   );
-  return simulated;
+  judges["simulated-v1"] = judge;
+  return Object.assign(simulated, { fresh: judge.fresh });
 }
 
 /** Opens today's game with the simulated judge instead of fixed readings. */

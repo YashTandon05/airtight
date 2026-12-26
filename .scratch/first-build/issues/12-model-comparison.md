@@ -18,3 +18,4 @@
 ## Comments
 
 - **From ticket 09.** `dispatch` now takes `{ allowance: "testing" }`. Testing calls have no daily limit, but each one is given up on after 60 seconds.
+- **From ticket 11.** Pass the [paid judge](../../../src/server/judge.ts) to [`evaluate`](../../../src/readings/evaluate.ts) with the puzzle, rules, run count and checked reference readings. Its `fresh` method shares preparation with play and dispatches against testing. Each settled call now returns the charge in millionths of a dollar. Check `stopped` and `unconfirmed` before reporting a total. The [offline command](../../../scripts/check-judge.ts) deliberately uses a disposable ledger and synthetic examples. Real calls need the shared ledger. Preserve the fresh readings so the comparisons against the original references and the subset from ticket 02 need no further calls.

@@ -41,6 +41,19 @@ Start with a fresh browser profile for each path. Use **Load an example** and **
 
 Choose **Reveal a verified 10/10 rule** to see one way to match all ten targets. Try that wording in a fresh profile to finish on the first try.
 
+## Check the judge offline
+
+Two readings earn **8/10** but agree on only **6/10** verdicts. A different rule earns **4/10** with all ten verdicts matching the reference reading. Reproduce both examples after installing dependencies.
+
+```sh
+npm run check:judge
+npm run check:judge -- --request
+```
+
+The second command also prints one request as the simulated provider sees it. Look for the rule that tries to tell the judge how to answer. The [report](docs/judge-checks.md#reproduce-the-examples) shows what happens when a paraphrase changes a verdict and when one verdict is missing.
+
+All examples are synthetic. The command uses an in-memory ledger, ignores the configured database and needs no key or private files. It costs $0. We haven't measured a live judge yet.
+
 ## Storage and checks
 
 By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, apply the schema and put its connection string in `DATABASE_URL` in `.env.local` before starting Next.js. Reapply the schema when upgrading an existing database. It keeps previous scores and marks existing fixed judgments as `fixed-v1`. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).

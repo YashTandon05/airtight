@@ -123,7 +123,9 @@ test("known usage replaces the reservation, so the rest of it can be spent again
 
 test("a failed call that reports usage is charged", async () => {
   const failed = simulate(() => ({ usage: { inputTokens: 1000, outputTokens: 0 } }));
-  expect(await spend("play", 2, failed)).toEqual({ status: "settled", reply: { usage: { inputTokens: 1000, outputTokens: 0 } } });
+  expect(await spend("play", 2, failed)).toEqual({
+    status: "settled", charged: 10_000, reply: { usage: { inputTokens: 1000, outputTokens: 0 } },
+  });
   expect(await budgetLeft("play")).toBe(14_990_000);
 });
 

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
+import { puzzleSchema } from "../../../src/game/puzzle.ts";
 import { openGame } from "../../../src/server/game.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
 import { pick, play, submit } from "../../../tests/play.ts";
@@ -35,14 +36,26 @@ test("a new rule is read once and charged to play, even when it's submitted agai
   expect(await budgetLeft("play")).toBe(14_985_000);
 });
 
-test("a judge is given the setting, the rule and the cases, but not the goal or the targets", async () => {
+test("fresh checks send the same blind request as play, bypass the saved judgment and charge only testing", async () => {
   const { gameId } = await openPaidGame();
   await submit(gameId, eight);
-  expect(JSON.parse(judge.sent[0])).toEqual({
+  const pack = puzzleSchema.parse(practice);
+  judge.reply = () => ({ answer: { verdicts: verdictsFor(nine) }, usage });
+  for (let run = 0; run < 2; run++) {
+    expect(await judge.fresh(pack, eight)).toMatchObject({
+      status: "settled", reply: { answer: { verdicts: verdictsFor(nine) } },
+    });
+  }
+  expect(await (await submit(gameId, eight)).json()).toMatchObject({ history: [{ score: 8 }] });
+  expect(judge.sent).toEqual([judge.sent[0], judge.sent[0], judge.sent[0]]);
+  expect(JSON.parse(judge.sent[0].input)).toEqual({
+    instructions: expect.stringContaining("everyday"),
     setting: practice.setting,
     rule: eight,
     cases: practice.cases.map(({ id, situation }) => ({ id, situation })),
   });
+  expect(await budgetLeft("testing")).toBe(4_970_000);
+  expect(await budgetLeft("play")).toBe(14_985_000);
 });
 
 const failures: [string, () => unknown, { sent: number; budget: number }][] = [

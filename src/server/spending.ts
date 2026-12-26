@@ -42,7 +42,7 @@ export type Provider<Reply extends { usage?: Usage }> = {
 type RefusalReason = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls";
 export type Outcome<Reply> =
   | { status: "refused"; reason: RefusalReason }
-  | { status: "settled"; reply: Reply }
+  | { status: "settled"; reply: Reply; charged: number }
   // Sent, but no bill was recorded. The full reservation stays until settle() records one.
   | { status: "unconfirmed"; callId: string; reply?: Reply; error?: unknown };
 
@@ -102,8 +102,9 @@ export async function dispatch<Reply extends { usage?: Usage }>(
   try {
     reply = await inTime(provider.send({ model, input, maxOutputTokens }));
     if (!isKnown(reply.usage)) return { status: "unconfirmed", callId, reply };
-    await settle(callId, reply.usage);
-    return { status: "settled", reply };
+    const charged = await recordCharge(callId, reply.usage);
+    if (charged === undefined) return { status: "unconfirmed", callId, reply };
+    return { status: "settled", reply, charged };
   } catch (error) {
     return { status: "unconfirmed", callId, reply, error };
   }
@@ -137,6 +138,11 @@ async function inTime<T>(sending: Promise<T>): Promise<T> {
 
 /** Records the bill of a call that has ended. Returns false if no reservation is waiting under this ID. */
 export async function settle(callId: string, usage: Usage): Promise<boolean> {
+  return (await recordCharge(callId, usage)) !== undefined;
+}
+
+/** Report exactly what the ledger recorded, even when several calls settle at once. */
+async function recordCharge(callId: string, usage: Usage) {
   if (!isKnown(usage)) throw new RangeError("Usage must be whole numbers of tokens");
   return transaction(async (db) => {
     const { rows: [price] } = await db.query<Price>(
@@ -144,9 +150,10 @@ export async function settle(callId: string, usage: Usage): Promise<boolean> {
         where id = $1 and charged is null for update`,
       [callId],
     );
-    if (!price) return false;
-    await db.query("update paid_calls set charged = $2 where id = $1", [callId, cost(price, usage)]);
-    return true;
+    if (!price) return;
+    const charged = cost(price, usage);
+    await db.query("update paid_calls set charged = $2 where id = $1", [callId, charged]);
+    return charged;
   });
 }
 

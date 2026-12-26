@@ -14,6 +14,32 @@ This is an invented example. Each row lists the cases marked banned. The remaini
 
 The readings agree on cases 1–6 and differ on 7–10. That gives 6/10 agreement despite equal scores. To decide which reading is more accurate, we need a human interpretation of the rule for each case. The puzzle targets alone cannot tell us.
 
+## Reproduce the examples
+
+Run [the offline check](../README.md#check-the-judge-offline) in a public clone. The [simulated provider](../scripts/judge-examples.ts) supplies scripted answers. It returns reading B in reverse order. The [scorer](../src/game/score.ts) requires one allowed or banned verdict with a reason for each case ID and awards one point for each match with a target. The [evaluation](../src/readings/evaluate.ts) compares the same verdicts by ID with independent reference verdicts or with each other.
+
+| Synthetic check | What to look for |
+| --- | --- |
+| One rule read twice | Both scores are 8/10. Cases 7, 8, 9 and 10 change. The rule fails the check for a fully repeatable judgment. This example has no human references. |
+| [The library calculation](library-example.md) | The 4/10 reading agrees with the supplied reference on 10/10 cases. The original case descriptions are missing, so this checks arithmetic only. |
+| Six study room rules | Five whole judgments agree with the simulated references. One planted mistake leaves 59 of 60 verdicts in agreement. |
+| One nine-verdict reply | The report counts the invalid reading, its time and its simulated charge. It earns no score. |
+
+The study room follows the [agreed examples](play-examples.md#reading-a-rule). Labeling lunches supplies a fact. Silence about a reservation cannot prove a violation. Sam asks Jo for permission and hears “no”, so Sam cannot take Jo’s food. Both versions of the time limit ban a 40-minute stay.
+
+The simulated judge makes one mistake when “30 minutes” becomes “half an hour”. It treats “fairly” as a limit on the number of seats, so it bans case 7 and the score falls from 7 to 6. The fixture marks the pair equivalent. A real comparison needs human verification.
+
+Run `npm run check:judge -- --request` to see the model settings, instructions and input for the last study room rule. The [shared judge](../src/server/judge.ts) gives the provider only the setting, rule, case IDs and situations alongside general instructions. Even a rule that tells the judge what to answer stays in the rule field. The [submission test](../app/api/tries/judging.test.ts) saves a judgment in play, requests two fresh readings of the same words, then checks that another guest still gets the saved judgment.
+
+Each fresh reading goes through the spending guard under testing. The rehearsal opens its own temporary ledger in memory and discards it on exit. The two cents on the report come from invented prices and usage. Time covers local dispatch through settlement. The command spends nothing and contributes no evidence to either stage of human review.
+
+### How to read the counts
+
+- Human agreement counts every attempted reading against one reference per case. An invalid reading earns zero matches and stays in the denominator. A complete judgment needs all ten matches.
+- Repeatability counts each case once per rule with at least two readings. Every reading must agree. An invalid reading prevents the rule from earning repeatability credit. Changed case IDs require complete readings.
+- Paraphrases marked equivalent are compared within the same run number. Incomplete pairs are counted separately. A verdict change can leave the score unchanged.
+- A refused call stops the run and preserves earlier results. Unconfirmed charges stay separate from the sum of settled bills.
+
 ## What to measure
 
 | Question | How to check | What to report |
