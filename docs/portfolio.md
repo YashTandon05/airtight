@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. No live model has judged a rule and no live results have been measured.
+Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can share scores and compare rules after both friends finish. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. No live model has judged a rule and no live results have been measured.
 
 Each item belongs to the numbered first-build tickets below. When completing those tickets, link the public evidence here and check the item only after someone can reproduce or inspect it. Update the project status above and in the README as the build progresses.
 
@@ -56,6 +56,14 @@ All three submissions share one [judgment in Postgres](../src/server/schema.sql)
 [Try the public practice puzzle](../README.md#finish-the-practice-puzzle). The [game checks](../app/api/tries/route.test.ts) cover limited feedback, all three ways to finish, rejected submissions after finishing and who can reveal the verified example. The [production checks](../tests/build.test.ts) verify that a refresh after 5, 9 and 7 shows all ten cases for try 2 while the example stays out of the response.
 
 The [server](../src/server/game.ts) reads the verdicts from the judgment that earned the best score. It uses the first tied best rule for the case list. Confirming surrender takes the same guest lock as scoring a try. Canceling sends no request. The example requires a separate request from a browser that finished today’s puzzle, and the server checks its score against all ten targets before sending the wording.
+
+### Comparing results
+
+[Try a tie in two browsers](../README.md#compare-with-a-friend). The [Chrome tests](../tests/browser.test.ts) check all four combinations of including a rule and finishing the game. They also check the preview, the page before JavaScript runs and a tab left open through reset.
+
+The [link](../app/share.tsx) carries a random ID after `#`. The browser leaves that part out of the page request and asks for the result separately. [Postgres](../src/server/schema.sql) records the daily game, sender and optional try number. The [server](../src/server/game.ts) checks the sender’s best score when creating the link and the recipient’s finish when reading it. Sharing makes no copy of the wording for review.
+
+The [sharing tests](../app/api/tries/sharing.test.ts) give two different rules 9/10, reject the 7/10 rule and check that the friend sees just the chosen wording. They also check a perfect demo, a repeated puzzle and the Pacific reset on both clock changes. Ticket 10 still covers deleting expired data.
 
 ### Holding the $20 cap
 

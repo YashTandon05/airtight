@@ -12,6 +12,8 @@ export const playRequest = z.union([
   z.strictObject({ gameId: z.uuidv4(), submissionId: z.uuidv4().toLowerCase(), rule: z.string() }),
   z.strictObject({ gameId: z.uuidv4(), confirmGiveUp: z.literal(true) }),
   z.strictObject({ gameId: z.uuidv4(), revealExample: z.literal(true) }),
+  z.strictObject({ gameId: z.uuidv4(), share: z.union([z.literal("scores"), z.int().min(1).max(3)]) }),
+  z.strictObject({ gameId: z.uuidv4(), viewResult: z.uuidv4() }),
 ]);
 export type PlayRequest = z.infer<typeof playRequest>;
 
@@ -60,11 +62,12 @@ export async function openGame(guest?: string) {
     const game = await openToday(db);
     return { game, progress: await loadProgress(db, game, guest) };
   });
-  return { gameId: game.id, ...demoView(game.pack), progress, outOfBudget: await isOutOfBudget(game) };
+  return { gameId: game.id, resetAt: game.resetAt, ...demoView(game.pack), progress, outOfBudget: await isOutOfBudget(game) };
 }
 
 const POLL_MS = 250;
-type Reply = { data: Progress | { rule: string } } | Refusal;
+export type SharedResult = { scores: number[]; includesRule: boolean; rule?: string };
+type Reply = { data: Progress | { rule: string } | { resultId: string } | SharedResult } | Refusal;
 /** A rule without a judgment. It comes with a claim if this request is the one that should have it read. */
 type Unjudged = { unjudged: string; claim?: string };
 
@@ -99,6 +102,35 @@ function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<
     await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, guest]);
     const tries = await savedTries(db, game, guest);
     const current = progress(game, tries);
+    if ("share" in action) {
+      if (!current.finish) return { error: "Finish before sharing your result.", status: 409 };
+      const included = action.share === "scores" ? null : action.share;
+      if (included !== null && tries[included - 1]?.score !== bestScore(tries)) {
+        return { error: "Choose a rule that earned your best score.", status: 400 };
+      }
+      const choice = [game.id, guest, included];
+      const { rows: [existing] } = await db.query<{ resultId: string }>(
+        `select id as "resultId" from shared_results
+          where game_id = $1 and guest_id = $2 and included_try is not distinct from $3`, choice,
+      );
+      if (existing) return { data: existing };
+      const { rows } = await db.query<{ resultId: string }>(
+        `insert into shared_results (game_id, guest_id, included_try)
+         values ($1, $2, $3) returning id as "resultId"`,
+        choice,
+      );
+      return { data: rows[0] };
+    }
+    if ("viewResult" in action) {
+      const { rows: [link] } = await db.query<{ guest_id: string; included_try: number | null }>(
+        "select guest_id, included_try from shared_results where id = $1 and game_id = $2", [action.viewResult, game.id],
+      );
+      if (!link) return { error: "This result is unavailable. Links expire at midnight Pacific time.", status: 404 };
+      const sender = await savedTries(db, game, link.guest_id);
+      const scores = sender.map((entry) => entry.score);
+      const rule = current.finish && link.included_try ? sender[link.included_try - 1].rule : undefined;
+      return { data: { scores, includesRule: link.included_try !== null, rule } };
+    }
     if ("submissionId" in action) {
       const prior = tries.find((entry) => entry.submissionId === action.submissionId);
       if (prior) {

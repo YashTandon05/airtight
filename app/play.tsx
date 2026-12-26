@@ -7,21 +7,24 @@ import { checkRule, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
 import type { PlayRequest } from "../src/server/game.ts";
 import { Feedback } from "./feedback.tsx";
 import { Result } from "./result.tsx";
+import { FriendResult, Share } from "./share.tsx";
 
 type Props = {
   gameId: string;
+  resetAt: number;
   bannedForms: string[];
   examples: { id: string; rule: string }[];
   progress: Progress;
   outOfBudget: boolean;
 };
 
-export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: Props) {
+export function Play({ gameId, resetAt, bannedForms, examples, progress, outOfBudget }: Props) {
   const [reply, setReply] = useState(progress);
   // A refreshed page can know more than the last reply, for example if another tab scored a try.
   const { history, triesLeft, finish } = progress.triesLeft < reply.triesLeft ? progress : reply;
   const [rule, setRule] = useState("");
   const [example, setExample] = useState<string>();
+  const [linksExpired, setLinksExpired] = useState(false);
   const [pending, setPending] = useState<PlayRequest>();
   const [retryId, setRetryId] = useState<string>();
   const [error, setError] = useState("");
@@ -29,6 +32,11 @@ export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: P
   const result = useRef<HTMLElement>(null);
   const router = useRouter();
   const { words, characters, banned, problem } = checkRule(rule, bannedForms);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setLinksExpired(true), resetAt - Date.now());
+    return () => clearTimeout(timer);
+  }, [resetAt]);
 
   useEffect(() => {
     if (finish && !progress.finish) {
@@ -81,10 +89,15 @@ export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: P
     }
   }
 
+  const friend = linksExpired
+    ? <p className="notice">Today’s links have expired. Refresh for the new puzzle.</p>
+    : <FriendResult gameId={gameId} finished={!!finish} />;
   if (finish) {
     return (
       <section className="play" aria-labelledby="play" ref={result} tabIndex={-1}>
+        {friend}
         <Result history={history} finish={finish}>
+          {!linksExpired && <Share gameId={gameId} history={history} />}
           <div className="reveal" aria-live="polite">
             {example ? (
               <>
@@ -111,10 +124,11 @@ export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: P
         : "You can still explore today’s puzzle in the demo."}
     </p>
   );
-  if (notice && history.length === 0) return notice;
+  if (notice && history.length === 0) return <>{friend}{notice}</>;
 
   return (
     <section className="play" aria-labelledby="play">
+      {friend}
       {notice}
       <div className="row">
         <h2 id="play"><label htmlFor="rule">Your rule</label></h2>

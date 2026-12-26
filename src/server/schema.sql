@@ -27,6 +27,15 @@ create table if not exists surrenders (
   primary key (game_id, guest_id)
 );
 
+-- A link points at a finished game. It keeps no copy of a player's words.
+create table if not exists shared_results (
+  id uuid primary key default gen_random_uuid(),
+  game_id uuid not null references daily_games on delete cascade,
+  guest_id uuid not null,
+  included_try smallint check (included_try between 1 and 3),
+  unique nulls not distinct (game_id, guest_id, included_try)
+);
+
 create table if not exists judgments (
   id uuid primary key default gen_random_uuid(),
   game_id uuid not null references daily_games,

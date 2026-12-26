@@ -17,3 +17,4 @@
 ## Comments
 
 - **From ticket 09.** Nothing records a failed reading or a refusal yet. `readRule` in [`judge.ts`](../../../src/server/judge.ts) is the one place that sees both. Count tries in `scored_tries`, because `submissions` now keeps failed ones too.
+- **From ticket 06.** [Create link and Copy link](../../../app/share.tsx) are separate actions. Repeating a choice reuses its link. Opening the link sends a `viewResult` request, and finishing sends another. Count resulting games separately from these reads. Keep the URL fragment and request bodies out of measurements.

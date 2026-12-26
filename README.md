@@ -10,7 +10,7 @@ Play without an account. This browser remembers your progress. While you can sti
 
 Local play uses fixed readings. Only an exact match can earn a score. If a reply gets lost, choose **Retry submission** to recover it without spending another try. Deliberately submitting the same words again uses another try. Refresh to resume that day’s game. A different browser starts fresh. Everyone gets a new game at midnight Pacific time.
 
-Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Sharing and live AI judging are still planned.
+Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Share your scores with a friend and optionally include a best rule for them to read after they finish. Live AI judging is still planned.
 
 ## Run the demo
 
@@ -41,6 +41,14 @@ Start with a fresh browser profile for each path. Use **Load an example** and **
 
 Choose **Reveal a verified 10/10 rule** to see one way to match all ten targets. Try that wording in a fresh profile to finish on the first try.
 
+## Compare with a friend
+
+1. In a fresh profile, submit the second practice example, then the third example twice. Both 9/10 tries are marked **Best**.
+2. Under **Compare with a friend**, choose **Create link** to share just the scores. Copy it. Then choose **Include rule from try 3** and create a second link. Each link keeps its own choice.
+3. Open either link in a private window. You’ll see 7, 9 and 9 in order. In that window, submit a rule and confirm **Give up**. Only the second link shows the rule. Both links expire at midnight Pacific time.
+
+The practice puzzle has one 9/10 example. The [sharing tests](app/api/tries/sharing.test.ts) use a simulated judge to give two different rules 9/10 and check which one the friend sees.
+
 ## Check the judge offline
 
 Two readings earn **8/10** but agree on only **6/10** verdicts. A different rule earns **4/10** with all ten verdicts matching the reference reading. Reproduce both examples after installing dependencies.
@@ -61,7 +69,7 @@ By default a single Next.js process runs embedded Postgres with PGlite in the ig
 `npm run check` runs these three, and CI runs it on every push. The last one needs Google Chrome.
 
 - `npm run typecheck` checks TypeScript.
-- `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, failed readings and spending.
+- `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, failed readings and spending.
 - `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays in your copy of Chrome.
 
 Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI runs two more checks on a real server. With PostgreSQL installed, both start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.

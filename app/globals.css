@@ -322,6 +322,78 @@ dialog p {
   overflow-wrap: anywhere;
 }
 
+.friend {
+  margin: 2rem 0;
+}
+
+.friend h2, .friend p {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.friend ol {
+  display: flex;
+  gap: 0.5rem;
+  padding: 0;
+  margin: 0.625rem 0;
+  list-style: none;
+}
+
+.friend li {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  flex-direction: column;
+  padding: 0.5rem 0;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  font-size: 0.875rem;
+  color: var(--quiet);
+}
+
+.friend strong {
+  font-size: 1.375rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.friend .best {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--accent);
+}
+
+.sharing {
+  margin: 1.25rem 0;
+  padding: 1.25rem 0;
+  border-block: 1px solid var(--line);
+}
+
+.sharing p {
+  color: var(--quiet);
+  margin: 0.25rem 0 0.875rem;
+  font-size: 0.9375rem;
+}
+
+.sharing input {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 0.625rem;
+  margin-top: 0.75rem;
+  border: 1px solid var(--line);
+  border-radius: 0.5rem;
+  background: var(--paper);
+  color: inherit;
+  font: inherit;
+}
+
+.sharing [role="status"] {
+  margin: 0.375rem 0 0;
+}
+
+.sharing [role="status"]:empty {
+  margin: 0;
+}
+
 .reveal {
   margin-bottom: 2rem;
 }
