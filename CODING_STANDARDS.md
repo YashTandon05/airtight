@@ -1,6 +1,6 @@
 # Coding standards
 
-Judgement calls for reviewers. `npm run check` and the pre-push hook cover the rest.
+Judgement calls for reviewers. `npm run check`, `npm run test:locks` and the pre-push hook cover the rest.
 
 ## Private puzzles and readings
 
@@ -10,4 +10,4 @@ Judgement calls for reviewers. `npm run check` and the pre-push hook cover the r
 ## Tests
 
 - **Puzzle IDs come from the puzzle.** Test data uses `puzzle.id`, because a reworded puzzle gets a new ID.
-- **Race tests go red without the lock.** Delete the lock and run `npm run test:postgres`. Embedded Postgres takes turns, and fresh connections rarely collide on the first round, so open the connections first and repeat the race.
+- **Locks without SQL are listed by hand.** `npm run test:locks` finds locking SQL on its own. If anything else keeps two requests apart, such as the order of two writes, add it to [the list](scripts/test-locks.ts).

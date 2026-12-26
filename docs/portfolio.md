@@ -69,7 +69,7 @@ Testing has $5 and play has $15. Neither resets or borrows from the other. Befor
 | The caller retries | A second reservation. If it doesn't fit, nothing is sent. |
 | The server restarts after midnight Pacific | Everything spent or reserved so far |
 
-The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. On PostgreSQL 17 the repeated race fails without the lock. These are rehearsals. No model has been called and no money spent.
+The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. [`npm run test:locks`](../scripts/test-locks.ts) takes the lock out and checks that the race then fails. These are rehearsals. No model has been called and no money spent.
 
 ### When judging fails
 
@@ -91,7 +91,7 @@ When the money runs out, [a new visitor](../app/page.tsx) gets a notice and the 
 
 That example is the puzzle's winning rule, so it must never help a live score. The [server](../src/server/demo.ts) shows it only once the money can't cover any new rule. Money held by a running reading may come back, so it doesn't count as spent. From then on the rule can't score in that day's game, even if someone had it read earlier. A player who already scored with it keeps that score. Review found four ways around an earlier version of this, and the [demo tests](../app/api/demo/route.test.ts) and judging tests now cover each one.
 
-Racing two tabs for the last try on PostgreSQL 17 exposed a bug that the embedded database had hidden. The server gave up its claim before it saved the try, so the second tab could pay for a reading it couldn't use. The claim now lasts until the try is saved. The [race tests](../app/api/tries/judging.test.ts) fail without that order or without either of the claim's unique keys.
+Racing two tabs for the last try on PostgreSQL 17 exposed a bug that the embedded database had hidden. The server gave up its claim before it saved the try, so the second tab could pay for a reading it couldn't use. The claim now lasts until the try is saved. The [race tests](../app/api/tries/judging.test.ts) fail without that order or without either of the claim's unique keys. CI [takes out each one](../scripts/test-locks.ts) to make sure.
 
 ## Inspect the AI engineering
 

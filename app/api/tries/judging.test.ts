@@ -164,9 +164,11 @@ test("a guest with one try left can't pay for two readings at once", async () =>
     await submit(gameId, seven, guest);
     await submit(gameId, eight, guest);
     const before = judge.sent.length;
-    const rivals = [1, 2].map((tab) => `Take umbrella ${round} from stand ${tab}.`);
+    // With this many tabs, one is always next in line when the first reading ends.
+    const rivals = Array.from({ length: 8 }, (_, tab) => `Take umbrella ${round} from stand ${tab}.`);
     const replies = await Promise.all(rivals.map((rule) => submit(gameId, rule, guest)));
-    expect(replies.map(({ status }) => status).toSorted()).toEqual([200, 409]);
+    expect(replies.filter(({ status }) => status === 200)).toHaveLength(1);
+    expect(replies.filter(({ status }) => status === 409)).toHaveLength(7);
     expect(judge.sent).toHaveLength(before + 1);
     expect((await openGame(guest)).progress).toMatchObject({ triesLeft: 0, history: [{ score: 7 }, { score: 8 }, { score: 7 }] });
   }

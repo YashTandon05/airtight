@@ -1,16 +1,18 @@
-// Runs the unit tests on a temporary Postgres server, where requests really collide: `npm run test:postgres -- spending`.
+// Runs a script with a real Postgres server, where requests really collide. Uses TEST_DATABASE_URL or starts a temporary one.
 import { spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, globSync, mkdtempSync, rmSync } from "node:fs";
 import { createServer, type AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
 
+if (process.env.TEST_DATABASE_URL) process.exit(run(process.env.TEST_DATABASE_URL));
+
 // The installers for Windows and Debian leave initdb off the PATH.
 const installed = globSync(["C:/Program Files/PostgreSQL/*/bin", "/usr/lib/postgresql/*/bin"]);
 const bin = [...(process.env.PATH ?? "").split(delimiter), ...installed]
   .find((folder) => existsSync(join(folder, "initdb")) || existsSync(join(folder, "initdb.exe")));
 if (!bin) {
-  console.error("Install PostgreSQL first, or set TEST_DATABASE_URL to a server you already have and run `npm test`.");
+  console.error("Install PostgreSQL first, or set TEST_DATABASE_URL to a server you already have.");
   process.exit(1);
 }
 
@@ -30,14 +32,15 @@ try {
     "fsync = off", "synchronous_commit = off", "full_page_writes = off", "",
   ].join("\n"));
   postgres("pg_ctl", "start", "-w", "-D", data, "-l", join(data, "server.log"));
-  const { status } = spawnSync(process.execPath, ["node_modules/vitest/vitest.mjs", "run", ...process.argv.slice(2)], {
-    stdio: "inherit",
-    env: { ...process.env, TEST_DATABASE_URL: `postgres://airtight@127.0.0.1:${port}/postgres` },
-  });
-  process.exitCode = status ?? 1;
+  process.exitCode = run(`postgres://airtight@127.0.0.1:${port}/postgres`);
 } finally {
   if (existsSync(join(data, "postmaster.pid"))) postgres("pg_ctl", "stop", "-m", "immediate", "-w", "-D", data);
   rmSync(data, { recursive: true, force: true, maxRetries: 20, retryDelay: 100 });
+}
+
+function run(TEST_DATABASE_URL: string) {
+  const { status } = spawnSync(process.execPath, process.argv.slice(2), { stdio: "inherit", env: { ...process.env, TEST_DATABASE_URL } });
+  return status ?? 1;
 }
 
 async function freePort() {

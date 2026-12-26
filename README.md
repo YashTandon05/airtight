@@ -64,7 +64,10 @@ By default a single Next.js process runs embedded Postgres with PGlite in the ig
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, failed readings and spending.
 - `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays in your copy of Chrome.
 
-Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI also runs `npm test` against a real Postgres server. With PostgreSQL installed, `npm run test:postgres` does the same on a temporary server. To use a server you already have, set `TEST_DATABASE_URL` and run `npm test`. Each test file works in a temporary schema of its own.
+Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI runs two more checks on a real server. With PostgreSQL installed, both start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
+
+- `npm run test:postgres` runs the same tests as `npm test`. Both can run part of them, as in `npm run test:postgres -- spending`.
+- `npm run test:locks` takes out each lock in turn and fails unless a test notices.
 
 ### The $20 cap
 

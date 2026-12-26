@@ -25,6 +25,8 @@ jobs:
       - run: npm ci
       - run: npm run check
       # Embedded Postgres takes turns. A real server lets the requests collide.
-      - run: npm test
+      - run: |
+          npm run test:postgres
+          npm run test:locks
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres

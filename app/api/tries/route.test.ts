@@ -256,6 +256,19 @@ test("a repeated puzzle gets a fresh game at Pacific midnight and refuses the st
   }
 });
 
+test("the day's first visitors all get the same game", async () => {
+  try {
+    // The first day only opens the connections. On later days the visits truly collide.
+    for (let day = 10; day < 20; day++) {
+      vi.setSystemTime(new Date(`2026-07-${day}T20:00:00Z`));
+      const games = await Promise.all([openGame(), openGame(), openGame()]);
+      expect(new Set(games.map(({ gameId }) => gameId)).size).toBe(1);
+    }
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("another guest can score the same rule and only complete scores spend their three tries", async () => {
   const { gameId } = await openGame();
   const first = randomUUID();
