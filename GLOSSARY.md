@@ -92,6 +92,10 @@ _Avoid_: Miss, disagreement
 A player's explicit request to review a verdict they question. Review may confirm the original reading.
 _Avoid_: Confirmed error
 
+**Report**:
+One verdict kept for review after a disagreement, with its rule, case and reason but not who sent it. Players who question the same verdict share one report.
+_Avoid_: Disagreement, judge error
+
 ### Results
 
 **Score**:

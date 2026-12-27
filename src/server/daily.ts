@@ -2,26 +2,42 @@ import type { Puzzle } from "../game/puzzle.ts";
 import { loadPuzzle } from "./load-puzzle.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
-export type DailyGame = { id: string; judgeVersion: string; pack: Puzzle; perfectExampleShown: boolean };
+export type DailyGame = { id: string; judgeVersion: string; pack: Puzzle; perfectExampleShown: boolean; resetAt: number };
 /** What the browser is told when the server turns a request down. */
 export type Refusal = { error: string; status: number };
 
 const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
-export const pacificDay = () => pacific.format(new Date());
+export const pacificDay = (time = new Date()) => pacific.format(time);
+
+const games = `
+  select g.id, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown",
+         extract(epoch from ((g.day + 1)::timestamp at time zone 'America/Los_Angeles'))::float8 * 1000 as "resetAt"
+    from daily_games g join puzzles p on p.id = g.puzzle_id`;
 
 export async function dailyGame(db: Connection, day = pacificDay()): Promise<DailyGame | undefined> {
-  const { rows } = await db.query<DailyGame>(
-    `select g.id, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown"
-       from daily_games g join puzzles p on p.id = g.puzzle_id where g.day = $1`,
-    [day],
-  );
+  const { rows } = await db.query<DailyGame>(`${games} where g.day = $1`, [day]);
   return rows[0];
+}
+
+export const gameEnded: Refusal = { error: "This game has ended. Refresh for today's puzzle.", status: 409 };
+
+/** Throw inside a transaction so a write blocked across reset rolls back. */
+export class DailyReset extends Error {}
+
+export function requireActiveGame(resetAt: number) {
+  if (Date.now() >= resetAt) throw new DailyReset();
 }
 
 /** The game a page was opened for, unless it was left open past midnight. */
 export async function currentGame(gameId: string): Promise<DailyGame | Refusal> {
   const game = await transaction((db) => dailyGame(db));
-  return game?.id === gameId ? game : { error: "This game has ended. Refresh for today's puzzle.", status: 409 };
+  return game?.id === gameId && Date.now() < game.resetAt ? game : gameEnded;
+}
+
+/** The game a page was opened for, even past midnight, for as long as it's saved. */
+export async function savedGame(gameId: string): Promise<DailyGame | Refusal> {
+  const { rows } = await transaction((db) => db.query<DailyGame>(`${games} where g.id = $1`, [gameId]));
+  return rows[0] ?? gameEnded;
 }
 
 /** Pin one puzzle for the day, even if the first visitors arrive together. */

@@ -1,14 +1,16 @@
 import type { ReactNode } from "react";
 import type { Progress } from "../src/game/progress.ts";
+import { Disagree, type OwnTry } from "./disagree.tsx";
+import { Feedback } from "./feedback.tsx";
 
 type Props = {
-  history: Progress["history"];
+  tries: OwnTry[];
   finish: NonNullable<Progress["finish"]>;
   children: ReactNode;
 };
 
-export function Result({ history, finish: { bestIndex, cases }, children }: Props) {
-  const best = history[bestIndex];
+export function Result({ tries, finish: { bestIndex, cases }, children }: Props) {
+  const best = tries[bestIndex];
   return (
     <>
       <div className="row">
@@ -16,11 +18,17 @@ export function Result({ history, finish: { bestIndex, cases }, children }: Prop
         <strong>{`Best score ${best.score}/10`}</strong>
       </div>
       <ol className="scores" aria-label="Your tries">
-        {history.map(({ rule, score }, index) => (
-          <li key={index} className={score === best.score ? "best" : ""}>
-            <strong className="points">{`${score}/10`}</strong>
-            <strong>Try {index + 1}{score === best.score && " · Best"}</strong>
-            <p>{rule}</p>
+        {tries.map((entry, index) => (
+          <li key={index} className={entry.score === best.score ? "best" : ""}>
+            <strong className="points">{`${entry.score}/10`}</strong>
+            <strong>Try {index + 1}{entry.score === best.score && " · Best"}</strong>
+            <p>{entry.rule}</p>
+            {index !== bestIndex && (
+              <details>
+                <summary>What went wrong</summary>
+                <Feedback {...entry} ownTry={entry} />
+              </details>
+            )}
           </li>
         ))}
       </ol>
@@ -36,6 +44,7 @@ export function Result({ history, finish: { bestIndex, cases }, children }: Prop
               <span>Your rule <b>{verdict}</b></span>
             </div>
             <p className="reason">{reason}</p>
+            <Disagree ownTry={best} situation={situation} />
           </li>
         ))}
       </ol>

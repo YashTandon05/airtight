@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Airtight reports</title>
+<style>
+<!-- include page.css -->
+  article { padding: 1.5rem 0; border-top: 1px solid var(--line); overflow-wrap: anywhere; }
+  article p { margin: 0; }
+  h2 { margin: .25rem 0 1rem; }
+  fieldset { padding: 0; border: 0; }
+  .minor { padding: .375rem 1rem; border-color: var(--line); color: var(--quiet); }
+  .delete { margin-left: auto; }
+  .outcome:not(:empty) { margin-top: 1rem; padding: .75rem 1rem; border-radius: .5rem; background: var(--tint); }
+  .error { color: light-dark(#a3231f, #ff9d97); }
+</style>
+<main>
+  <h1>Was the rule misread?</h1>
+  <p>In each case below, a player disagreed with how the judge read their rule. Decide whether the rule allows or bans what happens. The judge’s answer appears once you’ve given yours, and you can still change your mind.</p>
+  <p>These players agreed to a review. Nobody agreed to be quoted. To show a mistake in public, write your own example that causes it.</p>
+  <details open>
+    <summary>How to decide</summary>
+    <ul>
+      <!-- include how-to-decide.html -->
+      <li>If you can’t decide, leave the report unanswered.</li>
+    </ul>
+  </details>
+  <p id="status" role="status"></p>
+  <div id="reports"></div>
+</main>
+<script type="module">
+  const status = document.getElementById("status");
+  const say = (textContent, className = "") => Object.assign(status, { textContent, className });
+  const count = (number, name) => `${number} ${name}${number === 1 ? "" : "s"}`;
+
+  // Players wrote these rules. append() adds a string as text, so nothing in one can run as HTML.
+  function element(tag, properties, ...children) {
+    const node = Object.assign(document.createElement(tag), properties);
+    node.append(...children);
+    return node;
+  }
+
+  /** Gets every report and brings the counts up to date. */
+  async function load() {
+    const { waiting, reviewed } = await (await fetch("/reports")).json();
+    const errors = reviewed.filter(({ judgeError }) => judgeError).length;
+    say(waiting.length + reviewed.length === 0 ? "Nobody has reported a verdict."
+      : `${count(waiting.length, "report")} to review, ${reviewed.length} reviewed, ${count(errors, "judge error")}.`);
+    return [...waiting, ...reviewed];
+  }
+
+  // One change at a time, so two quick clicks are saved in order.
+  let last = Promise.resolve();
+  function change(id, method, body) {
+    return last = last.then(async () => {
+      try {
+        const { status } = await fetch(`/reports/${id}`, { method, body: JSON.stringify(body) });
+        if (status === 204 || status === 404) return await load(); // 404 means another tab deleted it.
+      } catch {}
+      say("Couldn’t confirm that change. Check that the review page is still running, then try again.", "failed");
+    });
+  }
+
+  function card(report) {
+    const choice = (reference, label) => {
+      const input = element("input", { type: "radio", name: report.id, value: reference, onchange: () => save("PUT", { reference }) });
+      return element("label", { className: "choice" }, input, label);
+    };
+    const choices = [choice("allowed", "Allowed"), choice("banned", "Banned")];
+    const clear = element("button", { type: "button", className: "minor", onclick: () => save("PUT", { reference: null }) }, "Clear answer");
+    const remove = element("button", { type: "button", className: "minor delete" }, "Delete");
+    remove.onclick = () => { if (confirm("Delete this report for good?")) save("DELETE"); };
+    const outcome = element("div", { className: "outcome", role: "status" });
+    const article = element("article", {},
+      element("p", { className: "quiet" }, report.setting),
+      element("h2", { className: "rule" }, report.rule),
+      element("fieldset", {}, element("legend", {}, report.situation), element("div", { className: "choices" }, ...choices, clear, remove)),
+      outcome,
+    );
+
+    async function save(method, body) {
+      const reports = await change(report.id, method, body);
+      const saved = reports ? reports.find(({ id }) => id === report.id) : report;
+      if (!saved) return article.remove();
+      report = saved;
+      show();
+    }
+    function show() {
+      const { reference, judgeError, verdict, reason, judgeVersion } = report;
+      for (const { firstChild: input } of choices) input.checked = input.value === reference;
+      clear.hidden = !reference;
+      outcome.replaceChildren(...(reference ? [
+        element("p", {},
+          element("strong", { className: judgeError ? "error" : "" }, judgeError ? "Judge error. " : "Not an error. "),
+          `The judge ${judgeError ? "" : "also "}read it as ${verdict}: “${reason}”`),
+        element("p", { className: "quiet" }, `Judge version ${judgeVersion}`),
+      ] : []));
+    }
+    show();
+    return article;
+  }
+
+  try {
+    document.getElementById("reports").append(...(await load()).map(card));
+  } catch {
+    say("Couldn’t load the reports. Check that the review page is still running, then refresh.", "failed");
+  }
+</script>
+</html>

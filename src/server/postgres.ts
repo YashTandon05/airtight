@@ -1,17 +1,20 @@
 import { AsyncLocalStorage } from "node:async_hooks";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
-import type { QueryResultRow } from "pg";
+import type { DatabaseError, QueryResultRow } from "pg";
 
 export type Connection = {
   query<T extends QueryResultRow>(sql: string, values?: unknown[]): Promise<{ rows: T[] }>;
 };
 
+const localFolder = () => process.env.AIRTIGHT_PGDATA || ".airtight";
+
 async function connect() {
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) {
     const { PGlite } = await import("@electric-sql/pglite");
-    const db = new PGlite(process.env.AIRTIGHT_PGDATA || ".airtight");
+    const db = new PGlite(localFolder());
     await db.exec(await readFile(join(process.cwd(), "src/server/schema.sql"), "utf8"));
     return db;
   }
@@ -37,6 +40,34 @@ async function connect() {
   };
 }
 
+/** Two programs with the local database open would lose each other's changes without an error, so let only one in. */
+function claimLocalDatabase() {
+  const folder = localFolder();
+  if (process.env.DATABASE_URL || folder.startsWith("memory://")) return;
+  const file = join(folder, "airtight.pid");
+  if (existsSync(file)) {
+    const holder = Number(readFileSync(file, "utf8"));
+    if (holder !== process.pid && isRunning(holder)) {
+      throw new Error(
+        `The local database in ${folder} is open in another program (process ${holder}). `
+        + `Stop that one first. If nothing else is running, delete ${file}.`,
+      );
+    }
+    rmSync(file); // Its program was killed before it could do this.
+  }
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(file, String(process.pid), { flag: "wx" }); // Fails if another program got here first.
+  process.once("exit", () => rmSync(file, { force: true }));
+}
+
+function isRunning(pid: number) {
+  try {
+    return process.kill(pid, 0); // Signal 0 only asks whether the process exists.
+  } catch (error) {
+    return (error as NodeJS.ErrnoException).code === "EPERM";
+  }
+}
+
 // Next can load the page and the route in separate module graphs. Share one
 // connection pool (or one local Postgres instance), including during hot reload.
 const server = globalThis as typeof globalThis & { airtightDb?: ReturnType<typeof connect> };
@@ -49,6 +80,19 @@ const inTransaction = new AsyncLocalStorage<true>();
  */
 export async function transaction<T>(run: (client: Connection) => Promise<T>): Promise<T> {
   if (inTransaction.getStore()) throw new Error("Already in a transaction. Pass its connection instead.");
-  const db = await (server.airtightDb ??= connect());
-  return inTransaction.run(true, () => db.transaction(run));
+  if (!server.airtightDb) claimLocalDatabase(); // If it refuses, the next request asks again.
+  try {
+    const db = await (server.airtightDb ??= connect());
+    return await inTransaction.run(true, () => db.transaction(run));
+  } catch (error) {
+    throw error instanceof Error && "severity" in error ? withoutValues(error as DatabaseError) : error;
+  }
+}
+
+/** Even the first line of a Postgres error can quote a parameter. Rebuild the stack without it. */
+function withoutValues({ code, table, constraint }: DatabaseError) {
+  const message = constraint
+    ? `Write violates ${code === "23514" ? "check " : ""}constraint "${constraint}"`
+    : `Postgres error ${code}`;
+  return Object.assign(new Error(message), { code, table, constraint });
 }

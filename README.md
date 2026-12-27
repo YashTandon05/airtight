@@ -8,9 +8,11 @@ Airtight is a daily puzzle game about finding gaps like that one. You have three
 
 Play without an account. This browser remembers your progress. While you can still revise, you see up to two examples with reasons. One shows what slipped through and the other shows what your rule blocked by mistake.
 
-Local play uses fixed readings. Only an exact match can earn a score. If a reply gets lost, choose **Retry submission** to recover it without spending another try. Deliberately submitting the same words again uses another try. Refresh to resume that day’s game. A different browser starts fresh. Everyone gets a new game at midnight Pacific time.
+Local play uses fixed readings. Only an exact match can earn a score. If a reply gets lost, choose **Retry submission** that day to recover it without spending another try. Deliberately submitting the same words again uses another try. Refresh to resume that day’s game. A different browser starts fresh.
 
-Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Sharing and live AI judging are still planned.
+Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when the puzzle repeats. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
+
+Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Share your scores with a friend and optionally include a best rule for them to read after they finish. If a rule was misread, choose **I disagree** to have a person check it. Your score stays the same. Live AI judging is still planned.
 
 ## Run the demo
 
@@ -41,6 +43,26 @@ Start with a fresh browser profile for each path. Use **Load an example** and **
 
 Choose **Reveal a verified 10/10 rule** to see one way to match all ten targets. Try that wording in a fresh profile to finish on the first try.
 
+## Compare with a friend
+
+1. In a fresh profile, submit the second practice example, then the third example twice. Both 9/10 tries are marked **Best**.
+2. Under **Compare with a friend**, choose **Create link** to share just the scores. Copy it. Then choose **Include rule from try 3** and create a second link. Each link keeps its own choice.
+3. Open either link in a private window. You’ll see 7, 9 and 9 in order. In that window, submit a rule and confirm **Give up**. Only the second link shows the rule. Both links expire at midnight Pacific time.
+
+The practice puzzle has one 9/10 example. The [sharing tests](app/api/tries/sharing.test.ts) use a simulated judge to give two different rules 9/10 and check which one the friend sees.
+
+## Report a misread rule
+
+These steps stop the game, which loses anything saved with `AIRTIGHT_PGDATA=memory://`. If you practice that way, use an empty folder outside the repository in its place, for both the game and the review.
+
+1. In a fresh profile, submit the second practice example. It lets Mia keep an umbrella for good. Under that case, choose **I disagree**. Read what a report keeps, then choose **Cancel**. Nothing is sent.
+2. Choose **I disagree** again and then **Send report**. The button changes to **Reported**. You still have 7/10 and two tries.
+3. Stop the game and run `npm run review`. Open the address it prints. The page shows the rule and the case, and hides what the judge said.
+4. Choose **Allowed**, which is how the rule reads. The judge agrees, so this isn't an error. Choose **Banned** to see how a judge error looks.
+5. Stop the review, start the game and refresh. The score is still 7/10.
+
+The review page runs only on your computer. It uses the same database as `npm run dev`. **Clear answer** returns a report to the ones still to review. **Delete** removes it for good.
+
 ## Check the judge offline
 
 Two readings earn **8/10** but agree on only **6/10** verdicts. A different rule earns **4/10** with all ten verdicts matching the reference reading. Reproduce both examples after installing dependencies.
@@ -66,15 +88,23 @@ With the private development readings, `npm run compare:judges` checks both sets
 
 ## Storage and checks
 
-By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, apply the schema and put its connection string in `DATABASE_URL` in `.env.local` before starting Next.js. Reapply the schema when upgrading an existing database. It keeps previous scores and marks existing fixed judgments as `fixed-v1`. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. Two programs using it at once would lose saved rows, so the second one refuses to open it. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, apply the schema and put its connection string in `DATABASE_URL` in `.env.local` before starting Next.js. Reapply the schema when upgrading an existing database. It keeps previous scores and marks existing fixed judgments as `fixed-v1`. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+
+### Daily cleanup
+
+An open page can still send a report while its try is saved. After the first hour of the new Pacific day, the next visit [clears expired games](src/server/cleanup.ts). This removes rules, explanations, links and the record of who reported a verdict. Reports, daily totals and the spending ledger survive. [See what the tests verify](docs/portfolio.md#crossing-pacific-midnight).
+
+On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily schedule](vercel.json) calls [the cleanup route](app/api/cleanup/route.ts) at 09:00 UTC so it also runs on quiet days. The route requires [Vercel’s authorization header](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#securing-cron-jobs). The [actual start time can vary](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing#hobby-scheduling-limits). Link expiry is independent of that schedule.
+
+### Checks
 
 `npm run check` runs these three, and CI runs it on every push. The last one needs Google Chrome.
 
 - `npm run typecheck` checks TypeScript.
-- `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, failed readings and spending.
-- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays in your copy of Chrome.
+- `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings and spending.
+- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game and reviews reports in your copy of Chrome.
 
-Tests use isolated in-memory Postgres databases. Those handle one transaction at a time, so CI runs two more checks on a real server. With PostgreSQL installed, both start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
+Tests use isolated Postgres databases, in memory or in a temporary folder. PGlite handles one transaction at a time, so CI runs two more checks on a real server. With PostgreSQL installed, both start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
 
 - `npm run test:postgres` runs the same tests as `npm test`. Both can run part of them, as in `npm run test:postgres -- spending`.
 - `npm run test:locks` takes out each lock in turn and fails unless a test notices.

@@ -27,6 +27,15 @@ create table if not exists surrenders (
   primary key (game_id, guest_id)
 );
 
+-- A link points at a finished game. It keeps no copy of a player's words.
+create table if not exists shared_results (
+  id uuid primary key default gen_random_uuid(),
+  game_id uuid not null references daily_games on delete cascade,
+  guest_id uuid not null,
+  included_try smallint check (included_try between 1 and 3),
+  unique nulls not distinct (game_id, guest_id, included_try)
+);
+
 create table if not exists judgments (
   id uuid primary key default gen_random_uuid(),
   game_id uuid not null references daily_games,
@@ -36,6 +45,7 @@ create table if not exists judgments (
 
 -- Existing judgments all came from fixed-v1. Require the pinned version on new writes.
 alter table judgments add column if not exists judge_version text not null default 'fixed-v1';
+alter table judgments add column if not exists reading_ms integer;
 alter table judgments alter column judge_version drop default;
 alter table judgments drop constraint if exists judgments_game_id_rule_key;
 create unique index if not exists judgment_per_rule on judgments (game_id, judge_version, rule);
@@ -62,6 +72,12 @@ create table if not exists scored_tries (
   banned_in_error jsonb
 );
 
+-- The situations this player has already reported. Nothing else shows who sent a report, so it must go when the try does.
+alter table scored_tries add column if not exists reported text[] not null default '{}';
+
+-- A score returned after midnight unlocks no verdicts to report, even on the last try.
+alter table scored_tries add column if not exists score_only boolean not null default false;
+
 -- One row, inserted by hand once for the whole project, opens the ledger. Its
 -- entries are in paid_calls. Without the row no paid call starts, so an empty or
 -- replaced database can't quietly grant another $20.
@@ -84,10 +100,42 @@ create table if not exists paid_calls (
 );
 
 -- How many paid calls each network has caused today. The network is a keyed hash
--- of the visitor's address. Only a paid call on a later day deletes these rows.
+-- of the visitor's address. Cleanup runs even if there's never another paid call.
 create table if not exists daily_calls (
   day date not null,
   network text not null,
   calls integer not null,
   primary key (day, network)
+);
+
+-- One day's counts, with no guest, link, rule, hash or verdict text. Older judgments have no timing.
+create table if not exists daily_totals (
+  day date primary key,
+  players integer not null,
+  submissions integer not null,
+  tries integer not null,
+  finishes integer not null,
+  links integer not null,
+  judgments integer not null,
+  timed_judgments integer not null,
+  reading_ms bigint not null
+);
+
+-- One verdict a player disagreed with, copied so a reviewer can still check it once the day's game is deleted.
+-- After that, nothing may lead back to the player. Don't add a guest, game, submission or judgment ID, or a time of day.
+create table if not exists reports (
+  id uuid primary key default gen_random_uuid(),
+  day date not null,
+  puzzle_id text not null,
+  judge_version text not null,
+  setting text not null,
+  rule text not null,
+  case_id text not null,
+  situation text not null,
+  verdict text not null,
+  reason text not null,
+  -- The reviewer's own reading. Until there is one, the report proves nothing about the judge.
+  reference text check (reference in ('allowed', 'banned')),
+  -- Guests who submit the same words share a judgment, so they question the same verdict.
+  unique (day, puzzle_id, judge_version, rule, case_id)
 );

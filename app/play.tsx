@@ -5,23 +5,32 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bestScore, type Progress } from "../src/game/progress.ts";
 import { checkRule, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
 import type { PlayRequest } from "../src/server/game.ts";
+import type { OwnTry } from "./disagree.tsx";
 import { Feedback } from "./feedback.tsx";
 import { Result } from "./result.tsx";
+import { sendPlayRequest } from "./send-play-request.ts";
+import { FriendResult, Share } from "./share.tsx";
 
 type Props = {
   gameId: string;
+  resetInMs: number;
   bannedForms: string[];
   examples: { id: string; rule: string }[];
   progress: Progress;
   outOfBudget: boolean;
 };
 
-export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: Props) {
+export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget }: Props) {
   const [reply, setReply] = useState(progress);
   // A refreshed page can know more than the last reply, for example if another tab scored a try.
   const { history, triesLeft, finish } = progress.triesLeft < reply.triesLeft ? progress : reply;
+  const tries = history.map((entry, index): OwnTry => ({ ...entry, gameId, number: index + 1 }));
   const [rule, setRule] = useState("");
   const [example, setExample] = useState<string>();
+  const [linksExpired, setLinksExpired] = useState(false);
+  const requestStart = useRef(0);
+  const resetAt = useRef(Infinity);
+  const [lateScore, setLateScore] = useState<number | "dismissed">();
   const [pending, setPending] = useState<PlayRequest>();
   const [retryId, setRetryId] = useState<string>();
   const [error, setError] = useState("");
@@ -29,6 +38,25 @@ export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: P
   const result = useRef<HTMLElement>(null);
   const router = useRouter();
   const { words, characters, banned, problem } = checkRule(rule, bannedForms);
+
+  useEffect(() => {
+    // Start counting at navigation (zero on this clock) or refresh, before waiting for React.
+    resetAt.current = Math.min(resetAt.current, requestStart.current + resetInMs);
+    const timer = setTimeout(() => setLinksExpired(true), resetAt.current - performance.now());
+    return () => clearTimeout(timer);
+  }, [resetInMs]);
+
+  useEffect(() => {
+    if (typeof lateScore !== "number") return;
+    // A browser can restore this page from memory without asking the server again.
+    const dismiss = () => setLateScore("dismissed");
+    window.addEventListener("pagehide", dismiss);
+    window.addEventListener("pageshow", dismiss);
+    return () => {
+      window.removeEventListener("pagehide", dismiss);
+      window.removeEventListener("pageshow", dismiss);
+    };
+  }, [lateScore]);
 
   useEffect(() => {
     if (finish && !progress.finish) {
@@ -49,21 +77,24 @@ export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: P
     setPending(action);
     setError("");
     try {
-      const response = await fetch("/api/tries", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(action),
-      });
-      const data = await response.json();
+      const { response, data, newlyScored } = await sendPlayRequest(action);
       if (!response.ok) {
-        if (typeof data.error !== "string") throw new Error("Missing error message");
         // A failed retry cannot tell us whether the original delivery scored.
         if ("rule" in action && (response.status === 408 || response.status === 429 || response.status >= 500)) {
           setRetryId(action.submissionId);
         }
         // If the budget is spent, the page has something else to offer.
-        if (response.status === 503) router.refresh();
+        if (response.status === 503) {
+          requestStart.current = performance.now();
+          router.refresh();
+        }
         return setError(data.error);
+      }
+      if ("lateScore" in data) return setLateScore(data.lateScore);
+      // The server sent progress before midnight, but it crossed midnight on the way here.
+      if (performance.now() >= resetAt.current) {
+        if (newlyScored) setLateScore(data.history.at(-1).score);
+        return;
       }
       if ("revealExample" in action) return setExample(data.rule);
       setReply(data);
@@ -81,10 +112,24 @@ export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: P
     }
   }
 
+  if (lateScore !== undefined) {
+    return (
+      <div className="notice" role="status">
+        {lateScore !== "dismissed" && <p>Yesterday’s score was {lateScore}/10.</p>}
+        <a href="/">Play today’s puzzle</a>
+      </div>
+    );
+  }
+
+  const friend = linksExpired
+    ? <p className="notice">Today’s links have expired. Refresh for the new puzzle.</p>
+    : <FriendResult gameId={gameId} finished={!!finish} />;
   if (finish) {
     return (
       <section className="play" aria-labelledby="play" ref={result} tabIndex={-1}>
-        <Result history={history} finish={finish}>
+        {friend}
+        <Result tries={tries} finish={finish}>
+          {!linksExpired && <Share gameId={gameId} history={history} />}
           <div className="reveal" aria-live="polite">
             {example ? (
               <>
@@ -111,10 +156,11 @@ export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: P
         : "You can still explore today’s puzzle in the demo."}
     </p>
   );
-  if (notice && history.length === 0) return notice;
+  if (notice && history.length === 0) return <>{friend}{notice}</>;
 
   return (
     <section className="play" aria-labelledby="play">
+      {friend}
       {notice}
       <div className="row">
         <h2 id="play"><label htmlFor="rule">Your rule</label></h2>
@@ -155,14 +201,14 @@ export function Play({ gameId, bannedForms, examples, progress, outOfBudget }: P
         <p id="problem" role="status" className="warning">{error || (rule && problem)}</p>
       </form>
       <div className="history" aria-live="polite">
-        {history.map((entry, index) => (
-          <details key={index} open={index === history.length - 1}>
+        {tries.map((entry, index) => (
+          <details key={index} open={index === tries.length - 1}>
             <summary>
               <strong>{`Try ${index + 1}`}</strong>
               <strong className="points">{`${entry.score}/10`}</strong>
               <span>{entry.rule}</span>
             </summary>
-            <Feedback {...entry} />
+            <Feedback {...entry} ownTry={entry} />
           </details>
         ))}
       </div>

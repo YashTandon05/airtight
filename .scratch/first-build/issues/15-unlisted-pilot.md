@@ -18,3 +18,4 @@
 ## Comments
 
 - **From ticket 09.** Two browsers on one network share a limit of 60 paid readings a day. The limit trusts `x-forwarded-for`, which [Vercel overwrites](https://vercel.com/docs/headers/request-headers) so a visitor can't choose it. Check that first if anything else sits in front of the app.
+- **From ticket 10.** Apply the updated schema on Neon. Set `CRON_SECRET` and verify [scheduled cleanup](../../../README.md#daily-cleanup) runs in production without a page visit. Use distinct practice wording to check hosting logs, database logs, error reporting and traces. Local checks cover the application’s output only.
