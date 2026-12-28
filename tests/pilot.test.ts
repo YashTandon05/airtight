@@ -1,17 +1,22 @@
 import { execFile } from "node:child_process";
+import { randomUUID } from "node:crypto";
 import { chromium } from "playwright-core";
-import { expect, onTestFinished, test } from "vitest";
+import { expect, onTestFinished, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { choice, editor, link, open, press, see, submit } from "../scripts/player.ts";
 import { findSecrets } from "../scripts/puzzle-secrets.ts";
 import { puzzleSchema } from "../src/game/puzzle.ts";
 import { MAX_CHARACTERS } from "../src/game/rule.ts";
+import { waitingReports } from "../src/reports/reports.ts";
+import { pacificDay } from "../src/server/daily.ts";
+import { openGame } from "../src/server/game.ts";
 import { judgeInput } from "../src/server/judge.ts";
 import { readingBound } from "../src/server/openai.ts";
 import { transaction } from "../src/server/postgres.ts";
 import { budgetLeft } from "../src/server/spending.ts";
 import "./database.ts";
 import { startLiveSite } from "./live-site.ts";
+import { measure, play } from "./play.ts";
 import { leaveInPlay } from "./simulated-judge.ts";
 
 // Rehearses the pilot on the deployed files, with real Postgres, Chrome and simulated OpenAI replies.
@@ -23,6 +28,20 @@ async function savedIds() {
   return rows.map(({ id }) => id);
 }
 
+/** Leaves a game from two days ago that the cleanup hasn't reached, with a timed score and paid calls from two networks. */
+async function playEarlier() {
+  vi.setSystemTime(Date.now() - 48 * 60 * 60 * 1000);
+  try {
+    const [guest, submissionId] = [randomUUID(), randomUUID()];
+    const { gameId } = await openGame();
+    expect((await play(gameId, guest, { submissionId, rule: puzzle.examples[0].rule })).status).toBe(200);
+    expect((await measure(guest, { submissionId, feedbackMs: 900 })).status).toBe(204);
+    await transaction((db) => db.query("insert into daily_calls (day, network, calls) values ($1, 'one', 1), ($1, 'two', 1)", [pacificDay()]));
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
 /** Runs `npm run check:pilot` against a site here. */
 const checkPilot = (origin: string, ...args: string[]) => new Promise<{ code: unknown; stdout: string; stderr: string }>((resolve) => {
   const env = { ...process.env, PILOT_URL: origin };
@@ -31,22 +50,24 @@ const checkPilot = (origin: string, ...args: string[]) => new Promise<{ code: un
 
 test.runIf(process.env.TEST_DATABASE_URL)("the hosted check plays with two guests, pays for three readings and says what's wrong with the judge and the host", async () => {
   const live = await startLiveSite();
+  await playEarlier();
   expect(await checkPilot(live.origin)).toMatchObject({ code: 0, stdout: expect.stringMatching(/\nPlan only\. No calls made\.\n$/), stderr: "" });
   expect(await budgetLeft("play")).toBe(15_000_000);
 
   const { code, stdout, stderr } = await checkPilot(live.origin, "--paid");
   // The simulated judge gives any new rule 7/10. Nothing in front of this site replaces the addresses that visitors make up, as Vercel would.
   expect(stderr).toBe([
-    "The judge gave 7, 7, 7 and 7, 7 to rules that should all score 5.",
+    "Rules that should all score 5 scored 7, 7, 7 and 7, 7, so the judge misread a case.",
     "The host trusts a network address that a visitor makes up, so the daily limit stops nobody.\n",
   ].join("\n"));
   expect(code).toBe(1);
   expect(await budgetLeft("play")).toBe(15_000_000 - 3 * 4400);
+  expect(await waitingReports()).toHaveLength(0); // Nobody has to review the check's own disagreement.
 
   const ids = await savedIds();
   expect(ids).toHaveLength(3); // Two guests and a link.
-  const word = stdout.match(/Look for (\w+) in the host's logs/)![1];
-  expect([word, ...ids].filter(live.wasLogged)).toEqual([]);
+  const word = stdout.match(/Look for (\w+) in the host's logs and traces/)![1];
+  expect([word, "practice-server-key", ...ids].filter(live.wasLogged)).toEqual([]);
   expect(findSecrets(puzzle, live.logs())).toEqual([]);
 }, 90_000);
 

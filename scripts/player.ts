@@ -1,4 +1,4 @@
-import type { BrowserContext, Page } from "playwright-core";
+import type { BrowserContext, Locator, Page } from "playwright-core";
 
 // What a player does on the page, for anything that plays the game in Chrome.
 
@@ -19,4 +19,12 @@ export const link = (page: Page) => page.getByRole("textbox", { name: "Result li
 export async function submit(page: Page, rule: string) {
   await editor(page).fill(rule);
   await press(page, "Submit rule");
+}
+
+export const disagree = (verdict: Locator) => verdict.getByRole("button", { name: /^I disagree/ });
+export const reported = (verdict: Locator) => verdict.getByText("Reported", { exact: true }).waitFor();
+export async function report(page: Page, verdict: Locator) {
+  await disagree(verdict).click();
+  await press(page, "Send report");
+  await reported(verdict);
 }

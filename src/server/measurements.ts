@@ -85,6 +85,10 @@ export type MeasuredDay = Counts & {
   cost: Cost;
 };
 
+/** How long each of a day's scores took to appear, however it arrived. */
+export const feedbackTimes = (day: Counts) =>
+  [day.fresh_feedback_ms, day.waited_feedback_ms, day.reused_feedback_ms, day.retried_feedback_ms].flat();
+
 const times = (kind: string) => `
   coalesce(array_agg(feedback_ms order by feedback_ms) filter (where feedback_kind = '${kind}' and feedback_ms is not null), '{}')
     as ${kind}_feedback_ms`;

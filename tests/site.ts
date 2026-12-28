@@ -27,7 +27,8 @@ export async function startSite({ puzzleFile, liveDatabase, captureDiagnostics }
       PATH, SystemRoot, NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: String(port),
       ...(liveDatabase
         ? { DATABASE_URL: liveDatabase, OPENAI_API_KEY: "practice-server-key" }
-        : { AIRTIGHT_PUZZLE_FILE: resolve(puzzleFile!), AIRTIGHT_PGDATA: "memory://" }),
+        // Empty settings also win over an `.env` file, which Next would have copied into the build.
+        : { DATABASE_URL: "", OPENAI_API_KEY: "", AIRTIGHT_PUZZLE_FILE: resolve(puzzleFile!), AIRTIGHT_PGDATA: "memory://" }),
     },
     stdio: [...(captureDiagnostics ? ["ignore", "pipe", "pipe"] as const : ["ignore", "ignore", "ignore"] as const), "ipc"],
   });

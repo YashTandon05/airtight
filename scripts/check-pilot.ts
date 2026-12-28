@@ -3,8 +3,9 @@
 import { chromium } from "playwright-core";
 import { readingBound } from "../src/server/openai.ts";
 import { budgetLeft } from "../src/server/spending.ts";
+import { fail, finish } from "./command.ts";
 import { dollars } from "./format.ts";
-import { PAID_CALLS, playPilot } from "./pilot.ts";
+import { MODEL, PAID_CALLS, playPilot } from "./pilot.ts";
 
 async function main(args: string[]) {
   if (args.length && (args.length !== 1 || args[0] !== "--paid")) {
@@ -15,27 +16,30 @@ async function main(args: string[]) {
   const { origin } = new URL(PILOT_URL);
   const before = await budgetLeft("play");
   console.log(`Two guests will play today's game at ${origin}.`);
-  console.log(`${PAID_CALLS} new rules cost at most ${dollars(PAID_CALLS * readingBound("gpt-6.1-terra"))} of the ${dollars(before)} left for play.`);
+  console.log(`${PAID_CALLS} new rules cost at most ${dollars(PAID_CALLS * readingBound(MODEL))} of the ${dollars(before)} left for play.`);
   if (!args.length) return "Plan only. No calls made.";
 
   const chrome = await chromium.launch({ channel: "chrome" });
-  const { scores, networks, code } = await playPilot(chrome, origin, console.log).finally(() => chrome.close());
-  console.log(`It cost ${dollars(before - await budgetLeft("play"))}. Look for ${code} in the host's logs. It's in every rule, so it shouldn't be there.`);
-  const problems = [
-    ...([...scores.alex, ...scores.bea].some((score) => score !== 5)
-      ? [`The judge gave ${scores.alex.join(", ")} and ${scores.bea.join(", ")} to rules that should all score 5.`] : []),
-    ...(networks > 1 ? ["The host trusts a network address that a visitor makes up, so the daily limit stops nobody."] : []),
-  ];
-  if (problems.length) throw new Error(problems.join("\n"));
+  try {
+    const { scores, networks, word } = await playPilot(chrome, origin, console.log);
+    console.log(`Look for ${word} in the host's logs and traces. It's in every rule, so it shouldn't be there.`);
+    const problems = [
+      ...([...scores.alex, ...scores.bea].some((score) => score !== 5)
+        ? [`Rules that should all score 5 scored ${scores.alex.join(", ")} and ${scores.bea.join(", ")}, so the judge misread a case.`] : []),
+      ...(networks > 1 ? ["The host trusts a network address that a visitor makes up, so the daily limit stops nobody."] : []),
+    ];
+    if (problems.length) throw new Error(problems.join("\n"));
+  } finally {
+    await chrome.close();
+    console.log(`It cost ${dollars(before - await budgetLeft("play"))}.`);
+  }
   return "Everything worked.";
 }
 
 try {
-  const result = await main(process.argv.slice(2));
-  // An idle database connection would keep the program open for ten more seconds.
-  process.stdout.write(`${result}\n`, () => process.exit());
+  finish(await main(process.argv.slice(2)));
 } catch (error) {
-  // The log in a browser error can quote the page.
-  console.error((error as Error).message.split("\nCall log:")[0]);
-  process.exit(1);
+  const problem = error as Error;
+  problem.message = problem.message.split("\nCall log:")[0]; // That log can quote the page.
+  fail(problem);
 }

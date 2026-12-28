@@ -2,10 +2,10 @@ import { execFileSync } from "node:child_process";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
-import { choice, editor, link, open, press, see, submit } from "../scripts/player.ts";
+import { choice, disagree, editor, link, open, press, report, reported, see, submit } from "../scripts/player.ts";
 import { pacificDay } from "../src/server/daily.ts";
 import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
-import { measurements } from "../src/server/measurements.ts";
+import { feedbackTimes, measurements } from "../src/server/measurements.ts";
 import { transaction } from "../src/server/postgres.ts";
 import { budgetLeft } from "../src/server/spending.ts";
 import "./database.ts";
@@ -43,8 +43,7 @@ const visit = async (guest?: BrowserContext, url = site.origin) => open(guest ??
 /** The page says when a score appeared without making anyone wait, so its last message can take a moment. */
 const timed = (tries: number) => vi.waitFor(async () => {
   const { days: [today] } = await measurements();
-  const times = [today.fresh_feedback_ms, today.waited_feedback_ms, today.reused_feedback_ms, today.retried_feedback_ms];
-  expect(times.flat()).toHaveLength(tries);
+  expect(feedbackTimes(today)).toHaveLength(tries);
   return today;
 }, { timeout: 5000 });
 const MINUTE = 60_000;
@@ -504,14 +503,6 @@ function requests(page: Page) {
     if (request.method() === "POST" && !request.url().endsWith("/api/measurements")) sent.push(request.postDataJSON());
   });
   return sent;
-}
-
-const reported = (part: Locator) => part.getByText("Reported", { exact: true }).waitFor();
-const disagree = (part: Locator) => part.getByRole("button", { name: /^I disagree/ });
-async function report(page: Page, part: Locator) {
-  await disagree(part).click();
-  await press(page, "Send report");
-  await reported(part);
 }
 
 test("only Send report sends a verdict, and the score, tries and draft stay as they were", async () => {
