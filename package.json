@@ -14,6 +14,7 @@
     "test": "vitest run",
     "test:postgres": "node scripts/with-postgres.ts node_modules/vitest/vitest.mjs run",
     "test:locks": "node scripts/with-postgres.ts scripts/test-locks.ts",
+    "apply:schema": "node --env-file-if-exists=.env.local scripts/apply-schema.ts",
     "check:private": "node scripts/check-private.ts",
     "test:build": "next build && vitest run --config vitest.build.config.ts",
     "read": "node scripts/read.ts",
