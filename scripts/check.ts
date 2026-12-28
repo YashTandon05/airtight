@@ -19,21 +19,13 @@ async function run(command: string, env: Record<string, string> = {}) {
   console.log(output);
 }
 
-async function siteChecks() {
-  await run("lint");
-  await run("typecheck");
-  await run("test:build");
-}
-
-async function databaseChecks() {
-  // Embedded Postgres takes turns. A real server lets the requests collide.
-  await run("test", { TEST_DATABASE_URL: "" });
-  await run("test:postgres");
-  // Seed 3 runs the two cleanup tests in reverse order.
-  await run("test:postgres -- --sequence.shuffle.tests --sequence.seed=3");
-}
-
-await Promise.all([siteChecks(), databaseChecks()]);
-await run("test:locks"); // Alone, because it needs requests to collide and a busy computer can keep them apart.
+// One at a time. Side by side made `npm test` more than twice as slow in CI, and its tests have time limits.
+await run("lint");
+await run("typecheck");
+await run("test", { TEST_DATABASE_URL: "" }); // Embedded Postgres takes turns. A real server lets the requests collide.
+await run("test:postgres");
+await run("test:postgres -- --sequence.shuffle.tests --sequence.seed=3"); // Seed 3 runs the two cleanup tests in reverse order.
+await run("test:locks");
+await run("test:build");
 console.log(failed.length ? `Failed: ${failed.join(", ")}` : "Everything passed.");
 process.exitCode = failed.length ? 1 : 0;

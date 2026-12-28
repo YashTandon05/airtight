@@ -100,7 +100,7 @@ On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily
 
 ### Checks
 
-`npm run check` runs everything below, and CI runs the same command on every push. It takes about two minutes and needs Google Chrome and PostgreSQL. A failure doesn't stop the rest, so one run shows every problem.
+`npm run check` runs everything below, and CI runs the same command on every push. It takes two to three minutes and needs Google Chrome and PostgreSQL. A failure doesn't stop the rest, so one run shows every problem.
 
 - `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
 - `npm run typecheck` checks TypeScript.
