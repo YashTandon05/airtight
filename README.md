@@ -119,7 +119,7 @@ npm run build
 npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow" --reporter=default
 ```
 
-**Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server when real players get the link. It has to be running before anyone submits a rule that Pacific day, because a day keeps its label after that. The summary never adds rehearsals to days with real players.
+**Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server when real players get the link. It has to be running before anyone submits a rule that Pacific day, because a day keeps its label after that. On Vercel, deploy again after setting it. [A running site keeps its old settings](https://vercel.com/docs/environment-variables). The summary never adds rehearsals to days with real players.
 
 Airtight keeps [counts and no record of players](docs/adr/0007-counts-without-players.md). To notice someone coming back, their browser remembers the date of its last score for 30 days.
 
@@ -130,7 +130,15 @@ Anyone with the site’s address can play, without an account. The page asks sea
 1. In the main checkout, run `npm run apply:schema` and then `npm run save:puzzle`. A host has no private files, so each new day opens with the puzzle that was saved last. A day that’s already open keeps its own. A changed puzzle needs a new ID.
 2. Create a Vercel project with a name nobody can guess. Don’t connect it to this repository, because GitHub would show its address here.
 3. Give its production environment `DATABASE_URL`, `OPENAI_API_KEY` and a random [`CRON_SECRET`](#daily-cleanup).
-4. Run `npx vercel deploy --prod --project <name>`. It uploads only [what the site is built from](.vercelignore). [Its settings](vercel.json) run it in Ohio, next to our database. If yours is elsewhere, change the region, because each score takes dozens of trips to the database.
+4. Deploy a copy without Git’s history, because a free Vercel account [only takes commits by its owner](https://vercel.com/docs/deployments/troubleshoot-project-collaboration). Delete the copy afterwards. The first command never replaces old files.
+
+   ```sh
+   git checkout-index --all --prefix=../airtight-site/
+   cd ../airtight-site
+   npx vercel deploy --prod --project <name>
+   ```
+
+   Vercel gets only [what the site is built from](.vercelignore). [Its settings](vercel.json) run it in Ohio, next to our database. If yours is elsewhere, change the region, because each score takes dozens of trips to the database.
 5. Add the address to `.env.live` as `PILOT_URL`. `npm run check:pilot` prints what a check can cost. `npm run check:pilot -- --paid` plays today’s game there as two guests in your copy of Chrome and stops at the first thing that’s wrong. It pays for three readings and refuses to play on a day with real players.
 
 To rehearse that check **without paying**, use PostgreSQL and Chrome. A second rehearsal plays a night when OpenAI fails, the money runs out and midnight passes before a score arrives.
