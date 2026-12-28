@@ -4,14 +4,16 @@
 
 **Blocked by:** 10 Cross Pacific midnight safely · 14 Measure real play without rule text
 
-**Status:** ready-for-human
+**Status:** ready-for-agent
 
 ## Acceptance criteria
 
-- [ ] Verify an unlisted deployment accepts anyone with the link, without accounts or invitation codes. Confirm the 100 human checks and the two-model comparison have evidence, with one pinned candidate.
-- [ ] Play through two independent guest browsers. Exercise retries, simultaneous identical wording, a race for the last try, a tie, canceled and confirmed surrender, a friend’s gated reveal and a separate disagreement.
-- [ ] Exercise a nearly depleted allowance, provider failure, demo fallback, midnight expiry and a late result with controlled conditions. Verify the cumulative ledger and privacy checks without draining real balances.
-  - Only Vercel’s logs and traces are left. [Two rehearsals on 2026-12-28](../../../docs/portfolio.md#checking-the-pilot) cover the rest, and [tests](../../../tests/pilot.test.ts) replay them.
+- [x] Verify an unlisted deployment accepts anyone with the link, without accounts or invitation codes. Confirm the 100 human checks and the two-model comparison have evidence, with one pinned candidate.
+  - Two new guests [opened the site on Vercel](../../../docs/portfolio.md#checking-the-pilot) without signing in. Both readers’ 100 decisions pass `npm run check:readings`, and the [comparison](../../../docs/model-comparison.md) chose `gpt-6.1-terra-v1`.
+- [x] Play through two independent guest browsers. Exercise retries, simultaneous identical wording, a race for the last try, a tie, canceled and confirmed surrender, a friend’s gated reveal and a separate disagreement.
+  - The [pilot check](../../../scripts/pilot.ts) does all of it, and passed on Vercel with the real judge.
+- [x] Exercise a nearly depleted allowance, provider failure, demo fallback, midnight expiry and a late result with controlled conditions. Verify the cumulative ledger and privacy checks without draining real balances.
+  - A [test](../../../tests/pilot.test.ts) replays that night with simulated replies. After the runs on Vercel, the ledger matched every reading and its [logs held nothing private](../../../docs/portfolio.md#where-players-words-could-end-up).
 - [ ] Record a go or hold decision with reproducible results. Only a passing build is eligible to share as an unlisted pilot. Distribution is a separate action.
 
 **Decisions** · Q4, Q26–33, Q37–38, Q40 · ADRs 1–6
@@ -25,16 +27,16 @@
 - **Terra follow-up.** Check for `gpt-6.1-terra-v1` on the first new live day. An open Sol day must keep its own judge, notice, prices and saved judgments until Pacific midnight.
 - **Schema on Neon.** Done, so the three notes above about applying it are out of date. The original database has had [the schema](../../../src/server/schema.sql) from `868442a` since 2026-12-28. Its tables match a fresh install, and its one ledger and 120 testing calls ($0.213648) are unchanged. No game had been opened there yet. Apply it again only if the file changes before you deploy.
 - **From the ticket 14 retro.** Deployed from GitHub, the site would return a 500 on its first visit. The private puzzle isn’t in Git, and the build leaves out the practice one because the server chooses its file at run time. We saw this by running only the deployed files on an empty Postgres database, not on Vercel. [The plan](../../../docs/first-build.md#architecture) keeps puzzles in Neon, so one fix is to save the reviewed puzzle there from the main checkout and open each day from it. The [production tests](../../../tests/build.test.ts) now run only the deployed files, so have one open a day without `AIRTIGHT_PUZZLE_FILE`. If the schema changes, run `npm run apply:schema` in the main checkout before deploying. Live settings are in `.env.live` there, so its `npm run dev` no longer uses the live database and ticket 14’s warning about that is out of date. Keep it that way: [`vercel env pull`](https://vercel.com/docs/cli/env) writes to `.env.local` unless you name another file.
-- **On hold until the site is on Vercel.** On 2026-12-28 every step of the [pilot check](../../../docs/portfolio.md#checking-the-pilot) passed from this computer, with the real judge and our Neon database. The command still ended with one complaint. A server here trusts an address that a visitor makes up, and Vercel replaces it. Two runs cost $0.010883. Neon has this branch’s schema and the reviewed puzzle, so the comments above about both are done. Its ledger holds 120 testing calls ($0.213648) and 7 play calls ($0.012736). The first play call ($0.001853) is from a game in the main checkout that morning, before this work. Neon logs no statements, and it logs errors without their values. Both readers’ 100 decisions pass `npm run check:readings`, and the [comparison](../../../docs/model-comparison.md) chose `gpt-6.1-terra-v1`.
-- **Next, for a person.** Open Git Bash in the main checkout and run `bash docs/local/setup-vercel.sh`. It signs in to Vercel, creates the project, sends its three settings, uploads this branch’s last commit and checks that anyone can open the page. It saves the address as `PILOT_URL` in `.env.live`. Keep the address out of this repository.
-- **Then, for an agent.** Only the main checkout has `.env.live`. Until this branch is merged, run step 1 from its worktree with `node --env-file=<main checkout>/.env.live scripts/check-pilot.ts --paid`.
-  1. Run `npm run check:pilot -- --paid`. On Vercel it should end with “Everything worked.” This checks the address header from ticket 09 too.
-  2. Within an hour, save the host’s logs with `npx vercel logs runtime --project <name> --environment production --since 1h --limit 10000 --json`, then `logs requests` with the same options. Hobby deletes them after an hour. Save the traces with `npx vercel traces search --project <name> --environment production --since 1h --limit 1000 --json`. Search all three for the word that step 1 printed. In the main checkout, `docs/local/find-private-text.mjs` names anything else private in a file without printing it. Delete the files afterwards.
-  3. Leave the site alone for six minutes so Neon goes to sleep. Then open it again and look for errors in the runtime logs. Also start the cleanup once with `npx vercel crons run /api/cleanup --project <name>`. The request log should show a 204. A 401 means the secret is missing.
-  4. Run `npm run measurements`. A new rule took 14 to 19 seconds from here because the database is far away. Record what it takes on Vercel. The numbers for 2026-12-28 include the runs from this computer.
-  5. The next day, after 10:00 UTC and before anyone visits, look in Neon for the day before in `daily_totals` and no new row in `daily_games`. That proves the cleanup ran by itself. The first visit then has to open the day with the saved puzzle.
-  6. Record go or hold in the portfolio.
-- **When the link goes out.** Set `AIRTIGHT_REAL_PLAYERS=1` and deploy again before anyone submits a rule that day. A running site [keeps its old settings](https://vercel.com/docs/environment-variables).
+- **On hold until the cleanup runs by itself.** On 2026-12-28 the site went live from `b2f1ae4`, and the [pilot check](../../../docs/portfolio.md#checking-the-pilot) at `8e26423` passed there. Four runs cost $0.019804, and two from this computer cost $0.010883. The ledger holds 120 testing calls ($0.213648) and 18 play calls ($0.032540). The first play call ($0.001853) is from a game in the main checkout that morning, before this work. Neon has this branch’s schema and the reviewed puzzle, so the comments above about both are done. The site’s address is `PILOT_URL` in the main checkout’s `.env.live`. Keep it out of this repository.
+- **Next, on 2026-12-29 after 10:00 UTC and before anyone visits.** A visit also cleans up the day before, so it would hide whether the schedule works.
+  1. Look in Neon. A row for 2026-12-28 in `daily_totals` and no row for 2026-12-29 in `daily_games` prove that the cleanup ran by itself.
+  2. Open the site, then look in Neon again. The new day should have the saved puzzle and `gpt-6.1-terra-v1`. The site hasn’t opened a day yet, because 2026-12-28 was opened in the main checkout.
+  3. Record go or hold in the portfolio.
+- **When the link goes out.** Set `AIRTIGHT_REAL_PLAYERS=1` and deploy again before anyone submits a rule that day. A running site [keeps its old settings](https://vercel.com/docs/environment-variables). That deployment may turn on Vercel’s tracing, so search the traces again.
+- **How to search a run on Vercel.** Hobby deletes logs after an hour and refuses `--since 1h`, so ask for 55 minutes. Every command needs `--scope <account> --project <name>`.
+  - Save `npx vercel logs runtime`, `npx vercel logs requests` and `npx vercel traces search`, each with `--environment production --since 55m --json`. Add `--limit 10000` for logs and `--limit 1000` for traces.
+  - Search them for the word that `npm run check:pilot -- --paid` printed. In the main checkout, `docs/local/find-private-text.mjs` names anything else private without printing it. Delete the files afterwards.
+  - `npx vercel crons run /api/cleanup` starts the cleanup early. Use PowerShell, because Git Bash turns that path into a Windows one. The request log should show a 204. A 401 means the secret is missing.
 
 ## Standards
 

@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can write and revise original rules with GPT-6.1 Terra, the judge selected in the [paid comparisons](model-comparison.md). A [local rehearsal](#judging-new-wording) exercises the live game with simulated OpenAI replies, and a second one shows how [play is measured](#measuring-play). On this computer, every step of the [pilot check](#checking-the-pilot) passed with the real judge and our Neon database. It still has to pass on Vercel, and no real player has been measured yet.
+Guests can write and revise original rules with GPT-6.1 Terra, the judge selected in the [paid comparisons](model-comparison.md). A [local rehearsal](#judging-new-wording) exercises the live game with simulated OpenAI replies, and a second one shows how [play is measured](#measuring-play). The [pilot check](#checking-the-pilot) passed on the unlisted site with the real judge. The link stays private until the nightly cleanup has run by itself, and no real player has been measured yet.
 
 Players can recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can compare rules after both friends finish and report a verdict without changing a score. At midnight Pacific, links expire and everyone gets three fresh tries. A late score appears once. The demo remains separate.
 
@@ -204,9 +204,7 @@ After the cleanup, a day is one row of numbers. The [cleanup test](../src/server
 
 The [pilot check](../scripts/pilot.ts) plays today’s game as two guests. It looks up what each step saved and cost, and searches every reply for anything private that the page doesn’t show. Its four rules allow or ban everything, so each one should score exactly 5/10.
 
-On 2026-12-28 it ran against the real judge and our Neon database, with only the files a host would get and the Node version Vercel uses. The server was on this computer. Every step passed. All five tries scored 5/10 with `gpt-6.1-terra-v1`, and the three calls cost $0.005530.
-
-The command still ended with a complaint. Someone can make up a network address and get around the daily limit. That’s true of a server on this computer. [Vercel replaces the address](https://vercel.com/docs/headers/request-headers), so there the complaint should go away.
+On 2026-12-28 it played the unlisted site on Vercel, with the real judge and our Neon database. Three of four runs passed every step. The other stopped when [a connection died](#connections-that-die), because the check gave up after 20 seconds. It now waits longer, and the last run used that version. Every try in all four runs scored 5/10 with `gpt-6.1-terra-v1`. Together they cost $0.019804.
 
 | What the guests did | What the check confirmed |
 | --- | --- |
@@ -217,6 +215,7 @@ The command still ended with a complaint. Someone can make up a network address 
 | Alex opens Bea’s link with a try left | Both scores, with Bea’s rule held back |
 | Alex submits two rules from two tabs with one try left | One score, one refusal and one paid call. Then Bea’s rule appears. |
 | Alex disagrees with a verdict | One report, and the score stays |
+| Every new rule claims to come from another network | [Vercel replaces the made-up address](https://vercel.com/docs/headers/request-headers). All eleven paid calls counted toward one network’s daily limit. |
 
 A [second rehearsal](../tests/pilot.test.ts) uses simulated replies and moves the server’s clock through one bad night. [Run both without paying](../README.md#host-it-on-vercel).
 
@@ -229,23 +228,38 @@ A [second rehearsal](../tests/pilot.test.ts) uses simulated replies and moves th
 
 None of these servers printed a rule, reason, hidden case, guest ID, link or key.
 
+The rest needed the real site:
+
+| On Vercel | What happened |
+| --- | --- |
+| A new rule is scored | 3.5 to 5.2 seconds in ten of eleven tries. The judge took 3.1 to 4.5 of them. |
+| A rule that was already read is scored | About 0.3 seconds |
+| Nobody visits for six minutes, so Neon goes to sleep | The next page took 2.6 seconds and the one after it 0.5. Nothing failed. |
+| We start the cleanup early | It runs. Without the secret, the site refuses. |
+
 Preparing for Vercel turned up three faults that local play had hidden:
 
 - **No puzzle.** A host has no private files, so the first visit would have failed. Each day now [opens with a puzzle saved in the database](../src/server/saved-puzzle.test.ts).
 - **Lost connections.** Neon closes its connections when it goes to sleep. [Losing one](../src/server/postgres.test.ts) used to stop the whole server.
-- **Distance.** This computer is far from the database, and a new rule took 14 to 19 seconds to score. The site will [run next to its database](../vercel.json).
+- **Distance.** This computer is far from the database, and a new rule took 14 to 19 seconds to score. The site [runs next to its database](../vercel.json).
+
+#### Connections that die
+
+Two scores on the real site took 21 and 23 seconds, because the request got lost the first time. From our network, every open connection to the site dies every minute or two without a word. Windows notices after 19 seconds, and then Chrome sends the request again. Nobody loses a try or pays twice.
+
+The site isn’t the cause. We held connections open to it and to a `vercel.app` name that belongs to no project, which share the same two addresses. In three minutes all twelve died together, twice, while new ones worked at once. In another test, connections to two other sites held while ours died. We can’t tell from here whether players on other networks will see this. If they do, `npm run measurements` will show scores that took over 20 seconds.
 
 #### Where players’ words could end up
 
 | Service | What it can keep | Still to check |
 | --- | --- | --- |
-| Vercel’s logs | Each request’s address and whatever the server prints. In the rehearsals, neither held anything private. | Search them after the check on Vercel |
-| Vercel’s traces | [Every request, by default](https://vercel.com/docs/tracing/configure-tracing#default-tracing-for-new-next.js-projects). The traces recorded in the rehearsals held nothing private. | Search them too |
+| Vercel’s logs | Each request’s path, country and browser for an hour, and whatever the server prints. We searched everything it kept from the four runs and found nothing private. | Nothing |
+| Vercel’s traces | Nothing so far. [New projects should trace every request](https://vercel.com/docs/tracing/configure-tracing#default-tracing-for-new-next.js-projects), but this one has no tracing rule. The traces recorded in the rehearsals held nothing private. | Look again after the next deployment, because it may turn them on |
 | Neon’s logs | No statements (`log_statement` is `none`). Errors leave out the values that caused them (`log_error_verbosity` is `terse`). We read both settings on 2026-12-28. | Nothing |
 | OpenAI | We ask it not to store requests. Its abuse logs [can still hold them for 30 days](first-build.md#before-the-first-submission). | Nothing |
 | Error reports | Nothing, because Airtight doesn’t send any | Nothing |
 
-**The decision is to hold.** The link can’t go out until the check passes on Vercel, its logs and traces are clean and the nightly cleanup has run by itself. [Ticket 15](../.scratch/first-build/issues/15-unlisted-pilot.md) lists the steps.
+**The decision is to hold.** Everything above passed, but the link can’t go out until the nightly cleanup has run by itself. Its first chance is 2026-12-29 at 09:00 UTC. [Ticket 15](../.scratch/first-build/issues/15-unlisted-pilot.md) says how to check.
 
 ## Inspect the AI engineering
 
@@ -253,10 +267,10 @@ Preparing for Vercel turned up three faults that local play had hidden:
   - [Run both examples and print a request](../README.md#check-the-judge-offline). The [shared judge](../src/server/judge.ts) prepares the request for play and testing. The [scorer](../src/game/score.ts) awards points against targets. [Read the counts](judge-checks.md#reproduce-the-examples) or inspect the [rehearsal tests](../scripts/judge-examples.test.ts) and [agreement tests](../src/readings/evaluate.test.ts). These are synthetic checks.
 - [x] **12–13** Record the model versions, settings, instructions, scoring version and sample sizes. Compare both candidates on the same development data. Show human agreement by case and whole judgment, repeatability, paraphrase changes, invalid responses, latency and actual spend. Explain one tradeoff that determined the choice.
   - [Measured comparison on 2026-12-28](model-comparison.md) at `f5e3451`. Sol matched both readers on 30/30 judgments. Luna matched 19/30. The extra $0.125938 for Sol avoided two false wins and three lost wins. [Simulated HTTP](../src/server/openai.test.ts) and [comparison tests](../scripts/comparison.test.ts) exercise the spending limits without paid calls. [CI passed on the ticket 12 merge `dd158d0`](https://github.com/YashTandon05/airtight/actions/runs/52266888671).
-  - [Ticket 13 rehearsal](#judging-new-wording) for `gpt-6.2-sol-v1`. [CI passed on the ticket 13 merge `9b95a4b`](https://github.com/YashTandon05/airtight/actions/runs/52286539372). The hosted pilot remains to be verified.
-  - [Follow-up comparison](model-comparison.md#terra-and-higher-reasoning-for-luna) selected `gpt-6.1-terra-v1` for new live days. The [Postgres checks](../app/api/tries/live.test.ts) verify the model, notice and spending limits for both newly opened games and games still on Sol. [CI passed on the Terra merge `868442a`](https://github.com/YashTandon05/airtight/actions/runs/52319949806).
+  - [Ticket 13 rehearsal](#judging-new-wording) for `gpt-6.2-sol-v1`. [CI passed on the ticket 13 merge `9b95a4b`](https://github.com/YashTandon05/airtight/actions/runs/52286539372).
+  - [Follow-up comparison](model-comparison.md#terra-and-higher-reasoning-for-luna) selected `gpt-6.1-terra-v1` for new live days. The [Postgres checks](../app/api/tries/live.test.ts) verify the model, notice and spending limits for both newly opened games and games still on Sol. [CI passed on the Terra merge `868442a`](https://github.com/YashTandon05/airtight/actions/runs/52319949806). It then judged the [check on the hosted site](#checking-the-pilot).
 - [ ] **14–15** Publish aggregate observations with dates and denominators. Separate fresh from reused judgments, report time to visible feedback and cost per completed game including retries. Distinguish revisions, finishes, share actions and resulting games. Describe one change prompted by playtesting and what remains uncertain.
-  - Ticket 14 [rehearsal on 2026-12-28](#measuring-play) with simulated replies. [CI passed on the ticket 14 merge `976e46e`](https://github.com/YashTandon05/airtight/actions/runs/52314056111). Observations from real players and the change they prompt remain. The [pilot check](#checking-the-pilot) has to pass on Vercel first.
+  - Ticket 14 [rehearsal on 2026-12-28](#measuring-play) with simulated replies. [CI passed on the ticket 14 merge `976e46e`](https://github.com/YashTandon05/airtight/actions/runs/52314056111). Observations from real players and the change they prompt remain. The [pilot check](#checking-the-pilot) passed on Vercel, but its two guests aren’t players.
 
 ## Show the finished game
 
