@@ -34,7 +34,9 @@ The first visit pins `gpt-6.2-sol-v1` with both server credentials, otherwise `f
 
 `npm run check` passed on `f335d2c`. The embedded suite passed 259 tests, PostgreSQL passed 279 in each order and all 18 lock checks passed. The production build and Chrome suite passed 39 checks. Five practice-only checks skip the private puzzle. The private-text scan passed.
 
-No paid requests, Neon access or deployment. DNS remains unresolved. [Ticket 15](15-unlisted-pilot.md) covers hosted verification. CI on the merge is still due.
+No paid requests, Neon access or deployment. DNS remains unresolved. [Ticket 15](15-unlisted-pilot.md) covers hosted verification.
+
+[CI passed on the merge `9b95a4b`](https://github.com/YashTandon05/airtight/actions/runs/52286539372) with PostgreSQL 17.
 
 ## Standards
 
