@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { holdQueries } from "../../tests/hold-queries.ts";
-import { play, submit } from "../../tests/play.ts";
+import { measure, play, submit } from "../../tests/play.ts";
 import { openPaidGame, simulateJudge, usage, verdictsFor } from "../../tests/simulated-judge.ts";
 import { clearExpiredGames } from "./cleanup.ts";
 import { openGame } from "./game.ts";
@@ -13,10 +13,26 @@ let judge: Awaited<ReturnType<typeof simulateJudge>>;
 beforeEach(async () => void (judge = await simulateJudge()));
 afterEach(() => void vi.useRealTimers());
 
-test("cleanup keeps totals and unsettled bills, and only the verdict explicitly reported", async () => {
+/** Every row that's still saved, by table. A table added later is checked too. */
+function everythingSaved() {
+  return transaction(async (db) => {
+    const { rows: tables } = await db.query<{ name: string }>(
+      "select table_name as name from information_schema.tables where table_schema = current_schema() order by name",
+    );
+    const saved: Record<string, unknown[]> = {};
+    for (const { name } of tables) {
+      const { rows } = await db.query<{ saved: unknown }>(`select to_jsonb(${name}) as saved from ${name}`);
+      if (rows.length) saved[name] = rows.map((row) => row.saved);
+    }
+    return saved;
+  });
+}
+
+test("cleanup keeps counts, times and bills, but no wording, link or player beyond a verdict someone reported", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-09T06:59:50Z") });
   const { gameId } = await openPaidGame();
-  const guest = randomUUID();
+  const [alex, bea] = [randomUUID(), randomUUID()];
+  const [first, second, friends] = [randomUUID(), randomUUID(), randomUUID()];
   const shared = "Carry a cobalt umbrella.";
   const reported = "Carry a tangerine umbrella.";
   judge.reply = (rule) => {
@@ -26,41 +42,57 @@ test("cleanup keeps totals and unsettled bills, and only the verdict explicitly 
     }));
     return { answer: { verdicts }, usage };
   };
-  await submit(gameId, reported, guest);
-  await submit(gameId, shared, guest);
-  await play(gameId, guest, { confirmGiveUp: true });
-  expect((await play(gameId, guest, { share: 2 })).status).toBe(200);
-  expect((await play(gameId, guest, { disagree: 1, situation: practice.cases[0].situation })).status).toBe(200);
-  await submit(gameId, shared); // A second player reuses the judgment.
+  // Alex played yesterday too. Today they score, revise, give up, share and report.
+  await play(gameId, alex, { submissionId: first, rule: reported }, undefined, "2026-03-07");
+  await measure(alex, { submissionId: first, feedbackMs: 1400 });
+  await play(gameId, alex, { submissionId: second, rule: shared });
+  await measure(alex, { submissionId: second, feedbackMs: 1300 });
+  await play(gameId, alex, { confirmGiveUp: true });
+  const { resultId } = await (await play(gameId, alex, { share: 2 })).json();
+  expect((await measure(alex, { copiedLink: resultId })).status).toBe(204);
+  expect((await play(gameId, alex, { disagree: 1, situation: practice.cases[0].situation })).status).toBe(200);
+  // Bea arrives through the link and reuses the judgment.
+  expect((await play(gameId, bea, { viewResult: resultId })).status).toBe(200);
+  await play(gameId, bea, { submissionId: friends, rule: shared });
+  await measure(bea, { submissionId: friends, feedbackMs: 80 });
   judge.reply = () => Promise.reject(new Error("No bill yet"));
   expect((await submit(gameId, "Carry a turquoise umbrella.")).status).toBe(503);
   const { rows: [bill] } = await transaction((db) => db.query("select id from paid_calls where charged is null"));
   // A server that crashed before releasing its claim left this row.
   await transaction((db) => db.query(
     "insert into pending_readings (game_id, guest_id, wording_hash, expires_at) values ($1, $2, 42, $3)",
-    [gameId, guest, new Date()],
+    [gameId, alex, new Date()],
   ));
+  const ids = [gameId, alex, bea, first, second, friends, resultId];
+  const during = JSON.stringify(await everythingSaved());
+  for (const text of [...ids, "cobalt", "tangerine", "magpie"]) expect(during).toContain(text); // So the check below can find them.
   vi.setSystemTime(new Date("2026-03-09T08:00:00Z"));
   await transaction(clearExpiredGames);
   await transaction(clearExpiredGames);
 
   // Check the storage itself. A stale link returning 404 would prove nothing about deletion.
-  await transaction(async (db) => {
-    for (const table of ["scored_tries", "judgments", "submissions", "surrenders", "shared_results",
-      "pending_readings", "daily_calls", "daily_games"]) {
-      expect((await db.query(`select 1 from ${table}`)).rows, table).toEqual([]);
-    }
-    expect((await db.query("select id from puzzles")).rows).toEqual([{ id: practice.id }]);
-    const reports = await db.query("select rule, reason from reports");
-    expect(reports.rows).toEqual([{ rule: reported, reason: `Quoting “${reported}”` }]);
-    const totals = await db.query("select to_jsonb(daily_totals) as saved from daily_totals");
-    expect(totals.rows).toEqual([{ saved: {
-      day: "2026-03-08", players: 2, submissions: 4, tries: 3, finishes: 1, links: 1,
-      judgments: 2, timed_judgments: 2, reading_ms: 2500,
-    } }]);
-    const calls = await db.query("select to_jsonb(paid_calls) as saved from paid_calls");
-    expect(JSON.stringify(calls.rows)).not.toMatch(/cobalt|tangerine|turquoise|magpie/);
-  });
+  const { reports, puzzles, ...kept } = await everythingSaved();
+  expect(Object.keys(kept)).toEqual(["daily_totals", "ledger", "paid_calls"]);
+  expect(JSON.stringify(kept)).not.toMatch(/cobalt|tangerine|turquoise|magpie/);
+  expect(puzzles).toMatchObject([{ id: practice.id }]);
+  expect(reports).toMatchObject([{ rule: reported, reason: `Quoting “${reported}”` }]);
+  for (const id of ids) expect(JSON.stringify([reports, kept])).not.toContain(id);
+  expect(kept.daily_totals).toEqual([{
+    day: "2026-03-08", rehearsal: true, judge_version: "simulated-v1",
+    players: 2, returning_players: 1, players_with_a_miss: 2, players_who_revised: 1, finishes: 1, perfect_scores: 0,
+    submissions: 4, failed_submissions: 1, budget_refusals: 0, network_refusals: 0,
+    tries: 3, revisions: 1, fresh_tries: 2, waited_tries: 0,
+    fresh_feedback_ms: [1300, 1400], waited_feedback_ms: [], reused_feedback_ms: [80],
+    links: 1, copied_links: 1, arrivals: 1, resulting_games: 1,
+    judgments: 2, unused_readings: 1, timed_judgments: 2, reading_ms: 2500,
+  }]);
+  // Apart from the judge's version, a saved day has nowhere to put a word.
+  const { rows: columns } = await transaction((db) => db.query(
+    `select column_name from information_schema.columns
+      where table_schema = current_schema() and table_name = 'daily_totals' and udt_name not in ('date', 'bool', 'int4', 'int8', '_int4')`,
+  ));
+  expect(columns).toEqual([{ column_name: "judge_version" }]);
+
   expect(await budgetLeft("play")).toBe(14_920_000);
   expect(await settle(bill.id, usage)).toBe(true);
   expect(await budgetLeft("play")).toBe(14_955_000);

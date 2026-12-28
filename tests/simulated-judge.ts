@@ -30,6 +30,15 @@ export async function simulateJudge({ padded = true } = {}) {
     /** The full input of each request that reached the provider. */
     sent: [] as PaidRequest[],
     reply: (rule: string): Reply | Promise<Reply> => ({ answer: { verdicts: verdictsFor(rule) }, usage }),
+    /** Holds every answer back until the test calls the function this returns. */
+    holdAnswers() {
+      const { promise, resolve } = Promise.withResolvers<void>();
+      simulated.reply = async (rule) => {
+        await promise;
+        return { answer: { verdicts: verdictsFor(rule) }, usage };
+      };
+      return resolve;
+    },
   };
   const judge = paidJudge(
     {

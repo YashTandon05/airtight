@@ -2,15 +2,15 @@ import type { Puzzle } from "../game/puzzle.ts";
 import { loadPuzzle } from "./load-puzzle.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
-export type DailyGame = { id: string; judgeVersion: string; pack: Puzzle; perfectExampleShown: boolean; resetAt: number };
-/** What the browser is told when the server turns a request down. */
-export type Refusal = { error: string; status: number };
+export type DailyGame = { id: string; day: string; judgeVersion: string; pack: Puzzle; perfectExampleShown: boolean; resetAt: number };
+/** What the browser is told when the server turns a request down. The reason is only counted. */
+export type Refusal = { error: string; status: number; reason?: "failed" | "over budget" | "too many calls" };
 
 const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
 export const pacificDay = (time = new Date()) => pacific.format(time);
 
 const games = `
-  select g.id, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown",
+  select g.id, g.day::text, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown",
          extract(epoch from ((g.day + 1)::timestamp at time zone 'America/Los_Angeles'))::float8 * 1000 as "resetAt"
     from daily_games g join puzzles p on p.id = g.puzzle_id`;
 
@@ -40,6 +40,9 @@ export async function savedGame(gameId: string): Promise<DailyGame | Refusal> {
   return rows[0] ?? gameEnded;
 }
 
+/** Setting this says that real players have the link. Until then, whoever plays is rehearsing. */
+const realPlayers = () => process.env.AIRTIGHT_REAL_PLAYERS === "1";
+
 /** Pin one puzzle for the day, even if the first visitors arrive together. */
 export async function openToday(db: Connection, judgeVersion: string): Promise<DailyGame> {
   const day = pacificDay();
@@ -49,8 +52,8 @@ export async function openToday(db: Connection, judgeVersion: string): Promise<D
   const puzzle = loadPuzzle();
   await db.query("insert into puzzles (id, pack) values ($1, $2) on conflict do nothing", [puzzle.id, puzzle]);
   await db.query(
-    "insert into daily_games (day, puzzle_id, judge_version) values ($1, $2, $3) on conflict do nothing",
-    [day, puzzle.id, judgeVersion],
+    "insert into daily_games (day, puzzle_id, judge_version, rehearsal) values ($1, $2, $3, $4) on conflict do nothing",
+    [day, puzzle.id, judgeVersion, !realPlayers()],
   );
   const opened = await dailyGame(db, day);
   if (!opened) throw new Error("Could not open today's puzzle");

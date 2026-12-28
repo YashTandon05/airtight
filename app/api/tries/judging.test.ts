@@ -6,6 +6,7 @@ import practice from "../../../puzzles/practice-umbrellas.json" with { type: "js
 import { puzzleSchema } from "../../../src/game/puzzle.ts";
 import { openGame } from "../../../src/server/game.ts";
 import { judges, paidJudge } from "../../../src/server/judge.ts";
+import { measurements } from "../../../src/server/measurements.ts";
 import { transaction } from "../../../src/server/postgres.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
 import { holdQueries } from "../../../tests/hold-queries.ts";
@@ -18,16 +19,6 @@ const [, seven, nine, , , eight] = practice.examples.map(({ rule }) => rule);
 let judge: Awaited<ReturnType<typeof simulateJudge>>;
 beforeEach(async () => void (judge = await simulateJudge()));
 afterEach(() => void vi.useRealTimers());
-
-/** Holds the next answer back until the test releases it. */
-function holdAnswer() {
-  const { promise, resolve } = Promise.withResolvers<void>();
-  judge.reply = async (rule) => {
-    await promise;
-    return { answer: { verdicts: verdictsFor(rule) }, usage };
-  };
-  return resolve;
-}
 
 test("a new rule is read once and charged to play, even when it's submitted again", async () => {
   const guest = randomUUID();
@@ -126,7 +117,7 @@ test("once the budget is spent, players hear that instead of a problem with thei
 test("money held for a running reading isn't spent, so play stays open and the perfect example hidden", async () => {
   const { gameId } = await openPaidGame();
   await leaveInPlay(70_000); // A running reading holds 5¢ of this 7¢, then costs 1.5¢.
-  const answer = holdAnswer();
+  const answer = judge.holdAnswers();
   const first = submit(gameId, eight);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
 
@@ -279,7 +270,7 @@ test("a submission delivered again during its reading waits for the same score",
   const guest = randomUUID();
   const { gameId } = await openPaidGame();
   const action = { submissionId: randomUUID(), rule: eight };
-  const answer = holdAnswer();
+  const answer = judge.holdAnswers();
   const first = play(gameId, guest, action);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
   const again = play(gameId, guest, action);
@@ -293,7 +284,7 @@ test("a submission delivered again during its reading waits for the same score",
 test("a refresh can wait for this guest's reading without submitting again", async () => {
   const guest = randomUUID();
   const { gameId } = await openPaidGame();
-  const release = holdAnswer();
+  const release = judge.holdAnswers();
   const pending = submit(gameId, eight, guest);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
   const waiting = await openGame(guest);
@@ -326,7 +317,7 @@ test("giving up during a reading finishes the game, and the late verdicts add no
   const guest = randomUUID();
   const { gameId } = await openPaidGame();
   await submit(gameId, eight, guest);
-  const answer = holdAnswer();
+  const answer = judge.holdAnswers();
   const late = submit(gameId, nine, guest);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(2));
   const finished = await (await play(gameId, guest, { confirmGiveUp: true })).json();
@@ -355,7 +346,7 @@ test("a rule stays claimed for as long as its reading can take, and a very late 
   vi.setSystemTime(new Date("2026-07-05T20:00:00Z"));
   const { gameId } = await openPaidGame();
   const { reply } = judge;
-  const answer = holdAnswer();
+  const answer = judge.holdAnswers();
   const lost = submit(gameId, eight);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
 
@@ -374,6 +365,7 @@ test("a rule stays claimed for as long as its reading can take, and a very late 
   judge.reply = reply;
   expect(await (await submit(gameId, eight)).json()).toMatchObject({ history: [{ score: 9 }] });
   expect(judge.sent).toHaveLength(2);
+  expect((await measurements()).days).toMatchObject([{ judgments: 1, unused_readings: 1 }]); // Both were paid for.
 });
 
 test("a third try accepted at 11:59:59 Pacific returns only its score once at 12:00:02", async () => {
@@ -409,7 +401,7 @@ test("a third try accepted at 11:59:59 Pacific returns only its score once at 12
 test("two guests already sharing a reading at midnight each get the old score once", async () => {
   vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
   const { gameId } = await openPaidGame();
-  const release = holdAnswer();
+  const release = judge.holdAnswers();
   const first = submit(gameId, eight);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
   const guest = randomUUID();
@@ -430,7 +422,7 @@ test("two deliveries in flight at reset get one score and unlock no verdicts for
   const guest = randomUUID();
   const { gameId } = await openPaidGame();
   const action = { submissionId: randomUUID(), rule: seven };
-  const answer = holdAnswer();
+  const answer = judge.holdAnswers();
   const deliveries = [play(gameId, guest, action), play(gameId, guest, action)];
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
   vi.setSystemTime(new Date("2026-07-02T07:00:02Z"));
@@ -453,7 +445,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("a finish waiting to release its claim
   const report = async (situation: string) => (await play(gameId, guest, { disagree: 2, situation })).status;
   expect(await report(unseen)).toBe(409);
 
-  const answer = holdAnswer();
+  const answer = judge.holdAnswers();
   const third = submit(gameId, eight, guest);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(3));
   const gate = await holdQueries("select 1 from pending_readings for update");
@@ -480,7 +472,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("a finish still waiting for a shared r
   const { gameId } = await openPaidGame();
   await submit(gameId, seven, guest);
   await submit(gameId, nine, guest);
-  const release = holdAnswer();
+  const release = judge.holdAnswers();
   const first = submit(gameId, eight);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(3));
   const third = submit(gameId, eight, guest);

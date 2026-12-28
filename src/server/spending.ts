@@ -196,6 +196,20 @@ async function remaining(db: Connection, allowance: Allowance, cutoff: Date | "i
   return Math.min(ALLOWANCES[allowance] - spent.own, TOTAL - spent.total);
 }
 
+/** Amounts are millionths of a dollar. `held` is the most that the unconfirmed calls can cost. */
+export type Cost = { calls: number; charged: number; unconfirmed: number; held: number };
+
+/** What play has cost on each Pacific day. A play call can't be reserved once its day is over. */
+export async function playCosts(db: Connection) {
+  const { rows } = await db.query<Cost & { day: string }>(
+    `select (reserved_at at time zone 'America/Los_Angeles')::date::text as day, count(*)::int as calls,
+            coalesce(sum(charged), 0)::float8 as charged, (count(*) - count(charged))::int as unconfirmed,
+            coalesce(sum(reserved) filter (where charged is null), 0)::float8 as held
+       from paid_calls where allowance = 'play' group by 1 order by 1`,
+  );
+  return rows;
+}
+
 /** Rounds up, so the ledger never records less than the provider charges. */
 function cost(price: Price, { inputTokens, outputTokens }: Usage) {
   return Math.ceil(inputTokens * price.input + outputTokens * price.output);

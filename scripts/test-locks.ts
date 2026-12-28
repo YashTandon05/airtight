@@ -29,8 +29,8 @@ const locks: Lock[] = [
   },
   {
     file: "src/server/daily.ts",
-    from: "values ($1, $2, $3) on conflict do nothing",
-    to: "values ($1, $2, $3)",
+    from: "values ($1, $2, $3, $4) on conflict do nothing",
+    to: "values ($1, $2, $3, $4)",
     test: "the day's first visitors all get the same game",
   },
   {
@@ -50,6 +50,12 @@ const locks: Lock[] = [
     from: "values ($1, $2, $3) on conflict (id) do nothing",
     to: "values ($1, $2, $3)",
     test: "a submission ID stays with its guest while the rule is being read",
+  },
+  {
+    file: "src/server/game.ts",
+    from: "values ($1, $2) on conflict do nothing",
+    to: "values ($1, $2)",
+    test: "making a link, copying it, opening it and playing because of it are counted apart",
   },
   {
     // A failed reading starts another paid call for each guest already waiting.
@@ -110,6 +116,13 @@ const locks: Lock[] = [
     from: "on conflict (game_id, judge_version, rule) do nothing",
     to: "",
     test: "a rule stays claimed for as long as its reading can take, and a very late answer can't replace the next one",
+  },
+  {
+    // Reads each table as it is by then, so a cleanup can take the day away halfway through.
+    file: "src/server/measurements.ts",
+    from: "set transaction isolation level repeatable read, read only",
+    to: "set transaction read only",
+    test: "a report that overlaps the cleanup still counts the day once",
   },
   {
     file: "src/server/spending.ts",

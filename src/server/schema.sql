@@ -13,6 +13,12 @@ create table if not exists daily_games (
 -- Once the demo has shown a game's 10/10 rule, that rule can't score in it any more.
 alter table daily_games add column if not exists perfect_example_shown boolean not null default false;
 
+-- Play before real players are invited is practice. Its numbers must never be reported as theirs.
+alter table daily_games add column if not exists rehearsal boolean not null default true;
+
+-- Readings the judge was sent that left no judgment, because the answer was missing, unusable or too late.
+alter table daily_games add column if not exists unused_readings integer not null default 0;
+
 -- An ID belongs to the first guest who sends it, even before it has a score.
 create table if not exists submissions (
   id uuid primary key default gen_random_uuid(),
@@ -23,6 +29,9 @@ create index if not exists guest_history on submissions (game_id, guest_id);
 
 -- Guests waiting for someone else's reading have no claim of their own. A reload waits with them.
 alter table submissions add column if not exists waiting_until timestamptz;
+
+-- Each time this submission came back without a score: 'failed', 'over budget' or 'too many calls'.
+alter table submissions add column if not exists refusals text[] not null default '{}';
 
 create table if not exists surrenders (
   game_id uuid not null references daily_games,
@@ -39,6 +48,16 @@ create table if not exists shared_results (
   unique nulls not distinct (game_id, guest_id, included_try)
 );
 
+-- The sender's page saw the link copied. Nothing shows whether they sent it to anyone.
+alter table shared_results add column if not exists copied boolean not null default false;
+
+-- Guests who opened a friend's link before their first score of the day. A score afterwards makes it a resulting game.
+create table if not exists arrivals (
+  game_id uuid not null references daily_games on delete cascade,
+  guest_id uuid not null,
+  primary key (game_id, guest_id)
+);
+
 create table if not exists judgments (
   id uuid primary key default gen_random_uuid(),
   game_id uuid not null references daily_games,
@@ -52,6 +71,9 @@ alter table judgments add column if not exists reading_ms integer;
 alter table judgments alter column judge_version drop default;
 alter table judgments drop constraint if exists judgments_game_id_rule_key;
 create unique index if not exists judgment_per_rule on judgments (game_id, judge_version, rule);
+
+-- The submission that had this reading made. Every other try with the same rule reuses it.
+alter table judgments add column if not exists read_for uuid references submissions;
 
 -- A row claims one rule for one guest until the judge has read it and the try is
 -- saved, because no transaction can stay open that long. Each guest has one
@@ -80,6 +102,15 @@ alter table scored_tries add column if not exists reported text[] not null defau
 
 -- A score returned after midnight unlocks no verdicts to report, even on the last try.
 alter table scored_tries add column if not exists score_only boolean not null default false;
+
+-- Whether the player waited for a reading that was already running.
+alter table scored_tries add column if not exists waited boolean not null default false;
+
+-- From the press that submitted the rule until its score was on the page. Null if the page never said.
+alter table scored_tries add column if not exists feedback_ms integer;
+
+-- Whether this browser said it already had a score from an earlier day.
+alter table scored_tries add column if not exists played_before boolean not null default false;
 
 -- One row, inserted by hand once for the whole project, opens the ledger. Its
 -- entries are in paid_calls. Without the row no paid call starts, so an empty or
@@ -123,6 +154,28 @@ create table if not exists daily_totals (
   timed_judgments integer not null,
   reading_ms bigint not null
 );
+
+-- Nobody counted these for days saved by an earlier version, so there they stay null.
+alter table daily_totals
+  add column if not exists rehearsal boolean,
+  add column if not exists judge_version text,
+  add column if not exists returning_players integer,
+  add column if not exists players_with_a_miss integer,
+  add column if not exists players_who_revised integer,
+  add column if not exists perfect_scores integer,
+  add column if not exists revisions integer,
+  add column if not exists failed_submissions integer,
+  add column if not exists budget_refusals integer,
+  add column if not exists network_refusals integer,
+  add column if not exists unused_readings integer,
+  add column if not exists fresh_tries integer,
+  add column if not exists waited_tries integer,
+  add column if not exists fresh_feedback_ms integer[],
+  add column if not exists waited_feedback_ms integer[],
+  add column if not exists reused_feedback_ms integer[],
+  add column if not exists copied_links integer,
+  add column if not exists arrivals integer,
+  add column if not exists resulting_games integer;
 
 -- One verdict a player disagreed with, copied so a reviewer can still check it once the day's game is deleted.
 -- After that, nothing may lead back to the player. Don't add a guest, game, submission or judgment ID, or a time of day.
