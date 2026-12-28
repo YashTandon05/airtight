@@ -8,6 +8,6 @@ export default defineConfig({
     hookTimeout: 20_000,
     setupFiles: ["tests/database.ts"],
     // Tests use the public puzzle, even on a machine that has the private one.
-    env: { AIRTIGHT_PUZZLE_FILE: "puzzles/practice-umbrellas.json", DATABASE_URL: "", OPENAI_API_KEY: "", AIRTIGHT_PGDATA: "memory://" },
+    env: { AIRTIGHT_PUZZLE_FILE: "puzzles/practice-umbrellas.json", DATABASE_URL: "", OPENAI_API_KEY: "", AIRTIGHT_PGDATA: "memory://", AIRTIGHT_REAL_PLAYERS: "" },
   },
 });

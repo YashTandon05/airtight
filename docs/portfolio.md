@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can write and revise original rules with GPT-6.2 Sol, the judge selected in the [paid comparison](model-comparison.md). A [local rehearsal](#judging-new-wording) exercises the live game with simulated OpenAI replies. Verification on Vercel and Neon remains open.
+Guests can write and revise original rules with GPT-6.2 Sol, the judge selected in the [paid comparison](model-comparison.md). A [local rehearsal](#judging-new-wording) exercises the live game with simulated OpenAI replies, and a second one shows how [play is measured](#measuring-play). Verification on Vercel and Neon remains open, and no real player has been measured yet.
 
 Players can recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can compare rules after both friends finish and report a verdict without changing a score. At midnight Pacific, links expire and everyone gets three fresh tries. A late score appears once. The demo remains separate.
 
@@ -144,9 +144,61 @@ One PostgreSQL test holds the claim open across midnight. Saving the third try a
 
 The [Chrome tests](../tests/browser.test.ts) delay a reply in transit, replay a late score in a different browser and restore a tab from memory. The [reporting tests](../app/api/tries/reporting.test.ts) send a report from yesterday’s open page at 12:59:59 a.m. and start cleanup one second later. A reviewer can still check that verdict.
 
-The [cleanup tests](../src/server/cleanup.test.ts) use different words for a shared rule, a reported rule, a failed attempt and the explanations. They check the stored rows after two cleanups and settle an outstanding bill. The rehearsal leaves counts of players with a score, submissions, tries, finishes, links and judgments. Two timed judgments total 2,500 simulated milliseconds. A third try reused one. This measures time spent on successful readings. Time to visible feedback belongs to ticket 14.
+The [cleanup tests](../src/server/cleanup.test.ts) use different words for a shared rule, a reported rule, a failed attempt and the explanations. They check the stored rows after two cleanups and settle an outstanding bill. Of the day itself, only [one row of numbers](#measuring-play) is left.
 
 The [production check](../tests/build.test.ts) looks for distinctive wording in server output and [OpenTelemetry traces](../tests/record-traces.cjs) using the public practice puzzle. [Provider](../src/server/spending.test.ts) and [database](../src/server/postgres.test.ts) failures exercise errors that quote input. These are local checks. Hosting, database service and provider logs still need separate checks before the pilot.
+
+### Measuring play
+
+On 2026-12-28, two Chrome browsers shared one game on the production build, with local Postgres and [simulated Sol replies](../tests/simulate-sol.cjs). [Play it yourself](../README.md#measure-play). **This is a rehearsal.** Its times and charges are simulated, and no money was spent.
+
+```text
+Rehearsal on 2026-12-28, judged by gpt-6.2-sol-v1. The counts can still change.
+  Players            2, counting each guest once a day. 0 had scored on an earlier day.
+  Revisions          2, by 1 of the 2 players with a miss
+  Finishes           2 of 2 players, 1 with a perfect score
+  Shared results     1 link created, 1 copied
+  Resulting games    1, from 1 guest who opened a link before playing
+  Submissions        5, of which 4 scored
+  Failed submissions 1. A retry may have scored.
+  Cap refusals       0 submissions for the budget, 1 for the network limit
+                     0 other guests found the budget spent
+  Tries              4. 2 had a fresh judgment, 0 waited for one being read, 1 reused one and 1 took a retry.
+  Time to feedback   fresh    p50 341 ms, p95 400 ms (2 of 2 timed)
+                     reused   p50 18 ms, p95 18 ms (1 of 1 timed)
+                     retried  p50 1164 ms, p95 1164 ms (1 of 1 timed)
+  Paid calls         4, for 3 judgments and 1 reading that gave none
+  Cost               $0.035200 settled
+  Per finished game  $0.017600
+```
+
+| What the two players did | What it added |
+| --- | --- |
+| Alex scores 7/10 | A player with a miss and a fresh judgment |
+| Alex changes the rule. The judge leaves out a case, so Alex retries and scores 9/10. | A revision, a failed submission, two paid calls and a score that took a retry |
+| Alex changes it again and scores 10/10 | A second revision and a finish with a perfect score |
+| Alex creates a link and copies it | A link, marked as copied |
+| Bea opens it in another browser | A guest who opened a link before playing |
+| Bea submits new wording. The test has already marked their network’s 60 readings as used. | A cap refusal and no call |
+| Bea submits Alex’s first rule, scores 7/10 and gives up | A resulting game, a reused judgment and a finish |
+
+Three judgments and one incomplete reading account for all four calls at $0.0088 each. The [Chrome test](../tests/browser.test.ts) checks that the play allowance fell by the same $0.0352. A [test that plays random games](../app/api/tries/random-games.test.ts) repeats that check after timeouts, collisions and an empty allowance.
+
+| Number | What it counts | What it can’t tell you |
+| --- | --- | --- |
+| Earlier scores | Browsers that remember a score from an earlier day, up to 30 days back. For real players, a rehearsal doesn’t count as one. | About anyone who cleared cookies or changed browser |
+| Revisions | Tries with different words from the player’s previous try | Why they changed the rule |
+| Copied links | Links whose page saw a copy, with the button or by hand | Whether the player sent it, or passed it on some other way |
+| Resulting games | Guests who opened a link before their first submission of the day and then scored | Whether they were a friend. Opening your own link in a second browser looks the same. It misses a friend who plays in another browser, or who comes after midnight when the link has expired. |
+| Failed submissions | Submissions that came back without a score because the reading failed, even if a retry scored | How many readings failed. Several guests can wait for one reading, and they see a failure even if a cap stopped it. **Paid calls** counts the readings. |
+| Cap refusals | Submissions turned down for the budget or the network’s limit, and other guests who found the budget spent | How many rules they would have tried |
+| Tries | Whether the judge read the rule for that try, was already reading it or had read it before. A try that took a retry is counted apart. | Whether another reading would agree |
+| Time to feedback | The time from **Submit rule** until the score is on the page, through any reload. After a retry it includes how long the player took to press the button. | How long a score took if its page closed first. The number timed shows the gap. |
+| Cost | Every play call that day, including failed readings. Unconfirmed bills show the most they could cost. | What testing cost. It has its own allowance. |
+
+After the cleanup, a day is one row of numbers. The [cleanup test](../src/server/cleanup.test.ts) plays a day with a shared rule, a report, a failed reading and a returning player, then reads every row left in every table. The rules, reasons, link and IDs are gone, apart from the verdict the player chose to report. The judge’s version is the only text left in the day’s row. Airtight [keeps no record of players](adr/0007-counts-without-players.md).
+
+[Three mistakes](../src/server/measurements.test.ts) came up while building this. Reading the counts during a cleanup crashed, because the day moved between two tables halfway through. Each summary now reads a single snapshot. A count that couldn’t be saved hid a score that already was. Now the count is lost and the player still gets their reply. A review found the third. The server noted returning players after its last check for midnight, so a slow database could have let a finished result out late. It now settles that before it saves the score.
 
 ## Inspect the AI engineering
 
@@ -156,6 +208,7 @@ The [production check](../tests/build.test.ts) looks for distinctive wording in 
   - [Measured comparison on 2026-12-28](model-comparison.md) at `f5e3451`. Sol matched both readers on 30/30 judgments. Luna matched 19/30. The extra $0.125938 for Sol avoided two false wins and three lost wins. [Simulated HTTP](../src/server/openai.test.ts) and [comparison tests](../scripts/comparison.test.ts) exercise the spending limits without paid calls. [CI passed on the ticket 12 merge `dd158d0`](https://github.com/YashTandon05/airtight/actions/runs/52266888671).
   - [Ticket 13 rehearsal](#judging-new-wording) for `gpt-6.2-sol-v1`. [CI passed on the ticket 13 merge `9b95a4b`](https://github.com/YashTandon05/airtight/actions/runs/52286539372). The hosted pilot remains to be verified.
 - [ ] **14–15** Publish aggregate observations with dates and denominators. Separate fresh from reused judgments, report time to visible feedback and cost per completed game including retries. Distinguish revisions, finishes, share actions and resulting games. Describe one change prompted by playtesting and what remains uncertain.
+  - Ticket 14 [rehearsal on 2026-12-28](#measuring-play) with simulated replies. Observations from real players and the change they prompt remain.
 
 ## Show the finished game
 

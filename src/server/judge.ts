@@ -1,11 +1,12 @@
 import type { Puzzle } from "../game/puzzle.ts";
 import { MAX_CHARACTERS } from "../game/rule.ts";
 import { scoreAnswer, type Scored } from "../game/score.ts";
-import type { DailyGame, Refusal } from "./daily.ts";
+import { gameEnded, type DailyGame, type Refusal } from "./daily.ts";
+import { noteUnusedReading } from "./notes.ts";
 import { transaction, type Connection } from "./postgres.ts";
 import { CALL_ENDS_WITHIN_MS, dispatch, isSpent, type Outcome, type PaidRequest, type Provider, type Usage } from "./spending.ts";
 
-export const unscored: Refusal = { error: "This rule couldn't be scored. No try used.", status: 503 };
+export const unscored: Refusal = { error: "This rule couldn't be scored. No try used.", status: 503, reason: "failed" };
 
 export type Judge = {
   /** Reads one rule for a visitor on this network. The answer comes back unchecked, because scoring validates it. */
@@ -93,17 +94,18 @@ export function paidJudge(
     async read(game, rule, network) {
       // Holds for every rule or none, so a short one can't be read after the demo has given the puzzle away.
       if (await outOfBudget(game)) {
-        return { error: "Airtight has spent its budget for scoring new rules. No try used.", status: 503 };
+        return { error: "Airtight has spent its budget for scoring new rules. No try used.", status: 503, reason: "over budget" };
       }
       const outcome = await dispatch({ allowance: "play", network }, provider, request(game.pack, rule), game.resetAt);
       if (outcome.status !== "refused") return { answer: outcome.reply?.answer };
-      if (outcome.reason === "over budget") {
-        return { error: "Airtight can't pay for another reading until the current ones end. No try used. Try again in a minute.", status: 503 };
+      const { reason } = outcome;
+      if (reason === "over budget") {
+        return { error: "Airtight can't pay for another reading until the current ones end. No try used. Try again in a minute.", status: 503, reason };
       }
-      if (outcome.reason === "too many calls") {
-        return { error: "Your network has reached today's limit for scoring new rules. No try used. Come back for tomorrow's puzzle.", status: 429 };
+      if (reason === "too many calls") {
+        return { error: "Your network has reached today's limit for scoring new rules. No try used. Come back for tomorrow's puzzle.", status: 429, reason };
       }
-      return unscored;
+      return reason === "game ended" ? gameEnded : unscored;
     },
   };
 }
@@ -172,11 +174,15 @@ export async function readRule(game: DailyGame, rule: string, network: string): 
   const readingMs = Math.max(0, Date.now() - started);
   if ("error" in reading) return reading;
   const score = scoreAnswer(game.pack.cases, reading.answer);
-  if (score.status === "rejected" || exposesAnotherCase(game.pack, score)) return unscored;
+  if (score.status === "rejected" || exposesAnotherCase(game.pack, score)) {
+    await noteUnusedReading(game.id);
+    return unscored;
+  }
   // The first complete reading stands, even if another one finishes later.
-  await transaction((db) => db.query(
+  const { rows } = await transaction((db) => db.query(
     `insert into judgments (game_id, judge_version, rule, answer, reading_ms) values ($1, $2, $3, $4, $5)
-     on conflict (game_id, judge_version, rule) do nothing`,
+     on conflict (game_id, judge_version, rule) do nothing returning 1`,
     [game.id, game.judgeVersion, rule, reading.answer, readingMs],
   ));
+  if (!rows.length) await noteUnusedReading(game.id);
 }
