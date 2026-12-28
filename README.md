@@ -63,7 +63,7 @@ These steps stop the game, which loses anything saved with `AIRTIGHT_PGDATA=memo
 4. Choose **Allowed**, which is how the rule reads. The judge agrees, so this isn't an error. Choose **Banned** to see how a judge error looks.
 5. Stop the review, start the game and refresh. The score is still 7/10.
 
-The review page runs only on your computer. It uses the same database as `npm run dev`. **Clear answer** returns a report to the ones still to review. **Delete** removes it for good.
+The review page runs only on your computer. It uses the same database as `npm run dev`, or the live one if you have [`.env.live`](#live-judging). **Clear answer** returns a report to the ones still to review. **Delete** removes it for good.
 
 ## Check the judge offline
 
@@ -100,7 +100,9 @@ npm run build
 npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts
 ```
 
-**Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Apply [the schema](src/server/schema.sql) to that database before starting this version. It adds `submissions.waiting_until` for guests waiting on a shared reading and whatever [measuring play](#measure-play) needs. A game that’s already open keeps its scores but isn’t measured. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls.
+**Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls. Run `npm run apply:schema` before starting a version that changed [the schema](src/server/schema.sql).
+
+On your computer, keep both variables in `.env.live` in the main checkout. The review, measurement, schema and comparison commands read them there. Next.js reads `.env.local` by itself, so in that file they would make `npm run dev` open the live game and pay for each new rule.
 
 The first visit of each Pacific day chooses `gpt-6.1-terra-v1` when both variables are present, otherwise `fixed-v1`. A day already opened with `gpt-6.2-sol-v1` keeps Sol and its prices through Pacific midnight. The model switch needs no database changes. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
 
@@ -108,13 +110,13 @@ Every new rule uses one request for ten cases. Identical wording reuses the firs
 
 ## Measure play
 
-`npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, so stop a local game first. [See a rehearsal and what each number means](docs/portfolio.md#measuring-play).
+`npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, or the live one if you have [`.env.live`](#live-judging). Stop a local game first. [See a rehearsal and what each number means](docs/portfolio.md#measuring-play).
 
-To play that rehearsal **without paying**, use PostgreSQL and Chrome. Two browsers share one game with simulated OpenAI replies, and the test prints the summary.
+To play that rehearsal **without paying**, use PostgreSQL and Chrome. Two browsers share one game with simulated OpenAI replies, and the test prints the summary. Without the last flag, Vitest hides it from coding agents.
 
 ```sh
 npm run build
-npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow"
+npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow" --reporter=default
 ```
 
 **Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server when real players get the link. It has to be running before anyone submits a rule that Pacific day, because a day keeps its label after that. The summary never adds rehearsals to days with real players.
@@ -123,7 +125,7 @@ Airtight keeps [counts and no record of players](docs/adr/0007-counts-without-pl
 
 ## Storage and checks
 
-By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. Two programs using it at once would lose saved rows, so the second one refuses to open it. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, apply the schema and put its connection string in `DATABASE_URL` in `.env.local` before starting Next.js. Reapply the schema when upgrading an existing database. It keeps previous scores and marks existing fixed judgments as `fixed-v1`. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. Two programs using it at once would lose saved rows, so the second one refuses to open it. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, put its connection string in `DATABASE_URL` in `.env.local` and run `npm run apply:schema` before starting Next.js. Run it again when you upgrade. It applies everything or nothing and keeps what’s saved. [A test](src/server/schema.test.ts) upgrades every version `main` has had since we set up the live database. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
 
 ### Daily cleanup
 
@@ -138,7 +140,7 @@ On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily
 - `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
 - `npm run typecheck` checks TypeScript.
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings, spending and measurements.
-- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play](#live-judging) and [measurement](#measure-play) rehearsals.
+- `npm run test:build` builds the site and runs it from only the files a host would get. It checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play](#live-judging) and [measurement](#measure-play) rehearsals.
 
 PGlite handles one transaction at a time, so the last two test concurrent requests on PostgreSQL. They start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
 

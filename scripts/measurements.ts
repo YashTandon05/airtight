@@ -1,4 +1,5 @@
-// Prints what play has measured: `npm run measurements`. It reads the same database as `npm run dev` and changes nothing.
+// Prints what play has measured: `npm run measurements`. It changes nothing. With `.env.live` it reads
+// the live database, and otherwise the one `npm run dev` uses.
 import { measurements } from "../src/server/measurements.ts";
 import { measurementSummary } from "./measurement-summary.ts";
 

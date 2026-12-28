@@ -94,5 +94,7 @@ function withoutValues({ code, table, constraint }: DatabaseError) {
   const message = constraint
     ? `Write violates ${code === "23514" ? "check " : ""}constraint "${constraint}"`
     : `Postgres error ${code}`;
-  return Object.assign(new Error(message), { code, table, constraint });
+  // It couldn't find a column or a table.
+  const hint = code === "42703" || code === "42P01" ? ". If this database is older than this version, run `npm run apply:schema`." : "";
+  return Object.assign(new Error(message + hint), { code, table, constraint });
 }
