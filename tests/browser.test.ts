@@ -92,7 +92,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers
   await submit(page, "Take just one umbrella. No gifts or sales.");
   await see(page, "Best score 7/10");
   expect(sent).toHaveLength(3);
-  expect(await budgetLeft("play")).toBe(14_982_400);
+  expect(await budgetLeft("play")).toBe(14_991_200);
   expect([rule, "practice-server-key", mia].some((text) => diagnostics.includes(text))).toBe(false);
 });
 

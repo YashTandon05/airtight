@@ -84,4 +84,4 @@ Use an authored example that actually reproduces the error. A player who submits
 - Keep examples used for tuning separate from unseen examples used to estimate accuracy. Report the number of rules, cases and fresh runs alongside any percentages.
 - Count paid evaluation calls against the $5 testing allowance within the $20 cap. Run repeatability checks separately from the player's submission. A stored result contributes no new evidence about model repeatability.
 
-The [development comparison](model-comparison.md) reports 60 paid judgments against two people’s readings and explains the choice of Sol for the pilot. The illustrative table and [library walkthrough](library-example.md) are synthetic.
+The [development comparisons](model-comparison.md) report 120 paid judgments against two people’s readings of the same 100 rule–case pairs and explain the choice of Terra for the pilot. The illustrative table and [library walkthrough](library-example.md) are synthetic.

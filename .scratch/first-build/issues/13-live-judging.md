@@ -46,7 +46,7 @@ Review of `8c2c00a` and `7250ef2` against `c314a12` found four conflicts and two
 - A waiter could start another paid reading if the first claim vanished during a lookup. It now checks for a saved judgment without paying again.
 - Removing the key could hide the demo after the allowance ran out. The [budget check](../../../src/server/judge.ts) now needs only the ledger and the request bound.
 - A generated reason could quote a different sealed case in full. The game rejects that reading. This guard catches quotations. A paraphrase could still slip through.
-- The HTTP tests and Chrome now use one [simulated reply](../../../tests/sol-response.ts). The code distinguishes the shared claim’s expiry from the request’s wait deadline.
+- The HTTP tests and Chrome now use one [simulated reply](../../../tests/openai-response.ts). The code distinguishes the shared claim’s expiry from the request’s wait deadline.
 
 ## Spec
 

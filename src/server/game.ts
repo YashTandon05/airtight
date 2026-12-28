@@ -7,7 +7,7 @@ import { saveReport } from "../reports/reports.ts";
 import { clearExpiredGames } from "./cleanup.ts";
 import { currentGame, DailyReset, gameEnded, openToday, requireActiveGame, savedGame, type DailyGame, type Refusal } from "./daily.ts";
 import { demoView } from "./demo.ts";
-import { isOutOfBudget, judgmentOrClaim, letGo, liveVersion, newGameVersion, readRule, unscored, type Unjudged } from "./judge.ts";
+import { isOutOfBudget, judgmentOrClaim, letGo, newGameVersion, readRule, unscored, usesOpenAI, type Unjudged } from "./judge.ts";
 import { transaction, type Connection } from "./postgres.ts";
 import { CALL_ENDS_WITHIN_MS } from "./spending.ts";
 
@@ -83,7 +83,7 @@ export async function openGame(guest?: string) {
     const resetInMs = game.resetAt - Date.now();
     if (resetInMs > 0) {
       return {
-        gameId: game.id, resetInMs, ...demoView(game.pack), progress, outOfBudget, reading, live: game.judgeVersion === liveVersion,
+        gameId: game.id, resetInMs, ...demoView(game.pack), progress, outOfBudget, reading, live: usesOpenAI(game.judgeVersion),
       };
     }
   }

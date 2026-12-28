@@ -86,9 +86,9 @@ In any clone, exercise the OpenAI request, spending guard and full 60-call compa
 npm test -- src/server/openai.test.ts scripts/comparison.test.ts
 ```
 
-The [60-call comparison](docs/model-comparison.md) cost $0.141034 on the testing ledger. We chose GPT-6.2 Sol for the pilot. It matched both readers on all 30 judgments. Luna gave two false wins and missed three wins.
+We chose GPT-6.1 Terra with low reasoning for the pilot. In [two development comparisons](docs/model-comparison.md), Terra and GPT-6.2 Sol each matched both readers on all 30 judgments. Terra cost 54.7% less. GPT-6 Luna awarded two false wins at each reasoning effort we tried.
 
-With the private development data, `npm run compare:judges` checks the first reader’s original and revised decisions and prints the maximum cost, including the 40 later judgments. It makes no calls. We checked the second reader against saved judgments offline.
+With the private development data, `npm run compare:judges` prints the original Luna and Sol plan, including the cost bound for 40 later judgments. It makes no calls. We checked the second reader against saved judgments offline.
 
 ## Live judging
 
@@ -102,7 +102,7 @@ npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts
 
 **Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Apply [the schema](src/server/schema.sql) to that database before starting this version. It adds `submissions.waiting_until` for guests waiting on a shared reading. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls.
 
-The first visit of each Pacific day chooses `gpt-6.2-sol-v1` when both variables are present, otherwise `fixed-v1`. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
+The first visit of each Pacific day chooses `gpt-6.1-terra-v1` when both variables are present, otherwise `fixed-v1`. A day already opened with `gpt-6.2-sol-v1` keeps Sol and its prices through Pacific midnight. The model switch needs no database changes. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
 
 Every new rule uses one request for ten cases. Identical wording reuses the first valid judgment that day. A player who sends an **I disagree** report agrees to keep that example for review. [OpenAI’s data policy](https://developers.openai.com/api/docs/guides/your-data) describes how the provider handles requests.
 

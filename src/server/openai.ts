@@ -6,9 +6,10 @@ import { MAX_INPUT_BYTES, mostItCosts } from "./spending.ts";
 // Standard short-context text, global processing. https://developers.openai.com/api/docs/pricing
 export const prices = {
   "gpt-6-luna": { input: 0.10, output: 0.50 },
+  "gpt-6.1-terra": { input: 1, output: 5 },
   "gpt-6.2-sol": { input: 2, output: 10 },
 };
-type Model = keyof typeof prices;
+export type Model = keyof typeof prices;
 
 const format = {
   type: "json_schema", name: "judgment", strict: true,
