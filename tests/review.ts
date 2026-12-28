@@ -6,7 +6,10 @@ import { createReviewServer } from "../src/reports/server.ts";
 export async function openReview() {
   const server = createReviewServer();
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
-  onTestFinished(() => new Promise<void>((resolve) => server.close(() => resolve())));
+  onTestFinished(() => new Promise<void>((resolve) => {
+    server.close(() => resolve());
+    server.closeAllConnections(); // Chrome can open one it never uses, and `close` would wait for it.
+  }));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   const send = (path: string, method = "GET", body?: string) => fetch(origin + path, { method, body });
   return {
