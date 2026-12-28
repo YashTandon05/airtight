@@ -33,6 +33,8 @@ Applying the [schema](../../../src/server/schema.sql) twice to a local PostgreSQ
 
 No paid requests, Neon access or deployment. The DNS problem noted in ticket 13 has been fixed since. No real player has been measured, so there is no evidence yet of anyone returning. [Ticket 15](15-unlisted-pilot.md) covers the hosted game and the first real players.
 
+[CI passed on the merge `976e46e`](https://github.com/YashTandon05/airtight/actions/runs/52314056111) with PostgreSQL 17.
+
 ## Standards
 
 Review of `7833723`, `ba28ded`, `e01589e` and `f1a831c` against `1f0af39` found three conflicts and fourteen suggestions. All were addressed in `5a71966`.
