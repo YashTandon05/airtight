@@ -6,20 +6,11 @@ import { transaction } from "../../../src/server/postgres.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
 import { pick, play, submit } from "../../../tests/play.ts";
 import { leaveInPlay } from "../../../tests/simulated-judge.ts";
+import { reading } from "../../../tests/sol-response.ts";
 
 const rule = "Take a single umbrella and never give it away or sell it.";
 const paraphrase = "Take just one umbrella. No gifts or sales.";
 const seven = practice.examples[1].judgment.verdicts;
-
-function reading(verdicts = seven) {
-  return Response.json({
-    model: "gpt-6.2-sol", status: "completed",
-    usage: { input_tokens: 900, output_tokens: 700 },
-    output: [{ type: "message", role: "assistant", content: [
-      { type: "output_text", text: JSON.stringify({ verdicts }) },
-    ] }],
-  });
-}
 
 // Exercise the deployed configuration on a disposable Postgres schema. Only HTTP is simulated.
 describe.runIf(process.env.TEST_DATABASE_URL)("live play", () => {
@@ -31,7 +22,7 @@ describe.runIf(process.env.TEST_DATABASE_URL)("live play", () => {
       await db.query("insert into ledger default values");
     });
     requests.length = 0;
-    respond = () => reading();
+    respond = reading;
     vi.stubEnv("OPENAI_API_KEY", "test-key");
     vi.stubGlobal("fetch", async (url: string, init: RequestInit) => {
       requests.push(new Request(url, init));
@@ -85,7 +76,7 @@ describe.runIf(process.env.TEST_DATABASE_URL)("live play", () => {
     expect((await openGame(guest)).progress).toEqual({ triesLeft: 3, history: [] });
     expect(await budgetLeft("play")).toBe(14_982_400);
 
-    respond = () => reading();
+    respond = reading;
     const scored = await (await play(gameId, guest, action)).json();
     expect(scored).toMatchObject({ triesLeft: 2, history: [{ score: 7 }] });
     respond = () => { throw new Error(`Provider timed out reading ${paraphrase}`); };
@@ -112,5 +103,31 @@ describe.runIf(process.env.TEST_DATABASE_URL)("live play", () => {
     expect((await openGame()).progress).toEqual({ triesLeft: 3, history: [] });
     expect(requests).toHaveLength(1);
     expect(await budgetLeft("play")).toBe(10_000);
+  });
+
+  test("removing the key cannot turn a spent game back into an affordable one", async () => {
+    const { gameId } = await openGame();
+    await leaveInPlay(10_000);
+    vi.stubEnv("OPENAI_API_KEY", "");
+    expect((await openGame()).outOfBudget).toBe(true);
+    expect((await pick(gameId, { perfect: true })).status).toBe(200);
+    expect((await submit(gameId, rule)).status).toBe(503);
+    expect(requests).toHaveLength(0);
+    expect(await budgetLeft("play")).toBe(10_000);
+  });
+
+  test("a reason quoting another sealed case cannot expose it while the player can revise", async () => {
+    const { gameId } = await openGame();
+    const guest = randomUUID();
+    const hidden = practice.cases[9].situation;
+    respond = () => reading([{ ...seven[0], reason: `Compare this with: ${hidden}` }, ...seven.slice(1)]);
+    const response = await submit(gameId, rule, guest);
+    expect(await response.text()).not.toContain(hidden);
+    expect(response.status).toBe(503);
+    expect((await openGame(guest)).progress).toEqual({ triesLeft: 3, history: [] });
+    expect(await budgetLeft("play")).toBe(14_991_200);
+    respond = reading;
+    expect((await submit(gameId, rule, guest)).status).toBe(200);
+    expect(requests).toHaveLength(2);
   });
 });

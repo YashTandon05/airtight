@@ -35,6 +35,12 @@ const locks: Lock[] = [
   },
   {
     file: "src/server/game.ts",
+    from: "not pg_try_advisory_xact_lock(hashtext($1::uuid::text), hashtext($2::uuid::text))",
+    to: "false",
+    test: "a reload waits for an accepted submission even before its claim commits",
+  },
+  {
+    file: "src/server/game.ts",
     from: 'await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, lock]);',
     to: "",
     test: "two submissions and a surrender competing for the last try persist only one finish",
@@ -48,9 +54,15 @@ const locks: Lock[] = [
   {
     // A failed reading starts another paid call for each guest already waiting.
     file: "src/server/game.ts",
-    from: "if (Date.now() < sameRuleUntil) return unscored;",
+    from: "if (Date.now() < sharedClaimExpiresAt) return unscored;",
     to: "",
     test: "guests waiting on a failed reading do not each start another paid call",
+  },
+  {
+    file: "src/server/judge.ts",
+    from: "if (!other) return { sharedClaimExpiresAt: Infinity };",
+    to: "if (!other) return {};",
+    test: "a failed claim released during the judgment lookup cannot bill a waiter",
   },
   {
     // End the wait after committing the try, exposing a finish that has not reached its guest.

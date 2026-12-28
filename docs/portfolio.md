@@ -66,6 +66,8 @@ The [first visit](../src/server/daily.ts) pins the judge for the date. The [edit
 
 Five guests waiting for the same rule used to risk five charges if the judge timed out. Now the [waiting guests](../app/api/tries/judging.test.ts) share the failure. They keep their tries, and one reservation stays on the ledger. A retry must reserve again. A reload checks the guest’s claim or their submission’s wait time without storing the wording in browser storage. A [second Chrome check](../tests/browser.test.ts) opens **I disagree** before the last score arrives. The report stays open until the player chooses what to do.
 
+A [controlled reply](../app/api/tries/live.test.ts) put another sealed case in a reason the player would see. The game rejects that reading before saving it. The check catches quotations across changes in punctuation, spacing and capitalization. It cannot rule out a paraphrase. This was a simulated disclosure, with no evidence of one in the comparison.
+
 ### Finishing and revealing cases
 
 [Try the public practice puzzle](../README.md#finish-the-practice-puzzle). The [game checks](../app/api/tries/route.test.ts) cover limited feedback, all three ways to finish, rejected submissions after finishing and who can reveal the verified example. The [production checks](../tests/build.test.ts) verify that a refresh after 5, 9 and 7 shows all ten cases for try 2 while the example stays out of the response.

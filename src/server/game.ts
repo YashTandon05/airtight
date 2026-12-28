@@ -66,9 +66,12 @@ export async function openGame(guest?: string) {
     const { game, progress, reading } = await transaction(async (db) => {
       await clearExpiredGames(db);
       const game = await openToday(db, newGameVersion());
-      // Read the claim first. If it just disappeared, the score is already visible to the next query.
+      // The guest lock covers the interval before a new claim commits. If a claim just disappeared,
+      // its score is already visible to the next query.
       const pending = guest && await db.query(
-        `select 1 from pending_readings where game_id = $1 and guest_id = $2 and expires_at > $3
+        `select 1 where not pg_try_advisory_xact_lock(hashtext($1::uuid::text), hashtext($2::uuid::text))
+         union all
+         select 1 from pending_readings where game_id = $1 and guest_id = $2 and expires_at > $3
          union all
          select 1 from submissions where game_id = $1 and guest_id = $2 and waiting_until > $3`,
         [game.id, guest, new Date()],
@@ -113,9 +116,9 @@ export async function playGame(guest: string, network: string, action: PlayReque
 
 async function completeAction(game: DailyGame, guest: string, network: string, action: PlayRequest): Promise<Reply | Scored> {
   let claim: string | undefined;
-  let sameRuleUntil = 0;
+  let sharedClaimExpiresAt = 0;
   let waiting = false;
-  const waitUntil = Date.now() + CALL_ENDS_WITHIN_MS;
+  const waitDeadline = Date.now() + CALL_ENDS_WITHIN_MS;
   try {
     for (;;) {
       const outcome = await carryOut(game, guest, action, claim);
@@ -126,16 +129,17 @@ async function completeAction(game: DailyGame, guest: string, network: string, a
       if (!("unjudged" in outcome)) return outcome;
       claim = outcome.claim;
       if (!claim) waiting = true;
-      if (Date.now() >= game.resetAt) return gameEnded;
-      if (Date.now() >= waitUntil) return unscored;
+      if (Date.now() >= waitDeadline) return unscored;
       if (claim) {
+        // An accepted submission may wait past reset for a shared reading, but cannot start one then.
+        if (Date.now() >= game.resetAt) return gameEnded;
         // The shared reading ended without a judgment. Only take over an expired claim (a crash).
-        if (Date.now() < sameRuleUntil) return unscored;
+        if (Date.now() < sharedClaimExpiresAt) return unscored;
         // A judge can take seconds, so it reads outside the transaction. Then carryOut checks the tries again.
         const refusal = await readRule(game, outcome.unjudged, network);
         if (refusal) return refusal;
       } else {
-        sameRuleUntil = outcome.sameRuleUntil ?? sameRuleUntil;
+        sharedClaimExpiresAt = outcome.sharedClaimExpiresAt ?? sharedClaimExpiresAt;
         await sleep(POLL_MS); // This rule, or this guest's last one, is still being read.
       }
     }
