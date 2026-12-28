@@ -13,3 +13,7 @@
 - [ ] With no fresh puzzle ready, bring back a reviewed one as a new daily game. A repeated puzzle with no remaining budget still shows its own demo. Old links and prior progress stay expired.
 
 **Decisions** · Q2–3, Q10–11, Q23–24, Q32 · ADRs 1, 5
+
+## Comments
+
+- **From ticket 15.** A host has no puzzle files, so [`nextPuzzle`](../../../src/server/load-puzzle.ts) opens each new day with the puzzle that `npm run save:puzzle` saved last. Rotation has to choose from every puzzle with a `saved_at` instead. The command saves one puzzle at a time, checks its cases against the seal and refuses changed content under an old ID.
