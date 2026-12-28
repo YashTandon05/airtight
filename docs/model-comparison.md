@@ -1,6 +1,6 @@
 # Comparing the office fridge judges
 
-**Choose GPT-6.2 Sol for the unlisted pilot.** On 2026-12-28, Luna cost less and answered faster, but it awarded two undeserved perfect scores and denied three deserved ones. Sol matched both readers on all 30 judgments. For 30 calls, Sol cost an extra $0.125938 on the ledger and took 2.093 seconds longer at the median. Play still uses fixed readings.
+**Choose GPT-6.2 Sol for the unlisted pilot.** On 2026-12-28, Luna cost less and answered faster, but it awarded two undeserved perfect scores and denied three deserved ones. Sol matched both readers on all 30 judgments. For 30 calls, Sol cost an extra $0.125938 on the ledger and took 2.093 seconds longer at the median. [Live play](../README.md#live-judging) pins that configuration as `gpt-6.2-sol-v1`.
 
 ## What the readers saw
 
@@ -78,7 +78,7 @@ The guard counts one input token per UTF-8 byte of the serialized request, inclu
 1. Run `npm test -- src/server/openai.test.ts scripts/comparison.test.ts` in any checkout. The [provider tests](../src/server/openai.test.ts) simulate HTTP. The [comparison tests](../scripts/comparison.test.ts) run both models with invented answers. They check an incomplete judgment, an unknown bill, a competing reservation and a balance one millionth of a dollar short. No key or shared database is needed.
 2. With the private puzzle, rules and first reader’s original and revised files in the main checkout, run `npm run compare:judges`. This prints a plan without connecting to either service. Verify current prices and model availability before spending. Stop if the rates, processing region or request limits differ.
 3. For an authorized run, set `OPENAI_API_KEY` and `DATABASE_URL` in the main checkout’s ignored `.env.local` or the command environment. Use the [one ledger for testing and play](../README.md#the-20-cap). The command cannot initialize it. Check that the OpenAI project has enough credit.
-4. **Only `npm run compare:judges -- --paid` starts paid requests.** Each invocation starts a new comparison. Review any earlier incomplete run first. A timeout or unknown bill leaves its full reservation in place. An unexpected model or pricing tier stops the run. If reported usage exceeds either token bound, the ledger records the bill and the comparison stops. A retry needs a fresh reservation.
+4. **`npm run compare:judges -- --paid` starts a paid comparison.** Each invocation starts a new comparison. Review any earlier incomplete run first. A timeout or unknown bill leaves its full reservation in place. An unexpected model or pricing tier stops the run. If reported usage exceeds either token bound, the ledger records the bill and the comparison stops. A retry needs a fresh reservation.
 
 ## Review the result
 

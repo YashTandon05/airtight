@@ -1,6 +1,8 @@
 # What a reviewer should be able to verify
 
-Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can share scores and compare rules after both friends finish. They can send a verdict they question to a reviewer without changing a score. At midnight Pacific, links expire and everyone gets three fresh tries. A late score appears once. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. The [paid comparison](model-comparison.md) selected GPT-6.2 Sol for the pilot. Connecting it to play remains open.
+Guests can write and revise original rules with GPT-6.2 Sol, the judge selected in the [paid comparison](model-comparison.md). A [local rehearsal](#judging-new-wording) exercises the live game with simulated OpenAI replies. Verification on Vercel and Neon remains open.
+
+Players can recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can compare rules after both friends finish and report a verdict without changing a score. At midnight Pacific, links expire and everyone gets three fresh tries. A late score appears once. The demo remains separate.
 
 Each item belongs to the numbered first-build tickets below. When completing those tickets, link the public evidence here and check the item only after someone can reproduce or inspect it. Update the project status above and in the README as the build progresses.
 
@@ -48,7 +50,21 @@ The [browser](../app/play.tsx) creates a submission ID when the player chooses *
 
 All three submissions share one [judgment in Postgres](../src/server/schema.sql). A guest lock keeps scoring and giving up in order. A reading can take seconds, which is too long to hold a transaction open, so a row in Postgres claims the wording and the guest until the try is saved. Guests who submit the same wording at once wait for the first complete reading. A judgment belongs to the dated game, judge version and exact wording. A paraphrase needs its own reading. The [tests](../app/api/tries/route.test.ts) change the fixed answer from 7 to 5 to prove that identical wording still earns 7, and show that nine verdicts never become a judgment.
 
-[Try it locally](../README.md#submit-and-resume-a-try). The [submission route](../app/api/tries/route.ts) accepts a small same-origin JSON request and enforces the [same rule checks as the browser](../src/game/rule.test.ts). A phrase without a fixed reading earns no score. No model is called.
+[Try it locally](../README.md#submit-and-resume-a-try). The [submission route](../app/api/tries/route.ts) accepts a small same-origin JSON request and enforces the [same rule checks as the browser](../src/game/rule.test.ts). In a credential-free clone, a phrase without a fixed reading earns no score.
+
+### Judging new wording
+
+On 2026-12-28, [Chrome](../tests/browser.test.ts) played the production build against local Postgres and [simulated Sol replies](../tests/simulate-sol.cjs). [Run the rehearsal](../README.md#live-judging) without credentials. Three tries scored 7, 7 and 7. The ledger counted two calls at $0.0088 each in simulated usage. No money was spent.
+
+| Action | What happened |
+| --- | --- |
+| Submit original wording, then reload while the reservation waits | The page showed **Scoring…** and refreshed to 7/10 with two tries left. The browser sent one submission. |
+| Submit the identical rule deliberately | The saved judgment gave the same score and feedback. One try remained. |
+| Rephrase the rule | A second request went to the simulated provider. The third score finished the game. |
+
+The [first visit](../src/server/daily.ts) pins the judge for the date. The [editor notice](../app/page.test.ts) follows that choice. The [live route checks](../app/api/tries/live.test.ts) inspect the ten cases sent with each rule, the two misses returned while revising and both balances. Play uses the [same adapter](../src/server/openai.ts), [instructions](../src/server/judge.ts) and [scorer](../src/game/score.ts) as the comparison. Only evaluation asks for fresh readings of identical wording.
+
+Five guests waiting for the same rule used to risk five charges if the judge timed out. Now the [waiting guests](../app/api/tries/judging.test.ts) share the failure. They keep their tries, and one reservation stays on the ledger. A retry must reserve again. A reload checks the guest’s claim or their submission’s wait time without storing the wording in browser storage. A [second Chrome check](../tests/browser.test.ts) opens **I disagree** before the last score arrives. The report stays open until the player chooses what to do.
 
 ### Finishing and revealing cases
 
@@ -136,6 +152,7 @@ The [production check](../tests/build.test.ts) looks for distinctive wording in 
   - [Run both examples and print a request](../README.md#check-the-judge-offline). The [shared judge](../src/server/judge.ts) prepares the request for play and testing. The [scorer](../src/game/score.ts) awards points against targets. [Read the counts](judge-checks.md#reproduce-the-examples) or inspect the [rehearsal tests](../scripts/judge-examples.test.ts) and [agreement tests](../src/readings/evaluate.test.ts). These are synthetic checks.
 - [x] **12–13** Record the model versions, settings, instructions, scoring version and sample sizes. Compare both candidates on the same development data. Show human agreement by case and whole judgment, repeatability, paraphrase changes, invalid responses, latency and actual spend. Explain one tradeoff that determined the choice.
   - [Measured comparison on 2026-12-28](model-comparison.md) at `f5e3451`. Sol matched both readers on 30/30 judgments. Luna matched 19/30. The extra $0.125938 for Sol avoided two false wins and three lost wins. [Simulated HTTP](../src/server/openai.test.ts) and [comparison tests](../scripts/comparison.test.ts) exercise the spending limits without paid calls. [CI passed on the ticket 12 merge `dd158d0`](https://github.com/YashTandon05/airtight/actions/runs/52266888671).
+  - [Ticket 13 rehearsal](#judging-new-wording) for `gpt-6.2-sol-v1`. The hosted pilot and CI on the ticket 13 merge remain to be verified.
 - [ ] **14–15** Publish aggregate observations with dates and denominators. Separate fresh from reused judgments, report time to visible feedback and cost per completed game including retries. Distinguish revisions, finishes, share actions and resulting games. Describe one change prompted by playtesting and what remains uncertain.
 
 ## Show the finished game
