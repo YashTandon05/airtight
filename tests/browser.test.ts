@@ -161,6 +161,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("the measurements follow a player from
   await timed(4);
 
   const summary = execFileSync(process.execPath, ["scripts/measurements.ts"], { encoding: "utf8" });
+  console.log(summary); // For anyone running this rehearsal by hand.
   expect(summary.replace(/\d+ ms/g, "N ms")).toBe(`\
 Rehearsal on ${pacificDay()}, judged by gpt-6.2-sol-v1. The counts can still change.
   Players            2, counting each guest once a day. 0 had scored on an earlier day.
@@ -179,8 +180,9 @@ Rehearsal on ${pacificDay()}, judged by gpt-6.2-sol-v1. The counts can still cha
   Per finished game  $0.017600
 `);
   expect(await budgetLeft("play")).toBe(15_000_000 - 4 * 8800);
-  const privately = [seven, nine, refused, practice.winning.rule, new URL(copied).hash.replace("#result=", "")];
-  expect(privately.some(live.wasLogged)).toBe(false);
+  await expect.poll(() => live.wasLogged("/api/measurements")).toBe(true);
+  const linkId = new URL(copied).hash.replace("#result=", "");
+  expect([seven, nine, refused, practice.winning.rule, linkId].some(live.wasLogged)).toBe(false);
 });
 
 test("canceling keeps the draft and both tries", async () => {
@@ -207,6 +209,28 @@ test("an old tab catches up with another tab's score when its own rule is refuse
   await submit(old, seven);
   await see(old, "2 tries left");
   await old.getByRole("button", { name: "Give up", exact: true }).waitFor();
+});
+
+test("another tab's score doesn't stop the clock of a submission that is still waiting", async () => {
+  const guest = await chrome.newContext();
+  const [old, current] = [await visit(guest), await visit(guest)];
+  await old.clock.install();
+  const reported: { status: number; feedbackMs: number }[] = [];
+  old.on("response", (response) => {
+    if (!response.url().endsWith("/api/measurements")) return;
+    reported.push({ status: response.status(), feedbackMs: response.request().postDataJSON().feedbackMs });
+  });
+  await old.route("**/api/tries", (route) => route.fulfill({ status: 503, json: { error: "No try used." } }), { times: 1 });
+  await submit(current, eight);
+  await see(current, "2 tries left");
+  await submit(old, seven);
+  await see(old, "2 tries left"); // The refusal made this tab catch up with the other one.
+  await expect.poll(() => reported).toMatchObject([{ status: 404 }]);
+  await old.clock.fastForward(MINUTE);
+  await press(old, "Retry submission");
+  await see(old, "1 try left");
+  await expect.poll(() => reported).toMatchObject([{ status: 404 }, { status: 204 }]);
+  expect(reported[1].feedbackMs).toBeGreaterThan(MINUTE);
 });
 
 async function finishWithTie() {
@@ -389,6 +413,8 @@ test("a reply delayed in transit across reset shows the last score without unloc
   await see(page, "2 tries left");
   await submit(page, nine);
   await see(page, "1 try left");
+  await page.waitForLoadState("networkidle"); // The first two scores have been timed.
+  const timing = page.waitForResponse("**/api/measurements", { timeout: 10_000 });
   const arrived = Promise.withResolvers<void>();
   const release = Promise.withResolvers<void>();
   await page.route("**/api/tries", async (route) => {
@@ -402,6 +428,7 @@ test("a reply delayed in transit across reset shows the last score without unloc
   await page.clock.fastForward(26 * 60 * 60 * 1000);
   release.resolve();
   await see(page, "Yesterday’s score was 8/10.");
+  expect((await timing).status()).toBe(204); // It may be late, but the player did see it.
   expect(await page.getByText("Best score 9/10").count()).toBe(0);
   expect(await page.getByText("Create link").count()).toBe(0);
 });

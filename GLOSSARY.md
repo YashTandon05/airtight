@@ -38,6 +38,10 @@ _Avoid_: Judgment, try
 One submission that received a score. A player gets up to three tries at the daily puzzle, even when two tries use the same rule.
 _Avoid_: Round, life
 
+**Revision**:
+A try with different wording from the same player's previous try.
+_Avoid_: Retry, repeat
+
 **Finish**:
 The point at which the player earns a perfect score, uses the third scored try or confirms they are giving up after at least one scored try.
 _Avoid_: Pause, close the page
@@ -75,6 +79,10 @@ _Avoid_: Target, score
 **Judgment**:
 The ten verdicts for a single rule on a puzzle. Multiple tries can share one judgment.
 _Avoid_: Verdict, score
+
+**Fresh judgment**:
+A judgment the judge read for the try that uses it. Any other try with the same wording reuses it or waited for it.
+_Avoid_: New score, live judgment
 
 **Reference verdict**:
 A human reading of the same rule and case, used to check the judge's interpretation.
@@ -114,6 +122,20 @@ _Avoid_: Proof, guarantee
 A player's scores in order with the best score highlighted. The sender can include one rule that earned the best score for friends to see after they finish that day's puzzle.
 _Avoid_: Public submission
 
+**Resulting game**:
+A guest's game that starts from a friend's link. The guest opens a shared result before their first score of the day and then scores.
+_Avoid_: Invitation, referral
+
 **Demo**:
 A way to explore today's puzzle through example rules that already have scores. These examples leave a player's tries and best score unchanged.
 _Avoid_: Practice game, live play
+
+### Measuring
+
+**Rehearsal**:
+Play before real players have the link. Its numbers are never added to theirs.
+_Avoid_: Pilot, test data
+
+**Visible feedback**:
+The moment a try's score and reasons are on the player's page. The wait for it starts when they press Submit rule and includes any retry or reload.
+_Avoid_: Response time, judge latency

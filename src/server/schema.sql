@@ -31,7 +31,7 @@ create index if not exists guest_history on submissions (game_id, guest_id);
 -- Guests waiting for someone else's reading have no claim of their own. A reload waits with them.
 alter table submissions add column if not exists waiting_until timestamptz;
 
--- Each time this submission came back without a score: 'failed', 'over budget' or 'too many calls'.
+-- Why this submission has come back without a score: 'failed', 'over budget' or 'too many calls', once each.
 alter table submissions add column if not exists refusals text[] not null default '{}';
 
 create table if not exists surrenders (

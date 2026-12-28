@@ -100,11 +100,26 @@ npm run build
 npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts
 ```
 
-**Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Apply [the schema](src/server/schema.sql) to that database before starting this version. It adds `submissions.waiting_until` for guests waiting on a shared reading. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls.
+**Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Apply [the schema](src/server/schema.sql) to that database before starting this version. It adds `submissions.waiting_until` for guests waiting on a shared reading and the columns for [measuring play](#measure-play). A game that’s already open keeps its scores but isn’t measured. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls.
 
 The first visit of each Pacific day chooses `gpt-6.2-sol-v1` when both variables are present, otherwise `fixed-v1`. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
 
 Every new rule uses one request for ten cases. Identical wording reuses the first valid judgment that day. A player who sends an **I disagree** report agrees to keep that example for review. [OpenAI’s data policy](https://developers.openai.com/api/docs/guides/your-data) describes how the provider handles requests.
+
+## Measure play
+
+`npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, so stop a local game first. [See a rehearsal and what each number means](docs/portfolio.md#measuring-play).
+
+To play that rehearsal **without paying**, use PostgreSQL and Chrome. Two browsers share one game with simulated OpenAI replies, and the test prints the summary.
+
+```sh
+npm run build
+npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow"
+```
+
+**Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server before the first visit of the Pacific day when real players get the link. That visit decides for the whole day, and the summary never adds the two together.
+
+Airtight keeps [counts and no record of players](docs/adr/0007-counts-without-players.md). To notice someone coming back, their browser remembers the date of its last score for 30 days.
 
 ## Storage and checks
 
@@ -122,8 +137,8 @@ On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily
 
 - `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
 - `npm run typecheck` checks TypeScript.
-- `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings and spending.
-- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play rehearsal](#live-judging).
+- `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings, spending and measurements.
+- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play](#live-judging) and [measurement](#measure-play) rehearsals.
 
 PGlite handles one transaction at a time, so the last two test concurrent requests on PostgreSQL. They start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
 
@@ -158,3 +173,4 @@ A new database has no ledger, and without one every paid call is refused. Before
 - [Why friends get the same judgment and how to test its reliability](docs/adr/0004-reuse-live-judgments.md)
 - [Why a shared rule stays out of the judge's test set](docs/adr/0005-sharing-and-review.md)
 - [Why the game and judge tests use the same TypeScript code](docs/adr/0006-shared-judge.md)
+- [Why Airtight counts play without keeping a record of players](docs/adr/0007-counts-without-players.md)

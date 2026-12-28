@@ -73,7 +73,7 @@ export type MeasuredDay = Counts & {
 export async function noteSubmission(submissionId: string, note: NonNullable<Refusal["reason"]> | "played before") {
   const [sql, values] = note === "played before"
     ? ["update scored_tries set played_before = true where submission_id = $1", [submissionId]]
-    : ["update submissions set refusals = array_append(refusals, $2) where id = $1", [submissionId, note]];
+    : ["update submissions set refusals = array_append(refusals, $2) where id = $1 and $2 <> all(refusals)", [submissionId, note]];
   // The reply is settled by now. A lost note must not keep it from the player.
   await transaction((db) => db.query(sql, values)).catch(() => {});
 }
