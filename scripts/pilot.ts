@@ -11,7 +11,11 @@ import { choice, editor, link, open, press, report, see, submit } from "./player
 import { findLabeled, puzzleSecrets } from "./puzzle-secrets.ts";
 
 const READING = { timeout: CALL_ENDS_WITHIN_MS };
-const ANYTHING_ELSE_MS = 20_000; // Enough for a sleeping host and database to start.
+/**
+ * Enough for a sleeping host and database to start. It also outlasts a connection that dies without a word: Windows takes
+ * 19 seconds to give up on one, and then Chrome sends the request again by itself.
+ */
+const ANYTHING_ELSE_MS = 45_000;
 
 /** The model that the comparison picked to judge new days. */
 export const MODEL = "gpt-6.1-terra";
