@@ -1,11 +1,15 @@
 # Coding standards
 
-Judgement calls for reviewers. `npm run check`, `npm run test:locks` and the pre-push hook cover the rest.
+Judgement calls for reviewers. `npm run check` and the pre-push hook cover the rest.
 
 ## Private puzzles and readings
 
 - **Failures print labels.** A test that touches a private puzzle compares IDs, counts or booleans, so its failure output is safe to publish.
 - **Fixtures are unrelated to private files.** Made-up rules, IDs and their order come from the practice puzzle or from nowhere. A matching ID or position can give away an answer that a text search will miss.
+
+## Copied code
+
+- **Fixes reach the original.** When a change copies code from another file and improves it, check whether the original needs the same fix.
 
 ## Tests
 

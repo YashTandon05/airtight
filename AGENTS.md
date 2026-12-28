@@ -12,6 +12,10 @@ Use the labels in `docs/agents/triage-labels.md`.
 
 Build each ticket in its own Git worktree and branch. Run `git status` first. Uncommitted changes you didn't make belong to another thread. Check related worktrees at the start, before editing overlapping files and before merging. The ignored `private/` folder stays in the main checkout, and the app and scripts find it from any worktree.
 
+Run the app from a ticket worktree. The main checkout's `.env.local` holds the live database and the OpenAI key.
+
+Once CI passes on a merge, remove the merged worktree and its branch. Git deletes ignored files with a worktree, so first move anything in its `docs/local/` to the main checkout.
+
 ### Domain docs
 
 Airtight has one domain with `GLOSSARY.md` and `docs/adr/` at the root. See `docs/agents/domain.md`.

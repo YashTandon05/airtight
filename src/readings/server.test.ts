@@ -1,9 +1,10 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { afterEach, beforeEach, expect, test } from "vitest";
+import { afterEach, beforeEach, expect, onTestFinished, test, vi } from "vitest";
 import practice from "../../puzzles/practice-umbrellas.json" with { type: "json" };
+import { visit } from "../../tests/visit.ts";
 import { puzzleSchema } from "../game/puzzle.ts";
 import { createReadingServer } from "./server.ts";
 
@@ -32,6 +33,7 @@ async function open() {
   stop = () => new Promise((resolve) => server.close(resolve));
   const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   return {
+    origin,
     get: (path: string) => fetch(origin + path),
     save: (body: string) => fetch(`${origin}/decisions`, { method: "PUT", body }),
   };
@@ -99,4 +101,31 @@ test("the home page is HTML", async () => {
 test("no other file is served", async () => {
   const { get } = await open();
   expect((await get("/private/puzzles/office-fridge.json")).status).toBe(404);
+});
+
+test("a save that fails says so, and the page keeps working", async () => {
+  const { get, save } = await open();
+  const printed = vi.spyOn(console, "error").mockImplementation(() => {});
+  onTestFinished(() => printed.mockRestore());
+  const decisions = { verdicts: [{ ruleId: "r01", caseId: "u01", verdict: "banned" }], pairs: [] };
+  writeFileSync(join(folder, "new"), ""); // A file where the readings folder should go.
+  expect((await save(JSON.stringify(decisions))).status).toBe(500);
+  expect(printed).toHaveBeenCalledOnce();
+  rmSync(join(folder, "new"));
+  expect((await save(JSON.stringify(decisions))).status).toBe(204);
+  expect((await (await get("/sheet")).json()).decisions).toEqual(decisions);
+});
+
+test("a website that points its own address at this computer can't read the sheet or save decisions", async () => {
+  const { origin, get } = await open();
+  const { port } = new URL(origin);
+  const decisions = '{"verdicts":[{"ruleId":"r01","caseId":"u01","verdict":"banned"}],"pairs":[]}';
+  expect(await visit(`${origin}/sheet`, `rebound.example:${port}`)).toBe(403);
+  expect(await visit(`${origin}/decisions`, `rebound.example:${port}`, "PUT", decisions)).toBe(403);
+  expect((await (await get("/sheet")).json()).decisions).toEqual({ verdicts: [], pairs: [] });
+  expect(await visit(`${origin}/decisions`, `localhost:${port}`, "PUT", decisions)).toBe(204);
+});
+
+test("the reader's browser is told to keep no copy of the rules", async () => {
+  expect((await (await open()).get("/sheet")).headers.get("cache-control")).toBe("no-store");
 });

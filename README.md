@@ -100,16 +100,16 @@ On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily
 
 ### Checks
 
-`npm run check` runs these three, and CI runs it on every push. The last one needs Google Chrome.
+`npm run check` runs everything below, and CI runs the same command on every push. It takes two to three minutes and needs Google Chrome and PostgreSQL. A failure doesn't stop the rest, so one run shows every problem.
 
+- `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
 - `npm run typecheck` checks TypeScript.
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings and spending.
-- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game and reviews reports in your copy of Chrome.
+- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome.
 
-PGlite handles one transaction at a time, so CI also tests concurrent requests on PostgreSQL. With PostgreSQL installed, the commands below start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
+PGlite handles one transaction at a time, so the last two test concurrent requests on PostgreSQL. They start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
 
-- `npm run test:postgres` runs the `npm test` suite and the races that require separate connections. To run just the spending tests, use `npm run test:postgres -- spending`.
-- CI repeats the Postgres suite with the tests in each file shuffled. Reproduce that order with `npm run test:postgres -- --sequence.shuffle.tests --sequence.seed=3`.
+- `npm run test:postgres` runs the `npm test` suite and the races that require separate connections. To run just the spending tests, use `npm run test:postgres -- spending`. The full check then repeats the suite with the tests in each file shuffled. Reproduce that order with `npm run test:postgres -- --sequence.shuffle.tests --sequence.seed=3`.
 - `npm run test:locks` takes out each lock in turn and fails unless a test notices.
 
 ### The $20 cap
