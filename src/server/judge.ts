@@ -26,18 +26,18 @@ const fixedReadings: Judge = {
 };
 
 // Each version pins a model, request settings, judging instructions and scorer for the day.
-const defaultLiveVersion = "gpt-6.1-terra-v1";
+const liveVersion = "gpt-6.1-terra-v1";
 const liveJudges = {
-  [defaultLiveVersion]: liveJudge("gpt-6.1-terra"),
+  [liveVersion]: liveJudge("gpt-6.1-terra"),
   "gpt-6.2-sol-v1": liveJudge("gpt-6.2-sol"),
 };
 
 export function newGameVersion() {
-  return process.env.OPENAI_API_KEY?.trim() && process.env.DATABASE_URL?.trim() ? defaultLiveVersion : "fixed-v1";
+  return process.env.OPENAI_API_KEY?.trim() && process.env.DATABASE_URL?.trim() ? liveVersion : "fixed-v1";
 }
 
 /** Whether this day's pinned version needs the OpenAI notice, even after a change of default. */
-export function liveVersion(game: DailyGame) {
+export function usesOpenAI(game: DailyGame) {
   return Object.hasOwn(liveJudges, game.judgeVersion);
 }
 
