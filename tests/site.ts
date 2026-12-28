@@ -2,6 +2,7 @@ import { spawn } from "node:child_process";
 import { createServer, type AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
+import { inject } from "vitest";
 
 /** Serves only the files `next build` picked for a host, with one puzzle and an empty database. */
 export async function startSite(puzzleFile: string, captureDiagnostics?: (text: string) => void, simulatedPlayDb?: string) {
@@ -12,7 +13,7 @@ export async function startSite(puzzleFile: string, captureDiagnostics?: (text: 
   const preload = captureDiagnostics ? ["--require", resolve("tests/record-traces.cjs")] : [];
   if (simulatedPlayDb) preload.push("--require", resolve("tests/simulate-openai.cjs"));
   const server = spawn(process.execPath, [...preload, "server.js"], {
-    cwd: ".next/standalone",
+    cwd: inject("site"),
     env: {
       PATH, SystemRoot, NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: String(port), AIRTIGHT_PUZZLE_FILE: resolve(puzzleFile),
       DATABASE_URL: simulatedPlayDb ?? "", OPENAI_API_KEY: simulatedPlayDb ? "practice-server-key" : "", AIRTIGHT_PGDATA: "memory://",
