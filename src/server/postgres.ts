@@ -20,7 +20,12 @@ async function connect() {
   }
 
   const { Pool } = await import("pg");
+  const { attachDatabasePool } = await import("@vercel/functions/db-connections");
   const pool = new Pool({ connectionString });
+  // The pool replaces a lost connection by itself. Without a listener, losing one would stop the program.
+  pool.on("error", () => {}).on("connect", (client) => client.on("error", () => {}));
+  // Vercel pauses an idle program, timers included. This closes idle connections first, so no request gets a dead one later.
+  attachDatabasePool(pool);
   return {
     close: () => pool.end(),
     async transaction<T>(run: (client: Connection) => Promise<T>) {
