@@ -9,9 +9,9 @@
 ## Acceptance criteria
 
 - [x] Before enabling calls, demonstrate the guarded provider boundary with a simulated transport. Bound prices and tokens, project testing costs including the later holdout, and stop if funds or a safe bound are unavailable.
-- [ ] Use the same ten development rules with independent readings per model, one request per ten cases. Record the run count and compare against 100 blinded decisions. Three readings each would be 60 calls before retries. Charge every attempt to the $5 allowance.
-- [ ] Report human agreement and disagreement, complete judgments, repeatability, paraphrase changes, missing or invalid answers, response times and actual total cost. Use the same checks for both candidates and document consequential errors.
-- [ ] Record why the chosen candidate is the cheapest adequate option or why neither is suitable. Do not invent a numeric pilot threshold or spend beyond the cap. Preserve the comparison for future review.
+- [x] Use the same ten development rules with independent readings per model, one request per ten cases. Record the run count and compare against 100 blinded decisions. Three readings each would be 60 calls before retries. Charge every attempt to the $5 allowance.
+- [x] Report human agreement and disagreement, complete judgments, repeatability, paraphrase changes, missing or invalid answers, response times and actual total cost. Use the same checks for both candidates and document consequential errors.
+- [x] Record why the chosen candidate is the cheapest adequate option or why neither is suitable. Do not invent a numeric pilot threshold or spend beyond the cap. Preserve the comparison for future review.
 
 **Decisions** · Q4, Q26, Q29–30, Q33, Q40 · ADRs 3–4, 6
 
@@ -43,3 +43,9 @@ Review of `cb7c2ef` against `29bfaf7` found three issues and two suggestions. Al
 - A paraphrase could change several verdicts at once. A test now changes two verdicts in one pair and checks the counts separately.
 
 Of five standards findings, the most consequential was accepting an unpriced model. Of four spec findings, the outstanding one is the measured evidence and selection.
+
+## Paid comparison on 2026-12-28
+
+The [measured results](../../../docs/model-comparison.md) at `f5e3451` resolve the remaining finding. All 60 attempts settled against testing for $0.141034. The private archive holds the plan, individual readings, report and second reader check. Both readers agreed on the final 100 decisions and confirmed both paraphrase pairs.
+
+Choose GPT-6.2 Sol for the pilot. Luna would have awarded two undeserved wins and denied three deserved ones. Sol matched both readers on every judgment. The [portfolio](../../../docs/portfolio.md#inspect-the-ai-engineering) links the evidence. Ticket 13 owns live play.

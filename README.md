@@ -84,7 +84,9 @@ In any clone, exercise the OpenAI request, spending guard and full 60-call compa
 npm test -- src/server/openai.test.ts scripts/comparison.test.ts
 ```
 
-With the private development readings, `npm run compare:judges` checks both sets of 100 decisions and prints the maximum cost, including the 40 later judgments. It makes no calls. See [how to run and interpret the comparison](docs/model-comparison.md) before using the paid option. No live model has been selected.
+The [60-call comparison](docs/model-comparison.md) cost $0.141034 on the testing ledger. We chose GPT-6.2 Sol for the pilot. It matched both readers on all 30 judgments. Luna gave two false wins and missed three wins. Local play still uses fixed readings.
+
+With the private development data, `npm run compare:judges` checks the first reader’s original and revised decisions and prints the maximum cost, including the 40 later judgments. It makes no calls. We checked the second reader against saved judgments offline.
 
 ## Storage and checks
 
