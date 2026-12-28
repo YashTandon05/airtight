@@ -86,6 +86,9 @@ export function FriendResult({ gameId, finished }: { gameId: string; finished: b
         if (id === latest) setResult("Couldn’t open this result. Refresh to try again.");
       }
     }
+    function hashChanged() {
+      void read();
+    }
     function resume(event: PageTransitionEvent) {
       if (event.persisted) void read();
     }
@@ -93,12 +96,12 @@ export function FriendResult({ gameId, finished }: { gameId: string; finished: b
       if (!document.hidden) void read();
     }
     void read();
-    window.addEventListener("hashchange", read);
+    window.addEventListener("hashchange", hashChanged);
     window.addEventListener("pageshow", resume);
     document.addEventListener("visibilitychange", visibilityChanged);
     return () => {
       latest++;
-      window.removeEventListener("hashchange", read);
+      window.removeEventListener("hashchange", hashChanged);
       window.removeEventListener("pageshow", resume);
       document.removeEventListener("visibilitychange", visibilityChanged);
     };

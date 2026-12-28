@@ -9,6 +9,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "lint": "oxlint",
     "typecheck": "next typegen && tsc --noEmit",
     "test": "vitest run",
     "test:postgres": "node scripts/with-postgres.ts node_modules/vitest/vitest.mjs run",
@@ -20,7 +21,7 @@
     "check:readings": "node scripts/check-readings.ts",
     "check:judge": "node scripts/check-judge.ts",
     "compare:judges": "node scripts/compare-judges.ts",
-    "check": "npm run typecheck && npm test && npm run test:build",
+    "check": "node scripts/check.ts",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
@@ -36,6 +37,8 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "oxlint": "^1.99.0",
+    "oxlint-tsgolint": "^7.1.2000",
     "playwright-core": "^1.66.1",
     "typescript": "^7.1.2",
     "vitest": "^4.1.12"
