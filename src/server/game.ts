@@ -76,9 +76,9 @@ export async function openGame(guest?: string) {
 
 const POLL_MS = 250;
 export type SharedResult = { scores: number[]; includesRule: boolean; rule?: string };
-type Reply = { data: Progress | { lateScore: number } | { rule: string } | { resultId: string } | SharedResult | { reported: true } } | Refusal;
+type Reply = { data: Progress | { rule: string } | { resultId: string } | SharedResult | { reported: true } } | Refusal;
 /** Only the request that inserted the try may deliver its score after midnight. */
-type Scored = { data: Progress; scored: number };
+type Scored = { data: Progress | { lateScore: number }; scored: number };
 /** A rule without a judgment. It comes with a claim if this request is the one that should have it read. */
 type Unjudged = { unjudged: string; claim?: string };
 
@@ -88,8 +88,8 @@ export async function playGame(guest: string, network: string, action: PlayReque
   const game = await ("disagree" in action ? savedGame : currentGame)(action.gameId);
   if ("error" in game) return game;
   const reply = await completeAction(game, guest, network, action);
-  if ("data" in reply && "lateScore" in reply.data) return reply;
-  // Check after the transaction and claim release. Either can hold a reply past midnight.
+  if ("scored" in reply && "lateScore" in reply.data) return reply;
+  // The commit itself can hold a reply past midnight.
   if (!("disagree" in action) && Date.now() >= game.resetAt) {
     if ("scored" in reply && "submissionId" in action) {
       return transaction((db) => scoreOnly(db, action.submissionId, reply.scored));
@@ -103,7 +103,8 @@ async function completeAction(game: DailyGame, guest: string, network: string, a
   let claim: string | undefined;
   try {
     for (;;) {
-      const outcome = await carryOut(game, guest, action);
+      const outcome = await carryOut(game, guest, action, claim);
+      if ("scored" in outcome) claim = undefined; // The try and claim release committed together.
       if (!("unjudged" in outcome)) return outcome;
       claim = outcome.claim;
       if (claim) {
@@ -119,22 +120,24 @@ async function completeAction(game: DailyGame, guest: string, network: string, a
     if (error instanceof DailyReset) return gameEnded;
     throw error;
   } finally {
-    // Not before the try is saved, or this guest's next rule could be read for a try they no longer have.
-    if (claim) await letGo(claim);
+    // A failed reading or a surrender during judging leaves no try to release the claim.
+    const abandoned = claim;
+    if (abandoned) await transaction((db) => letGo(db, abandoned));
   }
 }
 
 /** A late finish never showed the player the cases, so it cannot unlock reports about them. */
 async function scoreOnly(db: Connection, submissionId: string, score: number) {
   await db.query("update scored_tries set score_only = true where submission_id = $1", [submissionId]);
-  return { data: { lateScore: score } };
+  return { data: { lateScore: score }, scored: score };
 }
 
 /** Carries out one action, unless its rule needs a judgment first. */
-function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<Reply | Scored | Unjudged> {
+function carryOut(game: DailyGame, guest: string, action: PlayRequest, claim?: string): Promise<Reply | Scored | Unjudged> {
   return transaction(async (db) => {
-    // A score and a surrender must never race past the same remaining try.
-    await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, guest]);
+    // Serialize reports with each other. They can read earlier tries while a new score waits to commit.
+    const lock = "disagree" in action ? `reports:${guest}` : guest;
+    await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, lock]);
     if (!("submissionId" in action || "disagree" in action)) requireActiveGame(game.resetAt);
     const tries = await savedTries(db, game, guest, "disagree" in action);
     const current = progress(game, tries);
@@ -216,7 +219,10 @@ function carryOut(game: DailyGame, guest: string, action: PlayRequest): Promise<
        values ($1, $2, $3, $4, $5)`,
       [submissionId, judgment.id, result.score, result.allowedInError, result.bannedInError],
     );
+    // Until the claim is released and the deadline checked, reports must not see a finish.
+    if (claim) await letGo(db, claim);
+    const data = await loadProgress(db, game, guest);
     if (Date.now() >= game.resetAt) return scoreOnly(db, submissionId, result.score);
-    return { data: await loadProgress(db, game, guest), scored: result.score };
+    return { data, scored: result.score };
   });
 }

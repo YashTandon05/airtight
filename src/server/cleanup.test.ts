@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { afterEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { holdQueries } from "../../tests/hold-queries.ts";
 import { play, submit } from "../../tests/play.ts";
@@ -9,11 +9,12 @@ import { openGame } from "./game.ts";
 import { transaction } from "./postgres.ts";
 import { budgetLeft, settle } from "./spending.ts";
 
+let judge: Awaited<ReturnType<typeof simulateJudge>>;
+beforeEach(async () => void (judge = await simulateJudge()));
 afterEach(() => void vi.useRealTimers());
 
 test("cleanup keeps totals and unsettled bills, and only the verdict explicitly reported", async () => {
   vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-09T06:59:50Z") });
-  const judge = await simulateJudge();
   const { gameId } = await openPaidGame();
   const guest = randomUUID();
   const shared = "Carry a cobalt umbrella.";

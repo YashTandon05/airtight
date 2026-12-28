@@ -10,4 +10,5 @@ Judgement calls for reviewers. `npm run check`, `npm run test:locks` and the pre
 ## Tests
 
 - **Puzzle IDs come from the puzzle.** Test data uses `puzzle.id`, because a reworded puzzle gets a new ID.
+- **Concurrent requests.** After a transaction commits, check what another request can read or save before the reply arrives. Consider a daily reset in that interval. [Hold a query](tests/hold-queries.ts) to reproduce the delay.
 - **Locks without SQL are listed by hand.** `npm run test:locks` finds locking SQL on its own. If anything else keeps two requests apart, such as the order of two writes, add it to [the list](scripts/test-locks.ts).

@@ -10,7 +10,7 @@ Use the labels in `docs/agents/triage-labels.md`.
 
 ### Parallel work
 
-Build each ticket in its own Git worktree and branch. Run `git status` first: uncommitted changes you didn't make belong to another thread. The ignored `private/` folder stays in the main checkout, and the app and scripts find it from any worktree.
+Build each ticket in its own Git worktree and branch. Run `git status` first. Uncommitted changes you didn't make belong to another thread. Check related worktrees at the start, before editing overlapping files and before merging. The ignored `private/` folder stays in the main checkout, and the app and scripts find it from any worktree.
 
 ### Domain docs
 
@@ -18,7 +18,7 @@ Airtight has one domain with `GLOSSARY.md` and `docs/adr/` at the root. See `doc
 
 ### Portfolio evidence
 
-When completing a first-build ticket, check its entries in [the portfolio checklist](docs/portfolio.md). Link verified evidence or leave the item open and record what remains.
+When completing a first-build ticket, link verified evidence in [the portfolio checklist](docs/portfolio.md) or leave the item open and record what remains. After merging, verify CI for the merged commit and link the passing run to any items it completes.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -27,6 +27,8 @@ jobs:
       # Embedded Postgres takes turns. A real server lets the requests collide.
       - run: |
           npm run test:postgres
+          # Seed 3 runs the two cleanup tests in reverse order.
+          npm run test:postgres -- --sequence.shuffle.tests --sequence.seed=3
           npm run test:locks
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres

@@ -9,6 +9,7 @@ import { judges, paidJudge } from "../../../src/server/judge.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
 import { holdQueries } from "../../../tests/hold-queries.ts";
 import { pick, play, submit } from "../../../tests/play.ts";
+import { openReview } from "../../../tests/review.ts";
 import { leaveInPlay, openPaidGame, runOut, simulateJudge, usage, verdictsFor } from "../../../tests/simulated-judge.ts";
 
 const [, seven, nine, , , eight] = practice.examples.map(({ rule }) => rule);
@@ -333,6 +334,38 @@ test("two deliveries in flight at reset get one score and unlock no verdicts for
   expect(await replies.find((reply) => reply.ok)!.json()).toEqual({ lateScore: 7 });
   const situation = practice.cases[0].situation;
   expect((await play(gameId, guest, { disagree: 1, situation })).status).toBe(409);
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("a finish waiting to release its claim at midnight unlocks no reports", async () => {
+  vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  await submit(gameId, seven, guest);
+  const second = await (await submit(gameId, nine, guest)).json();
+  const seen = second.history[1].bannedInError.situation;
+  const unseen = practice.cases[1].situation; // Only the finish shows how the best rule handled Ben.
+  const report = async (situation: string) => (await play(gameId, guest, { disagree: 2, situation })).status;
+  expect(await report(unseen)).toBe(409);
+
+  const answer = holdAnswer();
+  const third = submit(gameId, eight, guest);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(3));
+  const gate = await holdQueries("select 1 from pending_readings for update");
+  answer();
+  await gate.waitFor(1);
+  vi.setSystemTime(new Date("2026-07-02T07:00:02Z"));
+  const during = [await report(seen), await report(unseen)];
+  await gate.release();
+
+  const late = await third;
+  expect(late.headers.get("X-New-Try")).toBe("1");
+  expect(await late.json()).toEqual({ lateScore: 8 });
+  expect(during).toEqual([200, 409]);
+  expect(await report(unseen)).toBe(409);
+  vi.setSystemTime(new Date("2026-07-02T08:00:00Z"));
+  await openGame(); // Daily cleanup leaves the reviewer only the verdict that was shown.
+  const { reports } = await openReview();
+  expect((await reports()).waiting).toMatchObject([{ rule: nine, situation: seen }]);
 });
 
 test.runIf(process.env.TEST_DATABASE_URL)("a refresh and a demo reveal delayed across midnight give away no expired result", async () => {
