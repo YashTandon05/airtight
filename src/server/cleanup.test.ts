@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { holdQueries } from "../../tests/hold-queries.ts";
@@ -104,16 +105,14 @@ test.runIf(process.env.TEST_DATABASE_URL)("a visit during cleanup skips the day 
   const { gameId } = await openGame();
   await submit(gameId, practice.winning.rule);
   vi.setSystemTime(new Date("2026-11-02T09:00:00Z"));
-  const gate = await holdQueries("lock table daily_totals in access exclusive mode");
+  const gate = await holdQueries("lock table scored_tries in share mode"); // Reads carry on, but deletes wait.
   const cleanup = transaction(clearExpiredGames);
-  await gate.waitFor(1);
-  let opened = false;
-  const visit = openGame().then(() => { opened = true; });
-  await vi.waitFor(async () => {
-    expect(opened || (await gate.waiting()) === 2).toBe(true);
-  }, { timeout: 5000 });
+  await gate.waitFor(1); // It has saved the day's counts and hasn't committed them.
+  const visit = openGame();
+  const first = await Promise.race([visit.then(() => "the page"), sleep(2000, "the cleanup")]);
   await gate.release();
-  await Promise.all([cleanup, visit]);
+  await Promise.all([cleanup, visit]); // Counting the day again would fail, and the visitor would get an error.
+  expect(first).toBe("the page");
   const totals = await gate.client.query("select tries, finishes from daily_totals where day = '2026-11-01'");
   expect(totals.rows).toEqual([{ tries: 1, finishes: 1 }]);
 });
