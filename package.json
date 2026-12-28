@@ -24,6 +24,7 @@
     "check:readings": "node scripts/check-readings.ts",
     "check:judge": "node scripts/check-judge.ts",
     "compare:judges": "node scripts/compare-judges.ts",
+    "check:pilot": "node --env-file-if-exists=.env.live scripts/check-pilot.ts",
     "check": "node scripts/check.ts",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },

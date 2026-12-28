@@ -10,6 +10,9 @@ import { CALL_ENDS_WITHIN_MS } from "../src/server/spending.ts";
 import { choice, editor, link, press, see, submit } from "./player.ts";
 import { findSecrets } from "./puzzle-secrets.ts";
 
+const READING = { timeout: CALL_ENDS_WITHIN_MS };
+const ANYTHING_ELSE_MS = 20_000; // Enough for a sleeping host and database to start.
+
 /** How many new rules the two players have read. Everything else they do is free. */
 export const PAID_CALLS = 3;
 
@@ -30,7 +33,7 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
   try {
     const newGuest = async () => {
       const guest = await chrome.newContext();
-      guest.setDefaultTimeout(CALL_ENDS_WITHIN_MS);
+      guest.setDefaultTimeout(ANYTHING_ELSE_MS);
       guests.push(guest);
       return guest;
     };
@@ -42,31 +45,33 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
       await page.getByText(/OpenAI reads your rule/).waitFor();
     }
     const game = (await transaction((db) => dailyGame(db)))!;
+    equal(game.judgeVersion, "gpt-6.1-terra-v1", "Today's judge isn't the one the comparison picked.");
+    equal(game.rehearsal, true, "Real players have the link today, and this would count as play.");
     const keys = [process.env.OPENAI_API_KEY, process.env.DATABASE_URL].filter((key) => !!key) as string[];
     const texts = await Promise.all(received);
     deepEqual(texts.flatMap((text) => findSecrets(game.pack, text)), [], "The page gave away part of the puzzle.");
     equal(keys.some((key) => texts.some((text) => text.includes(key))), false, "The page gave away a server key.");
-    done(`Anyone with the link can play. The day is judged by ${game.judgeVersion}, and nothing sealed reached the browser.`);
+    done(`Anyone with the link can play. ${game.judgeVersion} judges today's game, and nothing sealed reached the browser.`);
 
-    await comeFrom(1, alex, bea);
+    await changeNetwork(alex, bea);
     await Promise.all([alex, bea].map((page) => editor(page).fill(everything)));
     await Promise.all([alex, bea].map((page) => press(page, "Submit rule")));
-    await Promise.all([alex, bea].map((page) => see(page, "2 tries left")));
+    await Promise.all([alex, bea].map((page) => see(page, "2 tries left", READING)));
     const [[score], beas] = await Promise.all([alex, bea].map(scoresOn));
     deepEqual(beas, [score], "The same rule scored differently for two players.");
     await costs(1, "Two players who submitted the same rule at once should share one paid call.");
     done(`Both submitted the same new rule at once. One paid call scored it ${score}/10 for both.`);
 
-    await comeFrom(2, alex);
+    await changeNetwork(alex);
     await submit(alex, nothing);
     await until(async () => await paidCalls() - callsBefore === 2); // The server has accepted it.
     await alex.reload({ waitUntil: "networkidle" });
-    await see(alex, "1 try left");
+    await see(alex, "1 try left", READING);
     await costs(2, "A reload shouldn't have the rule read again.");
     done("Alex reloaded during the next reading. The score appeared without another submission.");
 
     await bea.route("**/api/tries", async (route) => {
-      await route.fetch({ timeout: CALL_ENDS_WITHIN_MS }); // The server scores it, but the reply never arrives.
+      await route.fetch(); // The server scores it, but the reply never arrives.
       await route.abort();
     }, { times: 1 });
     await submit(bea, everything);
@@ -98,11 +103,11 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
     done("Alex opened Bea's link with a try left. It showed the scores and kept the rule back.");
 
     const tabs = [alex, otherTab];
-    await comeFrom(3, ...tabs);
+    await changeNetwork(...tabs);
     await Promise.all(tabs.map((tab, i) => editor(tab).fill(lastRules[i])));
     await Promise.all(tabs.map((tab) => press(tab, "Submit rule")));
     const scored = (tab: Page) => tab.getByText(/^Best score \d+\/10$/);
-    await Promise.all(tabs.map((tab) => scored(tab).or(tab.getByText("You've finished today's puzzle.", { exact: true })).waitFor()));
+    await Promise.all(tabs.map((tab) => scored(tab).or(tab.getByText("You've finished today's puzzle.", { exact: true })).waitFor(READING)));
     equal((await Promise.all(tabs.map((tab) => scored(tab).isVisible()))).filter(Boolean).length, 1, "Only one tab should get the last try.");
     await costs(3, "The tab that lost the last try shouldn't be charged.");
     await otherTab.reload({ waitUntil: "networkidle" });
@@ -127,13 +132,12 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
     equal(day.cost.calls, day.judgments + day.unused_readings, "The ledger and the game disagree about paid calls.");
     done("All five scores were timed, and the ledger matches the readings.");
 
-    const verdicts = await cases.locator("> p").allInnerTexts();
     return {
       scores: { alex: alexs, bea: await scoresOn(bea) },
-      /** Whatever should stay out of the logs. */
-      words: [code, new URL(shared).hash.replace("#result=", ""), ...verdicts],
-      /** Networks whose limit the calls counted towards. Each call claimed to come from a different one. */
+      /** How many networks these calls added to the day's limits. Each call claimed to come from a new one. */
       networks: await networks() - networksBefore,
+      /** The word in every rule. */
+      code,
     };
   } finally {
     await Promise.all(guests.map((guest) => guest.close()));
@@ -149,15 +153,17 @@ async function open(guest: BrowserContext, url: string, received?: Promise<strin
 }
 
 /** Makes up a network address, as someone trying to get around the daily limit would. */
-const comeFrom = (address: number, ...pages: Page[]) =>
-  Promise.all(pages.map((page) => page.setExtraHTTPHeaders({ "x-forwarded-for": `203.0.113.${address}` })));
+function changeNetwork(...pages: Page[]) {
+  const address = `198.18.${randomInt(256)}.${randomInt(256)}`; // Reserved for tests, so it's nobody's.
+  return Promise.all(pages.map((page) => page.setExtraHTTPHeaders({ "x-forwarded-for": address })));
+}
 
 const scoresOn = async (page: Page) => (await page.locator(".points").allTextContents()).map((points) => parseInt(points));
 
 async function until(isTrue: () => Promise<boolean>) {
-  const deadline = Date.now() + 15_000;
+  const deadline = Date.now() + ANYTHING_ELSE_MS;
   while (!await isTrue()) {
-    if (Date.now() > deadline) throw new Error("The database didn't catch up within 15 seconds.");
+    if (Date.now() > deadline) throw new Error("The database didn't catch up in time.");
     await sleep(100);
   }
 }

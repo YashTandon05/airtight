@@ -17,5 +17,5 @@ export async function startLiveSite({ puzzleSaved = true } = {}) {
   let diagnostics = "";
   const { origin, stop } = await startSite({ liveDatabase: process.env.DATABASE_URL, captureDiagnostics: (text) => { diagnostics += text; } });
   onTestFinished(stop);
-  return { origin, wasLogged: (text: string) => diagnostics.includes(text) };
+  return { origin, logs: () => diagnostics, wasLogged: (text: string) => diagnostics.includes(text) };
 }
