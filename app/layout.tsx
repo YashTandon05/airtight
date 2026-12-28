@@ -5,6 +5,7 @@ import type { ReactNode } from "react";
 export const metadata: Metadata = {
   title: "Airtight",
   description: "Write one rule. See where it breaks.",
+  robots: { index: false, follow: false }, // Only people with the link should find it until the wider beta.
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

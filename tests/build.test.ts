@@ -53,6 +53,22 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     expect(page.includes("Give up")).toBe(false);
   });
 
+  test("asks search engines not to list the site before it's promoted", () => {
+    expect(page.includes('<meta name="robots" content="noindex, nofollow"/>')).toBe(true);
+  });
+
+  test("behind a host that handles HTTPS, the guest cookie is secure and only the page's own address can submit", async () => {
+    const proxied = { "x-forwarded-proto": "https" };
+    const { headers } = await fetch(origin, { headers: proxied });
+    expect(headers.get("set-cookie")).toMatch(/; Secure/i);
+    const submit = (from: string) => fetch(`${origin}/api/tries`, {
+      method: "POST", body: "{}",
+      headers: { ...proxied, origin: from, cookie: headers.get("set-cookie")!.split(";")[0], "Content-Type": "application/json" },
+    });
+    expect((await submit(origin.replace("http:", "https:"))).status).toBe(400); // It got as far as reading the empty submission.
+    expect((await submit(origin)).status).toBe(403);
+  });
+
   async function newBrowser() {
     const firstPage = await fetch(origin);
     const setCookie = firstPage.headers.get("set-cookie");

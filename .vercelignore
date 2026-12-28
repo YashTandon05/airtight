@@ -1,0 +1,12 @@
+# Upload only what the site is built from. Vercel's CLI doesn't promise to read .gitignore, and the main checkout also holds
+# private puzzles and live keys.
+/*
+!/app
+!/src
+!/next.config.ts
+!/package.json
+!/package-lock.json
+!/proxy.ts
+!/tsconfig.json
+!/vercel.json
+*.test.ts
