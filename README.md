@@ -74,7 +74,19 @@ npm run check:judge -- --request
 
 The second command also prints one request as the simulated provider sees it. Look for the rule that tries to tell the judge how to answer. The [report](docs/judge-checks.md#reproduce-the-examples) shows what happens when a paraphrase changes a verdict and when one verdict is missing.
 
-All examples are synthetic. The command uses an in-memory ledger, ignores the configured database and needs no key or private files. It costs $0. We haven't measured a live judge yet.
+All examples are synthetic. The command uses an in-memory ledger, ignores the configured database and needs no key or private files. It costs $0.
+
+## Compare the two judges
+
+In any clone, exercise the OpenAI request, spending guard and full 60-call comparison with simulated HTTP. This costs $0.
+
+```sh
+npm test -- src/server/openai.test.ts scripts/comparison.test.ts
+```
+
+The [60-call comparison](docs/model-comparison.md) cost $0.141034 on the testing ledger. We chose GPT-6.2 Sol for the pilot. It matched both readers on all 30 judgments. Luna gave two false wins and missed three wins. Local play still uses fixed readings.
+
+With the private development data, `npm run compare:judges` checks the first reader’s original and revised decisions and prints the maximum cost, including the 40 later judgments. It makes no calls. We checked the second reader against saved judgments offline.
 
 ## Storage and checks
 
@@ -102,7 +114,7 @@ PGlite handles one transaction at a time, so CI also tests concurrent requests o
 
 ### The $20 cap
 
-Nothing makes a paid call yet. The [spending guard](src/server/spending.ts) is ready for when something does, and [its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/portfolio.md#holding-the-20-cap).
+Only the explicit paid comparison can spend money. The [spending guard](src/server/spending.ts) reserves each attempt against the shared ledger. [Its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/portfolio.md#holding-the-20-cap).
 
 One network can cause 60 paid readings per Pacific day, however many browsers it opens. That is 20 full games. Submitting wording that was already read that day costs nothing and doesn't count.
 

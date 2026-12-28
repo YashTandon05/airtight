@@ -10,10 +10,10 @@ export type Allowance = keyof typeof ALLOWANCES;
 // causes. This leaves room for 20 full games a day behind one shared address.
 const DAILY_CALLS_PER_NETWORK = 60;
 /** Who a call is for. Play names the player's network, which has a daily limit. */
-export type Payer = { allowance: "testing" } | { allowance: "play"; network: string };
+export type Payer = { allowance: "testing"; holdoutMicrodollars?: number } | { allowance: "play"; network: string };
 
 // The judge reads a rule and ten short cases, so a larger call is a mistake.
-const MAX_INPUT_BYTES = 16_000;
+export const MAX_INPUT_BYTES = 16_000;
 const MAX_OUTPUT_TOKENS = 4_000;
 // Room for the tokens a provider adds around the input.
 const FRAMING_TOKENS = 500;
@@ -36,13 +36,13 @@ export type Provider<Reply extends { usage?: Usage }> = {
    * retry needs its own reservation. Return usage whenever the provider reports
    * it, even with an error or an incomplete answer. Throw if the bill is unknown.
    */
-  send(request: PaidRequest): Promise<Reply>;
+  send(request: PaidRequest, callId: string): Promise<Reply>;
 };
 
 type RefusalReason = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls" | "game ended";
 export type Outcome<Reply> =
   | { status: "refused"; reason: RefusalReason }
-  | { status: "settled"; reply: Reply; charged: number }
+  | { status: "settled"; reply: Reply; charged: number; exceededBound?: true }
   // Sent, but no bill was recorded. The full reservation stays until settle() records one.
   | { status: "unconfirmed"; callId: string; reply?: Reply; error?: unknown };
 
@@ -87,7 +87,11 @@ export async function dispatch<Reply extends { usage?: Usage }>(
     // Reservations queue on this row, so each one counts all the earlier ones.
     const { rows: [ledger] } = await db.query("select 1 from ledger for update");
     if (!ledger) return { reason: "no ledger" };
-    if (most > await remaining(db, payer.allowance)) return { reason: "over budget" };
+    // Check the holdout under the same lock, even if another experiment spent since planning.
+    const keep = payer.allowance === "testing" ? payer.holdoutMicrodollars ?? 0 : 0;
+    if (!Number.isSafeInteger(keep) || keep < 0 || most + keep > await remaining(db, payer.allowance)) {
+      return { reason: "over budget" };
+    }
     if (payer.allowance === "play" && !await countCall(db, payer.network)) return { reason: "too many calls" };
     const { rows: [call] } = await db.query<{ callId: string }>(
       `insert into paid_calls (allowance, model, input_price, output_price, reserved, reserved_at)
@@ -106,10 +110,13 @@ export async function dispatch<Reply extends { usage?: Usage }>(
   const { callId } = reserved;
   let reply: Reply | undefined;
   try {
-    reply = await inTime(provider.send({ model, input, maxOutputTokens }));
-    if (!isKnown(reply.usage)) return { status: "unconfirmed", callId, reply };
+    reply = await inTime(provider.send({ model, input, maxOutputTokens }, callId));
+    if (!isKnownUsage(reply.usage)) return { status: "unconfirmed", callId, reply };
     const charged = await recordCharge(callId, reply.usage);
     if (charged === undefined) return { status: "unconfirmed", callId, reply };
+    if (reply.usage.inputTokens > bound.maxInputTokens || reply.usage.outputTokens > maxOutputTokens) {
+      return { status: "settled", reply, charged, exceededBound: true };
+    }
     return { status: "settled", reply, charged };
   } catch {
     // Provider exceptions can attach the entire request and response, even inside a nested cause.
@@ -118,9 +125,9 @@ export async function dispatch<Reply extends { usage?: Usage }>(
   }
 }
 
-function mostItCosts(
+export function mostItCosts(
   prices: Record<string, Price>, { model, input, maxOutputTokens }: PaidRequest,
-): { price: Price; most: number } | { reason: RefusalReason } {
+): { price: Price; most: number; maxInputTokens: number } | { reason: RefusalReason } {
   // A token covers at least one byte, so the byte count bounds the input tokens.
   const inputBytes = Buffer.byteLength(input);
   if (inputBytes > MAX_INPUT_BYTES || !(maxOutputTokens > 0 && maxOutputTokens <= MAX_OUTPUT_TOKENS)) {
@@ -128,7 +135,8 @@ function mostItCosts(
   }
   const price = prices[model];
   if (!(price?.input > 0 && price.output > 0)) return { reason: "unknown price" };
-  return { price, most: cost(price, { inputTokens: inputBytes + FRAMING_TOKENS, outputTokens: maxOutputTokens }) };
+  const maxInputTokens = inputBytes + FRAMING_TOKENS;
+  return { price, maxInputTokens, most: cost(price, { inputTokens: maxInputTokens, outputTokens: maxOutputTokens }) };
 }
 
 /** Stops waiting for a call that takes too long. The provider may still charge for it. */
@@ -151,7 +159,7 @@ export async function settle(callId: string, usage: Usage): Promise<boolean> {
 
 /** Report exactly what the ledger recorded, even when several calls settle at once. */
 async function recordCharge(callId: string, usage: Usage) {
-  if (!isKnown(usage)) throw new RangeError("Usage must be whole numbers of tokens");
+  if (!isKnownUsage(usage)) throw new RangeError("Usage must be whole numbers of tokens");
   return transaction(async (db) => {
     const { rows: [price] } = await db.query<Price>(
       `select input_price as input, output_price as output from paid_calls
@@ -193,6 +201,6 @@ function cost(price: Price, { inputTokens, outputTokens }: Usage) {
   return Math.ceil(inputTokens * price.input + outputTokens * price.output);
 }
 
-function isKnown(usage: Usage | undefined): usage is Usage {
+export function isKnownUsage(usage: Usage | undefined): usage is Usage {
   return [usage?.inputTokens, usage?.outputTokens].every((tokens) => Number.isSafeInteger(tokens) && tokens! >= 0);
 }

@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can share scores and compare rules after both friends finish. They can send a verdict they question to a reviewer without changing a score. At midnight Pacific, links expire and everyone gets three fresh tries. A late score appears once. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. No live model has judged a rule and no live results have been measured.
+Guests can revise rules with fixed readings, recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can share scores and compare rules after both friends finish. They can send a verdict they question to a reviewer without changing a score. At midnight Pacific, links expire and everyone gets three fresh tries. A late score appears once. The demo remains separate. A simulated judge shows that failed and unaffordable readings leave scores and tries alone. The [paid comparison](model-comparison.md) selected GPT-6.2 Sol for the pilot. Connecting it to play remains open.
 
 Each item belongs to the numbered first-build tickets below. When completing those tickets, link the public evidence here and check the item only after someone can reproduce or inspect it. Update the project status above and in the README as the build progresses.
 
@@ -94,7 +94,7 @@ Testing has $5 and play has $15. Neither resets or borrows from the other. Befor
 | The caller retries | A second reservation. If it doesn't fit, nothing is sent. |
 | The server restarts after midnight Pacific | Everything spent or reserved so far |
 
-The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. [`npm run test:locks`](../scripts/test-locks.ts) takes the lock out and checks that the race then fails. These are rehearsals. No model has been called and no money spent.
+The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. [`npm run test:locks`](../scripts/test-locks.ts) takes the lock out and checks that the race then fails. Those tests cost nothing. The [paid development run](model-comparison.md#time-and-cost-on-2026-12-28) settled all 60 calls against testing.
 
 ### When judging fails
 
@@ -133,8 +133,9 @@ The [production check](../tests/build.test.ts) looks for distinctive wording in 
 ## Inspect the AI engineering
 
 - [x] **11–12** Publish the shared judge path and an offline evaluation command. Reproduce the two 8/10 scores with only 6/10 verdict agreement. Show exactly which inputs reach the judge and how code awards points.
-  - [Run both examples and print a request](../README.md#check-the-judge-offline). The [shared judge](../src/server/judge.ts) prepares the request for play and testing. The [scorer](../src/game/score.ts) awards points against targets. [Read the counts](judge-checks.md#reproduce-the-examples) or inspect the [rehearsal tests](../scripts/judge-examples.test.ts) and [agreement tests](../src/readings/evaluate.test.ts). These are synthetic checks. The model comparison is still open below.
-- [ ] **12–13** Record the model versions, settings, instructions, scoring version and sample sizes. Compare both candidates on the same development data. Show human agreement by case and whole judgment, repeatability, paraphrase changes, invalid responses, latency and actual spend. Explain one tradeoff that determined the choice.
+  - [Run both examples and print a request](../README.md#check-the-judge-offline). The [shared judge](../src/server/judge.ts) prepares the request for play and testing. The [scorer](../src/game/score.ts) awards points against targets. [Read the counts](judge-checks.md#reproduce-the-examples) or inspect the [rehearsal tests](../scripts/judge-examples.test.ts) and [agreement tests](../src/readings/evaluate.test.ts). These are synthetic checks.
+- [x] **12–13** Record the model versions, settings, instructions, scoring version and sample sizes. Compare both candidates on the same development data. Show human agreement by case and whole judgment, repeatability, paraphrase changes, invalid responses, latency and actual spend. Explain one tradeoff that determined the choice.
+  - [Measured comparison on 2026-12-28](model-comparison.md) at `f5e3451`. Sol matched both readers on 30/30 judgments. Luna matched 19/30. The extra $0.125938 for Sol avoided two false wins and three lost wins. [Simulated HTTP](../src/server/openai.test.ts) and [comparison tests](../scripts/comparison.test.ts) exercise the spending limits without paid calls.
 - [ ] **14–15** Publish aggregate observations with dates and denominators. Separate fresh from reused judgments, report time to visible feedback and cost per completed game including retries. Distinguish revisions, finishes, share actions and resulting games. Describe one change prompted by playtesting and what remains uncertain.
 
 ## Show the finished game

@@ -2,6 +2,7 @@ import type { Puzzle } from "../game/puzzle.ts";
 import { checkRule } from "../game/rule.ts";
 import { scoreWithVerdicts, type Verdict } from "../game/score.ts";
 import type { FreshJudge } from "../server/judge.ts";
+import { isKnownUsage, type Usage } from "../server/spending.ts";
 import type { Readings } from "./readings.ts";
 
 type Pack = Pick<Puzzle, "setting" | "cases" | "bannedForms">;
@@ -11,8 +12,12 @@ type Reading = {
   ruleId: string; run: number; elapsedMs: number;
   /** Millionths of a dollar, or null when the reservation still stands. */
   charged: number | null;
+  callId?: string;
+  httpStatus?: number;
+  usage?: Usage;
+  servedModel?: string;
 } & (
-  | { status: "scored"; score: number; verdicts: Record<string, Verdict> }
+  | { status: "scored"; score: number; verdicts: Record<string, Verdict>; reasons: Record<string, string> }
   | { status: "invalid" }
 );
 
@@ -46,7 +51,10 @@ function checkInputs(pack: Pack, rules: Rule[], runs: number, references?: Refer
 }
 
 /** Run the judge again for every reading. Only code on this side of the call sees targets. */
-export async function evaluate(judge: FreshJudge, pack: Pack, rules: Rule[], runs: number, references?: References) {
+export async function evaluate(
+  judge: FreshJudge, pack: Pack, rules: Rule[], runs: number, references?: References,
+  options: { stopOnUnconfirmed?: boolean; record?: (reading: Reading) => void } = {},
+) {
   const caseIds = checkInputs(pack, rules, runs, references);
   const readings: Reading[] = [];
   let stopped: { ruleId: string; run: number; reason: string } | undefined;
@@ -61,16 +69,30 @@ export async function evaluate(judge: FreshJudge, pack: Pack, rules: Rule[], run
       const attempt = {
         ruleId: id, run, elapsedMs: performance.now() - start,
         charged: result.status === "settled" ? result.charged : null,
+        callId: result.status === "unconfirmed" ? result.callId : undefined,
+        httpStatus: result.reply?.httpStatus,
+        usage: isKnownUsage(result.reply?.usage) ? result.reply.usage : undefined,
+        servedModel: result.reply?.servedModel,
       };
       const score = scoreWithVerdicts(pack.cases, result.reply?.answer);
       if ("problem" in score) {
         readings.push({ ...attempt, status: "invalid" });
-        continue;
+      } else {
+        readings.push({
+          ...attempt, status: "scored", score: score.feedback.score,
+          verdicts: Object.fromEntries(score.verdicts.map(({ caseId, verdict }) => [caseId, verdict])),
+          reasons: Object.fromEntries(score.verdicts.map(({ caseId, reason }) => [caseId, reason])),
+        });
       }
-      readings.push({
-        ...attempt, status: "scored", score: score.feedback.score,
-        verdicts: Object.fromEntries(score.verdicts.map(({ caseId, verdict }) => [caseId, verdict])),
-      });
+      options.record?.(readings.at(-1)!);
+      if (result.status === "settled" && result.exceededBound) {
+        stopped = { ruleId: id, run, reason: "token bound exceeded" };
+        break checks;
+      }
+      if (result.status === "unconfirmed" && options.stopOnUnconfirmed) {
+        stopped = { ruleId: id, run, reason: "unconfirmed charge" };
+        break checks;
+      }
     }
   }
   return {
@@ -84,7 +106,7 @@ export async function evaluate(judge: FreshJudge, pack: Pack, rules: Rule[], run
   };
 }
 
-function agreement(caseIds: string[], readings: Reading[], references: References) {
+export function agreement(caseIds: string[], readings: Reading[], references: References) {
   const cases = { matches: 0, total: caseIds.length * readings.length };
   const judgments = { matches: 0, total: readings.length };
   const differences: { ruleId: string; run: number; caseIds: string[] }[] = [];
