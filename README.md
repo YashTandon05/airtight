@@ -112,11 +112,11 @@ Every new rule uses one request for ten cases. Identical wording reuses the firs
 
 `npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, or the live one if you have [`.env.live`](#live-judging). Stop a local game first. [See a rehearsal and what each number means](docs/portfolio.md#measuring-play).
 
-To play that rehearsal **without paying**, use PostgreSQL and Chrome. Two browsers share one game with simulated OpenAI replies, and the test prints the summary.
+To play that rehearsal **without paying**, use PostgreSQL and Chrome. Two browsers share one game with simulated OpenAI replies, and the test prints the summary. Without the last flag, Vitest hides it from coding agents.
 
 ```sh
 npm run build
-npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow"
+npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow" --reporter=default
 ```
 
 **Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server when real players get the link. It has to be running before anyone submits a rule that Pacific day, because a day keeps its label after that. The summary never adds rehearsals to days with real players.

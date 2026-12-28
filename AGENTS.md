@@ -1,5 +1,9 @@
 ## Agent skills
 
+### Where to start
+
+Start with the ticket, the decisions it cites and the files it changes. The whole repository no longer fits in one context window, so search for the rest when you need it.
+
 ### Issue tracker
 
 Track work in local Markdown under `.scratch/`. See `docs/agents/issue-tracker.md`.
