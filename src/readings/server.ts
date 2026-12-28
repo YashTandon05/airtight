@@ -1,9 +1,9 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { createServer, type Server } from "node:http";
+import type { Server } from "node:http";
 import { dirname } from "node:path";
 import { text } from "node:stream/consumers";
 import type { Puzzle } from "../game/puzzle.ts";
-import { localPage, parseJson } from "./local-page.ts";
+import { localPage, localServer, parseJson } from "./local-page.ts";
 import { decisionsSchema, readingsSchema, type Readings, type RuleSet } from "./readings.ts";
 
 type Options = { puzzle: Puzzle; ruleSet: RuleSet; file: string; reader: string; seenBefore: string };
@@ -38,16 +38,11 @@ export function createReadingServer({ puzzle, ruleSet, file, reader, seenBefore 
     return true;
   };
 
-  return createServer(async (request, response) => {
+  return localServer(async (request) => {
     const route = `${request.method} ${request.url}`;
-    if (route === "GET /") {
-      response.setHeader("content-type", "text/html; charset=utf-8").end(localPage(new URL("sheet.html", import.meta.url)));
-    } else if (route === "GET /sheet") {
-      response.setHeader("content-type", "application/json").end(JSON.stringify(sheet()));
-    } else if (route === "PUT /decisions") {
-      response.writeHead(save(await text(request)) ? 204 : 400).end();
-    } else {
-      response.writeHead(404).end();
-    }
+    if (route === "GET /") return localPage(new URL("sheet.html", import.meta.url));
+    if (route === "GET /sheet") return { status: 200, body: JSON.stringify(sheet()) };
+    if (route === "PUT /decisions") return { status: save(await text(request)) ? 204 : 400 };
+    return { status: 404 };
   });
 }

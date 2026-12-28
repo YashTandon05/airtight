@@ -1,10 +1,10 @@
 import { randomUUID } from "node:crypto";
-import { request } from "node:http";
 import { inspect } from "node:util";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { play, submit } from "../../tests/play.ts";
 import { openReview } from "../../tests/review.ts";
+import { visit } from "../../tests/visit.ts";
 import { openGame } from "../server/game.ts";
 import { transaction } from "../server/postgres.ts";
 import { reviewedReports } from "./reports.ts";
@@ -139,15 +139,10 @@ test("a website that points its own address at this computer can't read or chang
   await report(mia);
   const { origin, reports } = await openReview();
   const { waiting: [{ id }] } = await reports();
-  const visit = (method: string, path: string, host: string) => new Promise((resolve, reject) => {
-    request(origin + path, { method, headers: { host } }, (response) => {
-      response.resume().on("end", () => resolve(response.statusCode));
-    }).on("error", reject).end();
-  });
   const { port } = new URL(origin);
-  expect(await visit("GET", "/reports", `rebound.example:${port}`)).toBe(403);
-  expect(await visit("DELETE", `/reports/${id}`, `rebound.example:${port}`)).toBe(403);
-  expect(await visit("GET", "/reports", `localhost:${port}`)).toBe(200);
+  expect(await visit(`${origin}/reports`, `rebound.example:${port}`)).toBe(403);
+  expect(await visit(`${origin}/reports/${id}`, `rebound.example:${port}`, "DELETE")).toBe(403);
+  expect(await visit(`${origin}/reports`, `localhost:${port}`)).toBe(200);
   expect((await reports()).waiting).toHaveLength(1);
 });
 
