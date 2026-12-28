@@ -5,7 +5,7 @@ import type { DailyGame, Refusal } from "./daily.ts";
 import { transaction, type Connection } from "./postgres.ts";
 import { CALL_ENDS_WITHIN_MS, dispatch, isSpent, type Outcome, type PaidRequest, type Provider, type Usage } from "./spending.ts";
 
-const unscored: Refusal = { error: "This rule couldn't be scored. No try used.", status: 503 };
+export const unscored: Refusal = { error: "This rule couldn't be scored. No try used.", status: 503 };
 
 export type Judge = {
   /** Reads one rule for a visitor on this network. The answer comes back unchecked, because scoring validates it. */
@@ -23,8 +23,34 @@ const fixedReadings: Judge = {
   outOfBudget: async () => false,
 };
 
-/** Judges by version. A daily game keeps the version it opened with, so leave each one here until its last day is over. */
-export const judges: Record<string, Judge> = { "fixed-v1": fixedReadings };
+// v1 is the combination of model, settings, instructions and scorer compared at f5e3451.
+const model = "gpt-6.2-sol";
+export const liveVersion = `${model}-v1`;
+
+export function newGameVersion() {
+  return process.env.OPENAI_API_KEY?.trim() && process.env.DATABASE_URL?.trim() ? liveVersion : "fixed-v1";
+}
+
+// The OpenAI adapter itself uses paidJudge. Load it only when playing a live game.
+async function liveJudge() {
+  const { openAIJudge } = await import("./openai.ts");
+  return openAIJudge(model, process.env.OPENAI_API_KEY ?? "");
+}
+
+/** A daily game keeps the version it opened with, so leave each one here until its last day is over. */
+export const judges: Record<string, Judge> = {
+  "fixed-v1": fixedReadings,
+  [liveVersion]: {
+    async read(game, rule, network) {
+      return (await liveJudge()).read(game, rule, network);
+    },
+    async outOfBudget(game) {
+      // A missing key must neither take down an existing game nor reveal the perfect example.
+      if (!process.env.OPENAI_API_KEY?.trim()) return false;
+      return (await liveJudge()).outOfBudget(game);
+    },
+  },
+};
 
 /** Whether nobody can have a new rule read in this game any more. */
 export const isOutOfBudget = (game: DailyGame) => judges[game.judgeVersion].outOfBudget(game);
@@ -85,11 +111,12 @@ export function paidJudge(
 }
 
 export type Judgment = { id: string; answer: unknown };
+export type Unjudged = { claim?: string; sameRuleUntil?: number };
 
 /** Finds a rule's judgment. Without one, claims the rule for this guest, unless it or they already have a reading in progress. */
 export async function judgmentOrClaim(
   db: Connection, game: DailyGame, guest: string, rule: string,
-): Promise<Judgment | { claim?: string }> {
+): Promise<Judgment | Unjudged> {
   const now = Date.now();
   await db.query("delete from pending_readings where expires_at < $1", [new Date(now)]);
   // Claim before looking. A reader saves its judgment before letting go, so a claim that succeeds can't miss one.
@@ -102,7 +129,15 @@ export async function judgmentOrClaim(
     "select id, answer from judgments where game_id = $1 and judge_version = $2 and rule = $3",
     [game.id, game.judgeVersion, rule],
   );
-  if (!judgment) return { claim: claimed?.claim };
+  if (!judgment) {
+    if (claimed) return claimed;
+    // A different rule from the same guest can also block a claim. Only identical wording shares a failure.
+    const { rows: [other] } = await db.query<{ expires_at: Date }>(
+      "select expires_at from pending_readings where game_id = $1 and wording_hash = hashtextextended($2, 0)",
+      [game.id, rule],
+    );
+    return { sameRuleUntil: other?.expires_at.getTime() };
+  }
   if (claimed) await letGo(db, claimed.claim);
   return judgment;
 }

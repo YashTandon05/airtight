@@ -2,6 +2,10 @@ import { chromium, type Browser, type BrowserContext, type Locator, type Page } 
 import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
+import { transaction } from "../src/server/postgres.ts";
+import { budgetLeft } from "../src/server/spending.ts";
+import "./database.ts";
+import { holdQueries } from "./hold-queries.ts";
 import { startSite } from "./site.ts";
 
 // Plays the production build in the copy of Chrome you already have. These tests cover
@@ -61,6 +65,35 @@ test("a score whose reply got lost comes back without spending another try", asy
   await press(page, "Retry submission");
   await see(page, "2 tries left");
   expect(sent).toEqual([sent[0], sent[0], sent[0]]);
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers the score without another submission", async ({ onTestFinished }) => {
+  await transaction((db) => db.query("insert into ledger default values"));
+  let diagnostics = "";
+  const live = await startSite(PRACTICE_PUZZLE, (text) => { diagnostics += text; }, process.env.DATABASE_URL);
+  onTestFinished(live.stop);
+  const page = await visit(undefined, live.origin);
+  const rule = "Take a single umbrella and never give it away or sell it.";
+  expect(await page.getByText(/OpenAI reads your rule/).isVisible()).toBe(true);
+  expect((await page.content()).includes("practice-server-key")).toBe(false);
+  const sent = requests(page);
+  const gate = await holdQueries("lock table paid_calls in share mode");
+  await submit(page, rule);
+  await gate.waitFor(1); // The server accepted the submission and is about to reserve its cost.
+  await page.reload({ waitUntil: "networkidle" });
+  const waiting = await page.getByRole("button", { name: "Scoring…" }).isDisabled({ timeout: 2000 });
+  await gate.release();
+  expect(waiting).toBe(true);
+  await see(page, "2 tries left");
+  await see(page, "7/10");
+  expect(sent).toHaveLength(1);
+  await submit(page, rule);
+  await see(page, "1 try left");
+  await submit(page, "Take just one umbrella. No gifts or sales.");
+  await see(page, "Best score 7/10");
+  expect(sent).toHaveLength(3);
+  expect(await budgetLeft("play")).toBe(14_982_400);
+  expect([rule, "practice-server-key", mia].some((text) => diagnostics.includes(text))).toBe(false);
 });
 
 test("canceling keeps the draft and both tries", async () => {
@@ -358,6 +391,32 @@ test("the report form stays open and usable when a score arrives behind it", asy
   expect(await page.getByRole("dialog").isVisible()).toBe(true);
   await press(page, "Cancel");
   await editor(page).fill("Take one umbrella."); // A form that's hidden but still open would block the page.
+});
+
+test("the last score leaves an open report for the player to send", async () => {
+  const page = await visit();
+  await submit(page, eight);
+  await see(page, "2 tries left");
+  await submit(page, seven);
+  await see(page, "1 try left");
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route("**/api/tries", async (route) => {
+    await promise;
+    await route.continue();
+  }, { times: 1 });
+  await submit(page, nine);
+  await disagree(page.locator(".history details[open] article", { hasText: mia })).click();
+  const sent = requests(page);
+  resolve();
+  await see(page, "Best score 9/10");
+  expect(await page.getByRole("dialog").isVisible()).toBe(true);
+  expect(sent).toEqual([]);
+  await press(page, "Send report");
+  await page.getByRole("dialog").waitFor({ state: "hidden" });
+  expect(sent).toEqual([{ gameId: expect.any(String), disagree: 2, situation: mia }]);
+  const second = page.getByRole("list", { name: "Your tries" }).getByRole("listitem").nth(1);
+  await second.getByText("What went wrong").click();
+  await reported(second.locator("article", { hasText: mia }));
 });
 
 test("a report whose reply got lost can be sent again", async () => {

@@ -26,6 +26,7 @@ await run("test", { TEST_DATABASE_URL: "" }); // Embedded Postgres takes turns. 
 await run("test:postgres");
 await run("test:postgres -- --sequence.shuffle.tests --sequence.seed=3"); // Seed 3 runs the two cleanup tests in reverse order.
 await run("test:locks");
-await run("test:build");
+await run("build");
+await run("test:postgres -- --config vitest.build.config.ts"); // Include live play in Chrome on a disposable schema.
 console.log(failed.length ? `Failed: ${failed.join(", ")}` : "Everything passed.");
 process.exitCode = failed.length ? 1 : 0;

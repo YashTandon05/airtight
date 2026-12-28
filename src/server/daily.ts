@@ -41,7 +41,7 @@ export async function savedGame(gameId: string): Promise<DailyGame | Refusal> {
 }
 
 /** Pin one puzzle for the day, even if the first visitors arrive together. */
-export async function openToday(db: Connection): Promise<DailyGame> {
+export async function openToday(db: Connection, judgeVersion: string): Promise<DailyGame> {
   const day = pacificDay();
   const game = await dailyGame(db, day);
   if (game) return game;
@@ -49,8 +49,8 @@ export async function openToday(db: Connection): Promise<DailyGame> {
   const puzzle = loadPuzzle();
   await db.query("insert into puzzles (id, pack) values ($1, $2) on conflict do nothing", [puzzle.id, puzzle]);
   await db.query(
-    "insert into daily_games (day, puzzle_id, judge_version) values ($1, $2, 'fixed-v1') on conflict do nothing",
-    [day, puzzle.id],
+    "insert into daily_games (day, puzzle_id, judge_version) values ($1, $2, $3) on conflict do nothing",
+    [day, puzzle.id, judgeVersion],
   );
   const opened = await dailyGame(db, day);
   if (!opened) throw new Error("Could not open today's puzzle");

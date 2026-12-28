@@ -6,7 +6,7 @@ import { Play } from "./play.tsx";
 
 export default async function Page() {
   const guest = readGuest(await cookies());
-  const { title, setting, goal, bannedForms, examples, gameId, resetInMs, progress, outOfBudget } = await openGame(guest);
+  const { title, setting, goal, bannedForms, examples, gameId, resetInMs, progress, outOfBudget, live, reading } = await openGame(guest);
 
   return (
     <main>
@@ -36,6 +36,8 @@ export default async function Page() {
         examples={examples}
         progress={progress}
         outOfBudget={outOfBudget}
+        live={live}
+        reading={reading}
       />
       <Demo key={`demo ${gameId}`} gameId={gameId} examples={examples} offerPerfect={outOfBudget} />
     </main>

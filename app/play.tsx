@@ -5,7 +5,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bestScore, type Progress } from "../src/game/progress.ts";
 import { checkRule, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
 import type { PlayRequest } from "../src/server/game.ts";
-import type { OwnTry } from "./disagree.tsx";
+import { Reporting, type OwnTry } from "./disagree.tsx";
 import { Feedback } from "./feedback.tsx";
 import { Result } from "./result.tsx";
 import { sendPlayRequest } from "./send-play-request.ts";
@@ -18,9 +18,15 @@ type Props = {
   examples: { id: string; rule: string }[];
   progress: Progress;
   outOfBudget: boolean;
+  live: boolean;
+  reading: boolean;
 };
 
-export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget }: Props) {
+export function Play(props: Props) {
+  return <Reporting><Game {...props} /></Reporting>;
+}
+
+function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget, live, reading }: Props) {
   const [reply, setReply] = useState(progress);
   // A refreshed page can know more than the last reply, for example if another tab scored a try.
   const { history, triesLeft, finish } = progress.triesLeft < reply.triesLeft ? progress : reply;
@@ -45,6 +51,16 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
     const timer = setTimeout(() => setLinksExpired(true), resetAt.current - performance.now());
     return () => clearTimeout(timer);
   }, [resetInMs]);
+
+  useEffect(() => {
+    if (!reading || finish || linksExpired) return;
+    // A reload lost the original response. Check progress without making another submission.
+    const timer = setTimeout(() => {
+      requestStart.current = performance.now();
+      router.refresh();
+    }, 1500);
+    return () => clearTimeout(timer);
+  }, [reading, finish, linksExpired, resetInMs, router]);
 
   useEffect(() => {
     if (typeof lateScore !== "number") return;
@@ -168,7 +184,7 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
       </div>
       <form method="post" onSubmit={(event) => {
         event.preventDefault();
-        if (!problem) void play({ gameId, rule, submissionId: retryId ?? crypto.randomUUID() });
+        if (!reading && !problem) void play({ gameId, rule, submissionId: retryId ?? crypto.randomUUID() });
       }}>
         <input type="hidden" name="gameId" value={gameId} />
         <div className="editor">
@@ -179,8 +195,8 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
             placeholder="Write a rule in 15 words or fewer"
             value={rule}
             onChange={(event) => edit(event.target.value)}
-            readOnly={!!pending}
-            aria-describedby="counts problem local"
+            readOnly={reading || !!pending}
+            aria-describedby="counts problem judge"
             aria-invalid={Boolean(rule && problem)}
           />
         </div>
@@ -188,14 +204,24 @@ export function Play({ gameId, resetInMs, bannedForms, examples, progress, outOf
           <span className={words > MAX_WORDS ? "warning" : ""}>{words}/{MAX_WORDS} words</span>
           <span className={characters > MAX_CHARACTERS ? "warning" : ""}>{characters}/{MAX_CHARACTERS} characters</span>
         </div>
-        <p id="local">Local play uses fixed readings. Only exact matches score. No AI reads your rule.</p>
+        <p id="judge">
+          {live ? (
+            <>
+              OpenAI reads your rule. Leave out personal details. Airtight keeps your wording for review only if you
+              send an “I disagree” report.{" "}
+              <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noreferrer">
+                OpenAI’s data policy
+              </a>
+            </>
+          ) : "Local play uses fixed readings. Only exact matches score. No AI reads your rule."}
+        </p>
         <div className="actions">
-          <select aria-label="Load an example" value="" disabled={!!pending} onChange={(event) => edit(event.target.value)}>
+          <select aria-label="Load an example" value="" disabled={reading || !!pending} onChange={(event) => edit(event.target.value)}>
             <option value="" disabled>Load an example</option>
             {examples.map((example) => <option key={example.id} value={example.rule}>{example.rule}</option>)}
           </select>
-          <button type="submit" disabled={!!pending || !!problem}>
-            {pending && "rule" in pending ? "Scoring…" : retryId ? "Retry submission" : "Submit rule"}
+          <button type="submit" disabled={reading || !!pending || !!problem}>
+            {reading || (pending && "rule" in pending) ? "Scoring…" : retryId ? "Retry submission" : "Submit rule"}
           </button>
         </div>
         <p id="problem" role="status" className="warning">{error || (rule && problem)}</p>
