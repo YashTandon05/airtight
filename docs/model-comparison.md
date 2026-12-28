@@ -1,6 +1,25 @@
 # Comparing the office fridge judges
 
-**Choose GPT-6.2 Sol for the unlisted pilot.** On 2026-12-28, Luna cost less and answered faster, but it awarded two undeserved perfect scores and denied three deserved ones. Sol matched both readers on all 30 judgments. For 30 calls, Sol cost an extra $0.125938 on the ledger and took 2.093 seconds longer at the median. [Live play](../README.md#live-judging) pins that configuration as `gpt-6.2-sol-v1`.
+**Choose GPT-6.1 Terra at low reasoning for the unlisted pilot.** Terra matched Sol on every judgment in development and cost 54.7% less. [Live play](../README.md#live-judging) pins `gpt-6.1-terra-v1` on new live days. A game already on `gpt-6.2-sol-v1` keeps Sol for the rest of that Pacific day.
+
+## Terra and higher reasoning for Luna
+
+On 2026-12-28 we followed up the original comparison with 60 more calls using the guarded judge at `1f0af39` with the two configurations below. We verified the same instructions, scorer, rules, cases and human readings. Each model read each rule three times. The results still cover only 100 distinct rule–case pairs on one puzzle.
+
+| Model and effort | Verdicts matching both readers | Whole judgments matching | Rules stable on all three readings | Median | 95th percentile | Ledger for 30 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gpt-6.1-terra` low | 300/300 | 30/30 | 10/10 | 6,255 ms | 8,596 ms | $0.060533 |
+| `gpt-6-luna` high | 289/300 | 25/30 | 9/10 | 4,956 ms | 10,895 ms | $0.012081 |
+
+Both models returned 30 valid judgments and kept the same verdicts across all six paraphrase comparisons. Luna at high reasoning recovered all three lost wins from the first run. It still awarded two false wins on a rule worth 6/10 and scored a 5/10 rule as 4/10 three times. Neither reader marked any affected decision unsure.
+
+Terra cost $0.072953 less than Sol for 30 calls. Its median was similar, but its 95th percentile was 1.522 seconds slower. We ran the models sequentially, so timing differences may include changes in traffic. The [unseen evaluation](judge-checks.md#wider-beta) remains open.
+
+The ledger settled $0.072614 for the follow-up, bringing testing spend across both comparisons to $0.213648. No play funds were used. At the [standard rates](https://developers.openai.com/api/docs/pricing) checked on 2026-12-28, Terra costs $1 per million input tokens and $5 per million output tokens. Given the current request limits, 40 unseen Terra judgments would require at most $1.26. Check the rates and balance again before that run.
+
+## Original comparison at low reasoning
+
+In the first run on 2026-12-28, Luna cost less and answered faster, but it awarded two undeserved perfect scores and denied three deserved ones. Sol matched both readers on all 30 judgments. For 30 calls, Sol cost an extra $0.125938 on the ledger and took 2.093 seconds longer at the median. The following sections describe that run.
 
 ## What the readers saw
 
@@ -74,6 +93,8 @@ Together the development calls need at most **$1.156641**. Leaving $2.52 for the
 The guard counts one input token per UTF-8 byte of the serialized request, including the schema, plus 500 tokens for framing. It rejects requests over 16,000 bytes. Both models use low reasoning effort and [at most 3,000 generated tokens including reasoning](https://developers.openai.com/api/docs/guides/reasoning). [Explicit caching without breakpoints](https://developers.openai.com/api/docs/guides/prompt-caching) avoids reads and paid writes. Requests use the Responses API with storage off, no tools, no redirects and no automatic retry. The client times out after 55 seconds.
 
 ## Reproduce the checks
+
+The comparison command runs the original Luna and Sol pair at low reasoning. The [live tests](../app/api/tries/live.test.ts) exercise the Terra configuration and the transition from Sol with simulated HTTP.
 
 1. Run `npm test -- src/server/openai.test.ts scripts/comparison.test.ts` in any checkout. The [provider tests](../src/server/openai.test.ts) simulate HTTP. The [comparison tests](../scripts/comparison.test.ts) run both models with invented answers. They check an incomplete judgment, an unknown bill, a competing reservation and a balance one millionth of a dollar short. No key or shared database is needed.
 2. With the private puzzle, rules and first reader’s original and revised files in the main checkout, run `npm run compare:judges`. This prints a plan without connecting to either service. Verify current prices and model availability before spending. Stop if the rates, processing region or request limits differ.

@@ -96,7 +96,7 @@ The [judge checks](judge-checks.md) distinguish human agreement from player scor
 
 Keep the [target, verdict and reference verdict](../GLOSSARY.md) distinct. Compare the judge's verdicts with the puzzle's targets to score a rule. Compare the same verdicts with human readings to measure judge reliability. The [library example](library-example.md) shows the difference.
 
-The [judge checks](judge-checks.md) show how two fresh readings can give the same score while disagreeing on four cases. The [development comparison](model-comparison.md) records why Sol was chosen for the pilot, including the effect of Luna’s errors on scores, the extra cost and the longer wait.
+The [judge checks](judge-checks.md) show how two fresh readings can give the same score while disagreeing on four cases. The [development comparisons](model-comparison.md) record why we first chose Sol over Luna and then chose Terra, which matched Sol’s judgments for less than half the cost.
 
 The portfolio should answer four questions with measured results.
 

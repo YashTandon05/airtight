@@ -5,7 +5,7 @@ import practice from "../../puzzles/practice-umbrellas.json" with { type: "json"
 import { holdQueries } from "../../tests/hold-queries.ts";
 import { measure, play, submit } from "../../tests/play.ts";
 import { openPaidGame, simulateJudge, usage } from "../../tests/simulated-judge.ts";
-import { verdictsFor } from "../../tests/sol-response.ts";
+import { verdictsFor } from "../../tests/openai-response.ts";
 import { clearExpiredGames } from "./cleanup.ts";
 import { openGame } from "./game.ts";
 import { transaction } from "./postgres.ts";

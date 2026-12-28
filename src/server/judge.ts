@@ -3,6 +3,7 @@ import { MAX_CHARACTERS } from "../game/rule.ts";
 import { scoreAnswer, type Scored } from "../game/score.ts";
 import { gameEnded, type DailyGame, type Refusal } from "./daily.ts";
 import { noteUnusedReading } from "./notes.ts";
+import type { Model } from "./openai.ts";
 import { transaction, type Connection } from "./postgres.ts";
 import { CALL_ENDS_WITHIN_MS, dispatch, isSpent, type Outcome, type PaidRequest, type Provider, type Usage } from "./spending.ts";
 
@@ -24,18 +25,30 @@ const fixedReadings: Judge = {
   outOfBudget: async () => false,
 };
 
-// v1 is the combination of model, settings, instructions and scorer compared at f5e3451.
-const model = "gpt-6.2-sol";
-export const liveVersion = `${model}-v1`;
+// Each version pins a model, request settings, judging instructions and scorer for the day.
+const liveVersion = "gpt-6.1-terra-v1";
+const liveJudges = {
+  [liveVersion]: liveJudge("gpt-6.1-terra"),
+  "gpt-6.2-sol-v1": liveJudge("gpt-6.2-sol"),
+};
 
 export function newGameVersion() {
   return process.env.OPENAI_API_KEY?.trim() && process.env.DATABASE_URL?.trim() ? liveVersion : "fixed-v1";
 }
 
+/** Whether this day's pinned version needs the OpenAI notice, even after a change of default. */
+export function usesOpenAI(game: DailyGame) {
+  return Object.hasOwn(liveJudges, game.judgeVersion);
+}
+
 /** A daily game keeps the version it opened with, so leave each one here until its last day is over. */
 export const judges: Record<string, Judge> = {
   "fixed-v1": fixedReadings,
-  [liveVersion]: {
+  ...liveJudges,
+};
+
+function liveJudge(model: Model): Judge {
+  return {
     async read(game, rule, network) {
       const { openAIJudge } = await import("./openai.ts");
       return openAIJudge(model, process.env.OPENAI_API_KEY ?? "").read(game, rule, network);
@@ -45,8 +58,8 @@ export const judges: Record<string, Judge> = {
       const { prices, prepare } = await import("./openai.ts");
       return playBudgetSpent(pack, prices, (input) => prepare(model, input));
     },
-  },
-};
+  };
+}
 
 /** Whether nobody can have a new rule read in this game any more. */
 export const isOutOfBudget = (game: DailyGame) => judges[game.judgeVersion].outOfBudget(game);

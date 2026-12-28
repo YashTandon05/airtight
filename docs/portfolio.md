@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can write and revise original rules with GPT-6.2 Sol, the judge selected in the [paid comparison](model-comparison.md). A [local rehearsal](#judging-new-wording) exercises the live game with simulated OpenAI replies, and a second one shows how [play is measured](#measuring-play). Verification on Vercel and Neon remains open, and no real player has been measured yet.
+Guests can write and revise original rules with GPT-6.1 Terra, the judge selected in the [paid comparisons](model-comparison.md). A [local rehearsal](#judging-new-wording) exercises the live game with simulated OpenAI replies, and a second one shows how [play is measured](#measuring-play). Verification on Vercel and Neon remains open, and no real player has been measured yet.
 
 Players can recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can compare rules after both friends finish and report a verdict without changing a score. At midnight Pacific, links expire and everyone gets three fresh tries. A late score appears once. The demo remains separate.
 
@@ -54,7 +54,7 @@ All three submissions share one [judgment in Postgres](../src/server/schema.sql)
 
 ### Judging new wording
 
-On 2026-12-28, [Chrome](../tests/browser.test.ts) played the production build against local Postgres and [simulated Sol replies](../tests/simulate-sol.cjs). [Run the rehearsal](../README.md#live-judging) without credentials. Three tries scored 7, 7 and 7. The ledger counted two calls at $0.0088 each in simulated usage. No money was spent.
+On 2026-12-28, [Chrome](../tests/browser.test.ts) played the production build against local Postgres and [simulated OpenAI replies](../tests/simulate-openai.cjs). [Run the rehearsal](../README.md#live-judging) without credentials. Three tries scored 7, 7 and 7. For the same simulated usage, the two calls cost $0.0044 each with Terra and $0.0088 each in the original Sol rehearsal. No money was spent.
 
 | Action | What happened |
 | --- | --- |
@@ -112,7 +112,7 @@ Testing has $5 and play has $15. Neither resets or borrows from the other. Befor
 | The caller retries | A second reservation. If it doesn't fit, nothing is sent. |
 | The server restarts after midnight Pacific | Everything spent or reserved so far |
 
-The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. [`npm run test:locks`](../scripts/test-locks.ts) takes the lock out and checks that the race then fails. Those tests cost nothing. The [paid development run](model-comparison.md#time-and-cost-on-2026-12-28) settled all 60 calls against testing.
+The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. [`npm run test:locks`](../scripts/test-locks.ts) takes the lock out and checks that the race then fails. Those tests cost nothing. The [two paid development runs](model-comparison.md) settled all 120 calls against testing.
 
 ### When judging fails
 
@@ -150,10 +150,10 @@ The [production check](../tests/build.test.ts) looks for distinctive wording in 
 
 ### Measuring play
 
-On 2026-12-28, two Chrome browsers shared one game on the production build, with local Postgres and [simulated Sol replies](../tests/simulate-sol.cjs). [Play it yourself](../README.md#measure-play). **This is a rehearsal.** Its times and charges are simulated, and no money was spent.
+On 2026-12-28, two Chrome browsers shared one game on the production build, with local Postgres and [simulated OpenAI replies](../tests/simulate-openai.cjs). [Play it yourself](../README.md#measure-play). **This is a rehearsal.** Its times and charges are simulated, and no money was spent.
 
 ```text
-Rehearsal on 2026-12-28, judged by gpt-6.2-sol-v1. The counts can still change.
+Rehearsal on 2026-12-28, judged by gpt-6.1-terra-v1. The counts can still change.
   Players            2, counting each guest once a day. 0 had scored on an earlier day.
   Revisions          2, by 1 of the 2 players with a miss
   Finishes           2 of 2 players, 1 with a perfect score
@@ -164,12 +164,12 @@ Rehearsal on 2026-12-28, judged by gpt-6.2-sol-v1. The counts can still change.
   Cap refusals       0 submissions for the budget, 1 for the network limit
                      0 other guests found the budget spent
   Tries              4. 2 had a fresh judgment, 0 waited for one being read, 1 reused one and 1 took a retry.
-  Time to feedback   fresh    p50 341 ms, p95 400 ms (2 of 2 timed)
-                     reused   p50 18 ms, p95 18 ms (1 of 1 timed)
-                     retried  p50 1164 ms, p95 1164 ms (1 of 1 timed)
+  Time to feedback   fresh    p50 341 ms, p95 383 ms (2 of 2 timed)
+                     reused   p50 17 ms, p95 17 ms (1 of 1 timed)
+                     retried  p50 1186 ms, p95 1186 ms (1 of 1 timed)
   Paid calls         4, for 3 judgments and 1 reading that gave none
-  Cost               $0.035200 settled
-  Per finished game  $0.017600
+  Cost               $0.017600 settled
+  Per finished game  $0.008800
 ```
 
 | What the two players did | What it added |
@@ -182,7 +182,7 @@ Rehearsal on 2026-12-28, judged by gpt-6.2-sol-v1. The counts can still change.
 | Bea submits new wording. The test has already marked their network’s 60 readings as used. | A cap refusal and no call |
 | Bea submits Alex’s first rule, scores 7/10 and gives up | A resulting game, a reused judgment and a finish |
 
-Three judgments and one incomplete reading account for all four calls at $0.0088 each. The [Chrome test](../tests/browser.test.ts) checks that the play allowance fell by the same $0.0352. A [test that plays random games](../app/api/tries/random-games.test.ts) repeats that check after timeouts, collisions and an empty allowance.
+Three judgments and one incomplete reading account for all four calls at $0.0044 each. The [Chrome test](../tests/browser.test.ts) checks that the play allowance fell by the same $0.0176. A [test that plays random games](../app/api/tries/random-games.test.ts) repeats that check after timeouts, collisions and an empty allowance.
 
 | Number | What it counts | What it can’t tell you |
 | --- | --- | --- |
@@ -207,6 +207,7 @@ After the cleanup, a day is one row of numbers. The [cleanup test](../src/server
 - [x] **12–13** Record the model versions, settings, instructions, scoring version and sample sizes. Compare both candidates on the same development data. Show human agreement by case and whole judgment, repeatability, paraphrase changes, invalid responses, latency and actual spend. Explain one tradeoff that determined the choice.
   - [Measured comparison on 2026-12-28](model-comparison.md) at `f5e3451`. Sol matched both readers on 30/30 judgments. Luna matched 19/30. The extra $0.125938 for Sol avoided two false wins and three lost wins. [Simulated HTTP](../src/server/openai.test.ts) and [comparison tests](../scripts/comparison.test.ts) exercise the spending limits without paid calls. [CI passed on the ticket 12 merge `dd158d0`](https://github.com/YashTandon05/airtight/actions/runs/52266888671).
   - [Ticket 13 rehearsal](#judging-new-wording) for `gpt-6.2-sol-v1`. [CI passed on the ticket 13 merge `9b95a4b`](https://github.com/YashTandon05/airtight/actions/runs/52286539372). The hosted pilot remains to be verified.
+  - [Follow-up comparison](model-comparison.md#terra-and-higher-reasoning-for-luna) selected `gpt-6.1-terra-v1` for new live days. The [Postgres checks](../app/api/tries/live.test.ts) verify the model, notice and spending limits for both newly opened games and games still on Sol.
 - [ ] **14–15** Publish aggregate observations with dates and denominators. Separate fresh from reused judgments, report time to visible feedback and cost per completed game including retries. Distinguish revisions, finishes, share actions and resulting games. Describe one change prompted by playtesting and what remains uncertain.
   - Ticket 14 [rehearsal on 2026-12-28](#measuring-play) with simulated replies. [CI passed on the ticket 14 merge `976e46e`](https://github.com/YashTandon05/airtight/actions/runs/52314056111). Observations from real players and the change they prompt remain.
 

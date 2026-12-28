@@ -1,7 +1,7 @@
 // Loaded only in the practice server's process, before Next wraps fetch. No external requests.
 const { setTimeout: sleep } = require("node:timers/promises");
 const practice = require("../puzzles/practice-umbrellas.json");
-const { reading, verdictsFor } = require("./sol-response.ts");
+const { reading, verdictsFor } = require("./openai-response.ts");
 
 // The 9/10 rule's first answer leaves out a case, so its player has to retry.
 let interrupted = practice.examples[2].rule;

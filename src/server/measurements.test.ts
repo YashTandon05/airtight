@@ -2,7 +2,7 @@ import { randomUUID } from "node:crypto";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { measure, play, submit } from "../../tests/play.ts";
-import { leaveInPlay, openPaidGame, runOut, simulateJudge, timeOut, usage } from "../../tests/simulated-judge.ts";
+import { leaveInPlay, openPaidGame, runOut, simulateJudge, timeOut, untilWaiting, usage } from "../../tests/simulated-judge.ts";
 import { holdQueries } from "../../tests/hold-queries.ts";
 import { clearExpiredGames } from "./cleanup.ts";
 import { openGame } from "./game.ts";
@@ -21,11 +21,6 @@ afterEach(() => {
 });
 
 const measuredDays = async () => (await measurements()).days;
-/** `openGame` already says a guest is waiting while their request arrives. By now it has looked for a judgment and found none. */
-const untilSomeoneWaits = () => vi.waitFor(async () => {
-  const { rows } = await transaction((db) => db.query("select 1 from submissions where waiting_until is not null"));
-  expect(rows).toHaveLength(1);
-}, { timeout: 5000 });
 const noon = new Date("2026-07-05T19:00:00Z");
 /** The first moment the daily cleanup may delete a game played at noon. */
 const cleanupTime = new Date("2026-07-06T08:00:00Z");
@@ -94,7 +89,7 @@ test("however many tries share a judgment, only the one it was read for is fresh
   const first = submit(gameId, seven, alex);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
   const second = submit(gameId, seven, bea);
-  await untilSomeoneWaits();
+  await untilWaiting();
   release();
   await Promise.all([first, second]);
   await submit(gameId, seven); // The judgment is already saved.
@@ -184,7 +179,7 @@ test("two players told about one failed reading are two failures but one reading
   const first = submit(gameId, seven);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
   const waiting = play(gameId, bea, action);
-  await untilSomeoneWaits();
+  await untilWaiting();
   fail();
   for (const failed of await Promise.all([first, waiting])) expect(failed.status).toBe(503);
   expect(await measuredDays()).toMatchObject([{ submissions: 2, tries: 0, failed_submissions: 2, judgments: 0, unused_readings: 1 }]);

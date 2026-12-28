@@ -123,7 +123,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers
   await submit(page, "Take just one umbrella. No gifts or sales.");
   await see(page, "Best score 7/10");
   expect(sent).toHaveLength(3);
-  expect(await budgetLeft("play")).toBe(14_982_400);
+  expect(await budgetLeft("play")).toBe(14_991_200);
   const { fresh_feedback_ms: fresh, reused_feedback_ms: reused } = await timed(3);
   expect([fresh.length, reused.length]).toEqual([2, 1]);
   // The reload doesn't restart the first score's clock, and the other two have clocks of their own.
@@ -164,7 +164,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("the measurements follow a player from
   const summary = execFileSync(process.execPath, ["scripts/measurements.ts"], { encoding: "utf8" });
   console.log(summary); // For anyone running this rehearsal by hand.
   expect(summary.replace(/\d+ ms/g, "N ms")).toBe(`\
-Rehearsal on ${pacificDay()}, judged by gpt-6.2-sol-v1. The counts can still change.
+Rehearsal on ${pacificDay()}, judged by gpt-6.1-terra-v1. The counts can still change.
   Players            2, counting each guest once a day. 0 had scored on an earlier day.
   Revisions          2, by 1 of the 2 players with a miss
   Finishes           2 of 2 players, 1 with a perfect score
@@ -179,10 +179,10 @@ Rehearsal on ${pacificDay()}, judged by gpt-6.2-sol-v1. The counts can still cha
                      reused   p50 N ms, p95 N ms (1 of 1 timed)
                      retried  p50 N ms, p95 N ms (1 of 1 timed)
   Paid calls         4, for 3 judgments and 1 reading that gave none
-  Cost               $0.035200 settled
-  Per finished game  $0.017600
+  Cost               $0.017600 settled
+  Per finished game  $0.008800
 `);
-  expect(await budgetLeft("play")).toBe(15_000_000 - 4 * 8800);
+  expect(await budgetLeft("play")).toBe(15_000_000 - 4 * 4400);
   await expect.poll(() => live.wasLogged("/api/measurements")).toBe(true);
   const linkId = new URL(copied).hash.replace("#result=", "");
   expect([seven, nine, refused, practice.winning.rule, linkId].some(live.wasLogged)).toBe(false);

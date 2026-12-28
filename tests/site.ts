@@ -9,7 +9,7 @@ export async function startSite(puzzleFile: string, captureDiagnostics?: (text: 
   // Only what Node needs to run, so a provider key can't be in use.
   const { PATH, SystemRoot } = process.env;
   const preload = captureDiagnostics ? ["--require", "./tests/record-traces.cjs"] : [];
-  if (simulatedPlayDb) preload.push("--require", "./tests/simulate-sol.cjs");
+  if (simulatedPlayDb) preload.push("--require", "./tests/simulate-openai.cjs");
   const server = spawn(process.execPath, [...preload, "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
     env: {
       PATH, SystemRoot, NODE_ENV: "production", AIRTIGHT_PUZZLE_FILE: puzzleFile,

@@ -19,13 +19,16 @@ beforeEach(async () => {
   });
 });
 
-test("one reservation covers the entire request, including the schema and reasoning", async () => {
+test.each([
+  { model: "gpt-6.1-terra", input: 1, output: 5, charge: 4_400 },
+  { model: "gpt-6.2-sol", input: 2, output: 10, charge: 8_800 },
+] as const)("$model reserves the entire request, including the schema and reasoning", async (rate) => {
   const requests: Request[] = [];
   let available = 0;
-  const judge = openAIJudge("gpt-6.2-sol", "test-key", async (url, init) => {
+  const judge = openAIJudge(rate.model, "test-key", async (url, init) => {
     requests.push(new Request(url, init));
     available = await budgetLeft("testing");
-    return Response.json({ status: "completed", output, usage });
+    return Response.json({ model: rate.model, status: "completed", output, usage });
   });
   const result = await judge.fresh(puzzle, rule);
   expect(requests).toHaveLength(1);
@@ -43,12 +46,12 @@ test("one reservation covers the entire request, including the schema and reason
   expect(body).not.toContain(puzzle.goal);
   expect(text.format).toMatchObject({ type: "json_schema", strict: true, schema: { required: ["verdicts"] } });
   expect(settings).toEqual({
-    model: "gpt-6.2-sol", service_tier: "default", max_output_tokens: 3000, store: false,
+    model: rate.model, service_tier: "default", max_output_tokens: 3000, store: false,
     prompt_cache_options: { mode: "explicit" }, reasoning: { effort: "low" },
   });
-  expect(5_000_000 - available).toBe((Buffer.byteLength(body) + 500) * 2 + 30_000);
-  expect(result).toMatchObject({ status: "settled", charged: 8_800, reply: { answer: answer("1") } });
-  expect(await budgetLeft("testing")).toBe(4_991_200);
+  expect(5_000_000 - available).toBe((Buffer.byteLength(body) + 500) * rate.input + 3000 * rate.output);
+  expect(result).toMatchObject({ status: "settled", charged: rate.charge, reply: { answer: answer("1") } });
+  expect(await budgetLeft("testing")).toBe(5_000_000 - rate.charge);
   expect(await budgetLeft("play")).toBe(15_000_000);
 });
 

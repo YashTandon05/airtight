@@ -7,7 +7,7 @@ import { measurements } from "../../../src/server/measurements.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
 import { pick, submit } from "../../../tests/play.ts";
 import { leaveInPlay, openPaidGame, simulateJudge, usage } from "../../../tests/simulated-judge.ts";
-import { verdictsFor } from "../../../tests/sol-response.ts";
+import { verdictsFor } from "../../../tests/openai-response.ts";
 
 // Other tests replay a sequence somebody thought of. This one plays random ones to find the rest.
 // If a check fails, that's a real bug, even if the next run passes. Every run plays different games.
