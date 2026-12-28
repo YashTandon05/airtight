@@ -31,7 +31,9 @@ function everythingSaved() {
 }
 
 test("cleanup keeps counts, times and bills, but no wording, link or player beyond a verdict someone reported", async () => {
-  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-09T06:59:50Z") });
+  vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-03-07T20:00:00Z") });
+  await openPaidGame();
+  vi.setSystemTime(new Date("2026-03-09T06:59:50Z"));
   const { gameId } = await openPaidGame();
   const [alex, bea] = [randomUUID(), randomUUID()];
   const [first, second, friends] = [randomUUID(), randomUUID(), randomUUID()];
@@ -45,13 +47,13 @@ test("cleanup keeps counts, times and bills, but no wording, link or player beyo
     return { answer: { verdicts }, usage };
   };
   // Alex played yesterday too. Today they score, revise, give up, share and report.
-  await play(gameId, alex, { submissionId: first, rule: reported }, undefined, "2026-03-07");
+  await play(gameId, alex, { submissionId: first, rule: reported }, { lastPlayed: "2026-03-07" });
   await measure(alex, { submissionId: first, feedbackMs: 1400 });
   await play(gameId, alex, { submissionId: second, rule: shared });
   await measure(alex, { submissionId: second, feedbackMs: 1300 });
   await play(gameId, alex, { confirmGiveUp: true });
   const { resultId } = await (await play(gameId, alex, { share: 2 })).json();
-  expect((await measure(alex, { copiedLink: resultId })).status).toBe(204);
+  expect((await measure(alex, { gameId, copied: 2 })).status).toBe(204);
   expect((await play(gameId, alex, { disagree: 1, situation: practice.cases[0].situation })).status).toBe(200);
   // Bea arrives through the link and reuses the judgment.
   expect((await play(gameId, bea, { viewResult: resultId })).status).toBe(200);
@@ -60,11 +62,12 @@ test("cleanup keeps counts, times and bills, but no wording, link or player beyo
   judge.reply = () => Promise.reject(new Error("No bill yet"));
   expect((await submit(gameId, "Carry a turquoise umbrella.")).status).toBe(503);
   const { rows: [bill] } = await transaction((db) => db.query("select id from paid_calls where charged is null"));
-  // A server that crashed before releasing its claim left this row.
-  await transaction((db) => db.query(
-    "insert into pending_readings (game_id, guest_id, wording_hash, expires_at) values ($1, $2, 42, $3)",
-    [gameId, alex, new Date()],
-  ));
+  await transaction(async (db) => {
+    // A server that crashed before releasing its claim left this row.
+    await db.query("insert into pending_readings (game_id, guest_id, wording_hash, expires_at) values ($1, $2, 42, $3)", [gameId, alex, new Date()]);
+    // The budget lasts all day here, but on another day it won't.
+    await db.query("insert into turned_away (game_id, guest_id) values ($1, $2)", [gameId, bea]);
+  });
   const ids = [gameId, alex, bea, first, second, friends, resultId];
   const during = JSON.stringify(await everythingSaved());
   for (const text of [...ids, "cobalt", "tangerine", "magpie"]) expect(during).toContain(text); // So the check below can find them.
@@ -79,12 +82,12 @@ test("cleanup keeps counts, times and bills, but no wording, link or player beyo
   expect(puzzles).toMatchObject([{ id: practice.id }]);
   expect(reports).toMatchObject([{ rule: reported, reason: `Quoting “${reported}”` }]);
   for (const id of ids) expect(JSON.stringify([reports, kept])).not.toContain(id);
-  expect(kept.daily_totals).toEqual([{
+  expect(kept.daily_totals).toEqual([expect.objectContaining({ day: "2026-03-07", players: 0 }), {
     day: "2026-03-08", rehearsal: true, judge_version: "simulated-v1",
     players: 2, returning_players: 1, players_with_a_miss: 2, players_who_revised: 1, finishes: 1, perfect_scores: 0,
-    submissions: 4, failed_submissions: 1, budget_refusals: 0, network_refusals: 0,
-    tries: 3, revisions: 1, fresh_tries: 2, waited_tries: 0,
-    fresh_feedback_ms: [1300, 1400], waited_feedback_ms: [], reused_feedback_ms: [80],
+    submissions: 4, failed_submissions: 1, budget_refusals: 0, network_refusals: 0, turned_away: 1,
+    tries: 3, revisions: 1, fresh_tries: 2, waited_tries: 0, retried_tries: 0,
+    fresh_feedback_ms: [1300, 1400], waited_feedback_ms: [], reused_feedback_ms: [80], retried_feedback_ms: [],
     links: 1, copied_links: 1, arrivals: 1, resulting_games: 1,
     judgments: 2, unused_readings: 1, timed_judgments: 2, reading_ms: 2500,
   }]);

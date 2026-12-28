@@ -2,7 +2,9 @@ import type { Puzzle } from "../game/puzzle.ts";
 import { loadPuzzle } from "./load-puzzle.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
-export type DailyGame = { id: string; day: string; judgeVersion: string; pack: Puzzle; perfectExampleShown: boolean; resetAt: number };
+export type DailyGame = {
+  id: string; day: string; judgeVersion: string; pack: Puzzle; perfectExampleShown: boolean; rehearsal: boolean | null; resetAt: number;
+};
 /** What the browser is told when the server turns a request down. The reason is only counted. */
 export type Refusal = { error: string; status: number; reason?: "failed" | "over budget" | "too many calls" };
 
@@ -10,7 +12,7 @@ const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angele
 export const pacificDay = (time = new Date()) => pacific.format(time);
 
 const games = `
-  select g.id, g.day::text, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown",
+  select g.id, g.day::text, g.judge_version as "judgeVersion", p.pack, g.perfect_example_shown as "perfectExampleShown", g.rehearsal,
          extract(epoch from ((g.day + 1)::timestamp at time zone 'America/Los_Angeles'))::float8 * 1000 as "resetAt"
     from daily_games g join puzzles p on p.id = g.puzzle_id`;
 
@@ -40,6 +42,17 @@ export async function savedGame(gameId: string): Promise<DailyGame | Refusal> {
   return rows[0] ?? gameEnded;
 }
 
+/** Whether a browser's last score came on an earlier day like this one. Rehearsing doesn't make a real player a returning one. */
+export async function playedBefore(db: Connection, { day, rehearsal }: DailyGame, lastPlayed?: string) {
+  if (!lastPlayed || lastPlayed >= day) return false;
+  const { rows } = await db.query(
+    `select 1 from (select day, rehearsal from daily_totals union all select day, rehearsal from daily_games) days
+      where day = $1 and rehearsal = $2`,
+    [lastPlayed, rehearsal],
+  );
+  return rows.length > 0;
+}
+
 /** Setting this says that real players have the link. Until then, whoever plays is rehearsing. */
 const realPlayers = () => process.env.AIRTIGHT_REAL_PLAYERS === "1";
 
@@ -47,7 +60,13 @@ const realPlayers = () => process.env.AIRTIGHT_REAL_PLAYERS === "1";
 export async function openToday(db: Connection, judgeVersion: string): Promise<DailyGame> {
   const day = pacificDay();
   const game = await dailyGame(db, day);
-  if (game) return game;
+  if (game) {
+    // Someone may have opened the page from a server without the setting. That isn't play yet.
+    if (game.rehearsal && realPlayers()) {
+      await db.query("update daily_games set rehearsal = false where id = $1 and not exists (select 1 from submissions where game_id = $1)", [game.id]);
+    }
+    return game;
+  }
 
   const puzzle = loadPuzzle();
   await db.query("insert into puzzles (id, pack) values ($1, $2) on conflict do nothing", [puzzle.id, puzzle]);

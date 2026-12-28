@@ -81,7 +81,7 @@ The ten verdicts for a single rule on a puzzle. Multiple tries can share one jud
 _Avoid_: Verdict, score
 
 **Fresh judgment**:
-A judgment the judge read for the try that uses it. Any other try with the same wording reuses it or waited for it.
+A new reading of a rule, made for the try or test that asked for it. A try can instead reuse a saved judgment or wait for one that is already being read.
 _Avoid_: New score, live judgment
 
 **Reference verdict**:
@@ -123,7 +123,7 @@ A player's scores in order with the best score highlighted. The sender can inclu
 _Avoid_: Public submission
 
 **Resulting game**:
-A guest's game that starts from a friend's link. The guest opens a shared result before their first score of the day and then scores.
+A guest's game that starts from a friend's link. The guest opens a shared result before their first submission of the day and then scores.
 _Avoid_: Invitation, referral
 
 **Demo**:
@@ -133,9 +133,9 @@ _Avoid_: Practice game, live play
 ### Measuring
 
 **Rehearsal**:
-Play before real players have the link. Its numbers are never added to theirs.
+A run before anything real is at stake, such as play before real players have the link or a judge check with simulated replies. Its numbers are never added to real ones.
 _Avoid_: Pilot, test data
 
 **Visible feedback**:
-The moment a try's score and reasons are on the player's page. The wait for it starts when they press Submit rule and includes any retry or reload.
+The moment a try's score is on the player's page. The time to it starts when they press Submit rule and includes any retry or reload.
 _Avoid_: Response time, judge latency

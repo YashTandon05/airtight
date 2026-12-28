@@ -100,7 +100,7 @@ npm run build
 npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts
 ```
 
-**Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Apply [the schema](src/server/schema.sql) to that database before starting this version. It adds `submissions.waiting_until` for guests waiting on a shared reading and the columns for [measuring play](#measure-play). A game that’s already open keeps its scores but isn’t measured. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls.
+**Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Apply [the schema](src/server/schema.sql) to that database before starting this version. It adds `submissions.waiting_until` for guests waiting on a shared reading and whatever [measuring play](#measure-play) needs. A game that’s already open keeps its scores but isn’t measured. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls.
 
 The first visit of each Pacific day chooses `gpt-6.2-sol-v1` when both variables are present, otherwise `fixed-v1`. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
 
@@ -117,7 +117,7 @@ npm run build
 npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow"
 ```
 
-**Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server before the first visit of the Pacific day when real players get the link. That visit decides for the whole day, and the summary never adds the two together.
+**Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server when real players get the link. It has to be running before anyone submits a rule that Pacific day, because a day keeps its label after that. The summary never adds rehearsals to days with real players.
 
 Airtight keeps [counts and no record of players](docs/adr/0007-counts-without-players.md). To notice someone coming back, their browser remembers the date of its last score for 30 days.
 

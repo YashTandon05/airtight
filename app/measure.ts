@@ -1,8 +1,9 @@
-import type { Measurement } from "../src/server/measurements.ts";
+import type { ShareChoice } from "../src/game/share.ts";
+import type { MeasurementRequest } from "../src/server/measurements.ts";
 
 // Tells the server what only the page can see. The player never waits for this or hears that it failed.
 
-function send(measurement: Measurement) {
+function send(measurement: MeasurementRequest) {
   return fetch("/api/measurements", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
@@ -11,9 +12,14 @@ function send(measurement: Measurement) {
   });
 }
 
-/** Says that the player copied a link. It can't say whether they sent it to anyone. */
-export function linkCopied(copiedLink: string) {
-  send({ copiedLink }).catch(() => {});
+/** Says that the player copied their link with this choice. It can't say whether they sent it to anyone. */
+export function linkCopied(gameId: string, copied: ShareChoice) {
+  send({ gameId, copied }).catch(() => {});
+}
+
+/** Says that the budget was spent before this player had finished. */
+export function turnedAway(gameId: string) {
+  send({ gameId, turnedAway: true }).catch(() => {});
 }
 
 /** A submission whose score isn't on the page yet, and how many scores the page showed when it was sent. */
@@ -38,7 +44,7 @@ export async function stopClock(scores: number) {
     const clock = running();
     if (!clock || scores <= clock.scores) return;
     const { submissionId, started } = clock;
-    const { status } = await send({ submissionId, feedbackMs: Math.max(0, Date.now() - started) }).catch(() => ({ status: 0 }));
+    const { status } = await send({ submissionId, feedbackMs: Date.now() - started }).catch(() => ({ status: 0 }));
     // 404 means the new score came from another tab, so this submission is still waiting for its own.
     if (status !== 404 && running()?.submissionId === submissionId) sessionStorage.removeItem(key);
   } catch {

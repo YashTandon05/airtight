@@ -1,27 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { bestScore, type ScoredTry } from "../src/game/progress.ts";
+import type { ShareChoice } from "../src/game/share.ts";
 import type { SharedResult } from "../src/server/game.ts";
 import { linkCopied } from "./measure.ts";
 import { sendPlayRequest } from "./send-play-request.ts";
 
 export function Share({ gameId, history }: { gameId: string; history: ScoredTry[] }) {
   const best = bestScore(history);
-  const [choice, setChoice] = useState("scores");
-  const [resultId, setResultId] = useState("");
+  const [choice, setChoice] = useState<ShareChoice>("scores");
+  const [link, setLink] = useState("");
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const field = useRef<HTMLInputElement>(null);
-  // A fragment stays out of page requests, referrers and link previews.
-  const link = resultId && `${location.origin}/#result=${resultId}`;
 
   async function create() {
     setPending(true);
     setMessage("");
     try {
-      const share = choice === "scores" ? choice : Number(choice);
-      const { response, data } = await sendPlayRequest({ gameId, share });
+      const { response, data } = await sendPlayRequest({ gameId, share: choice });
       if (!response.ok) return setMessage(data.error);
-      setResultId(data.resultId);
+      // A fragment stays out of page requests, referrers and link previews.
+      setLink(`${location.origin}/#result=${data.resultId}`);
     } catch {
       setMessage("Couldn’t create a link. Try again.");
     } finally {
@@ -32,7 +31,7 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
   async function copy() {
     try {
       await navigator.clipboard.writeText(link);
-      linkCopied(resultId);
+      linkCopied(gameId, choice);
       setMessage("Link copied.");
     } catch {
       field.current?.select();
@@ -48,9 +47,9 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
         Links expire at midnight Pacific time.
       </p>
       <div className="actions">
-        <select aria-label="What to share" value={choice} disabled={pending} onChange={(event) => {
-          setChoice(event.target.value);
-          setResultId("");
+        <select aria-label="What to share" value={choice} disabled={pending} onChange={({ target: { value } }) => {
+          setChoice(value === "scores" ? value : Number(value));
+          setLink("");
           setMessage("");
         }}>
           <option value="scores">Scores only</option>
@@ -71,7 +70,7 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
           readOnly
           value={link}
           onFocus={(event) => event.target.select()}
-          onCopy={() => linkCopied(resultId)}
+          onCopy={() => linkCopied(gameId, choice)}
         />
       )}
       <p role="status">{message}</p>

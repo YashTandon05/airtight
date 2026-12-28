@@ -52,12 +52,6 @@ const locks: Lock[] = [
     test: "a submission ID stays with its guest while the rule is being read",
   },
   {
-    file: "src/server/game.ts",
-    from: "values ($1, $2) on conflict do nothing",
-    to: "values ($1, $2)",
-    test: "making a link, copying it, opening it and playing because of it are counted apart",
-  },
-  {
     // A failed reading starts another paid call for each guest already waiting.
     file: "src/server/game.ts",
     from: "if (Date.now() < sharedClaimExpiresAt) return unscored;",
@@ -80,15 +74,15 @@ const locks: Lock[] = [
   {
     // Gives up the claim before the try is saved.
     file: "src/server/game.ts",
-    from: "await readRule(game, outcome.unjudged, network);",
-    to: "await readRule(game, outcome.unjudged, network).finally(() => transaction((db) => letGo(db, claim!)));",
+    from: "await readRule(game, outcome.unjudged, visitor.network);",
+    to: "await readRule(game, outcome.unjudged, visitor.network).finally(() => transaction((db) => letGo(db, claim!)));",
     test: "a guest with one try left can't pay for two readings at once",
   },
   {
     // Commit the try first, leaving the finish visible while the claim waits to be released.
     file: "src/server/game.ts",
-    from: "const outcome = await carryOut(game, guest, action, claim);",
-    to: "const outcome = await carryOut(game, guest, action); if (claim) await transaction((db) => letGo(db, claim!));",
+    from: "const outcome = await carryOut(game, visitor, action, claim);",
+    to: "const outcome = await carryOut(game, visitor, action); if (claim) await transaction((db) => letGo(db, claim!));",
     test: "a finish waiting to release its claim at midnight unlocks no reports",
   },
   {
@@ -116,6 +110,12 @@ const locks: Lock[] = [
     from: "on conflict (game_id, judge_version, rule) do nothing",
     to: "",
     test: "a rule stays claimed for as long as its reading can take, and a very late answer can't replace the next one",
+  },
+  {
+    file: "src/server/measurements.ts",
+    from: "values ($1, $2) on conflict do nothing",
+    to: "values ($1, $2)",
+    test: "everyone who finds the budget spent is counted once, whether by a refusal or by the page",
   },
   {
     // Reads each table as it is by then, so a cleanup can take the day away halfway through.

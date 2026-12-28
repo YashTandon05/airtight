@@ -6,27 +6,30 @@ import { POST } from "../app/api/tries/route.ts";
 
 export const origin = "http://localhost";
 
-/** A request from a guest's browser. The address is the one Vercel would report. */
-function fromBrowser(path: string, guest: string, body: object, address = "203.0.113.1", lastPlayed?: string) {
-  const cookie = `airtight-guest=${guest}` + (lastPlayed ? `; airtight-last-played=${lastPlayed}` : "");
+/** A request from a guest's browser. */
+function fromBrowser(path: string, guest: string, body: object, headers: Record<string, string>) {
   return new NextRequest(`${origin}${path}`, {
     method: "POST",
-    headers: { origin, "content-type": "application/json", cookie, "x-forwarded-for": address },
+    headers: { origin, "content-type": "application/json", cookie: `airtight-guest=${guest}`, ...headers },
     body: JSON.stringify(body),
   });
 }
 
-export function play(gameId: string, guest: string, action: object, address?: string, lastPlayed?: string) {
-  return POST(fromBrowser("/api/tries", guest, { gameId, ...action }, address, lastPlayed));
+/** The address is the one Vercel would report. `lastPlayed` is the date this browser remembers. */
+type Browser = { address?: string; lastPlayed?: string };
+
+export function play(gameId: string, guest: string, action: object, { address = "203.0.113.1", lastPlayed }: Browser = {}) {
+  const cookie = `airtight-guest=${guest}` + (lastPlayed ? `; airtight-last-played=${lastPlayed}` : "");
+  return POST(fromBrowser("/api/tries", guest, { gameId, ...action }, { "x-forwarded-for": address, cookie }));
 }
 
-/** Reports something only the page can see. */
-export function measure(guest: string, measurement: object) {
-  return measurements(fromBrowser("/api/measurements", guest, measurement));
+/** Tells the server something only the page can see. */
+export function measure(guest: string, measurement: object, headers = {}) {
+  return measurements(fromBrowser("/api/measurements", guest, measurement, headers));
 }
 
-export function submit(gameId: string, rule: string, guest: string = randomUUID(), address?: string) {
-  return play(gameId, guest, { submissionId: randomUUID(), rule }, address);
+export function submit(gameId: string, rule: string, guest: string = randomUUID(), browser?: Browser) {
+  return play(gameId, guest, { submissionId: randomUUID(), rule }, browser);
 }
 
 /** Picks an example in the demo. */

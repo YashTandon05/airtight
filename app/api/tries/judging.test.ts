@@ -12,7 +12,7 @@ import { budgetLeft } from "../../../src/server/spending.ts";
 import { holdQueries } from "../../../tests/hold-queries.ts";
 import { pick, play, submit } from "../../../tests/play.ts";
 import { openReview } from "../../../tests/review.ts";
-import { leaveInPlay, openPaidGame, runOut, simulateJudge, usage } from "../../../tests/simulated-judge.ts";
+import { leaveInPlay, openPaidGame, runOut, simulateJudge, timeOut, usage } from "../../../tests/simulated-judge.ts";
 import { verdictsFor } from "../../../tests/sol-response.ts";
 
 const [, seven, nine, , , eight] = practice.examples.map(({ rule }) => rule);
@@ -181,11 +181,7 @@ test("guests who submit the same new rule together share one paid reading", asyn
 
 test("guests waiting on a failed reading do not each start another paid call", async () => {
   const { gameId } = await openPaidGame();
-  const failure = Promise.withResolvers<void>();
-  judge.reply = async () => {
-    await failure.promise;
-    throw new Error("Timed out");
-  };
+  const fail = judge.holdAnswers(timeOut);
   const first = submit(gameId, eight);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
   const guests = Array.from({ length: 4 }, () => randomUUID());
@@ -197,7 +193,7 @@ test("guests waiting on a failed reading do not each start another paid call", a
       expect(pages.every((page) => page.reading)).toBe(true);
     }, { timeout: 3000 });
   } finally {
-    failure.resolve();
+    fail();
   }
   const replies = await Promise.all([first, ...waiting]);
   expect(replies.map(({ status }) => status)).toEqual([503, 503, 503, 503, 503]);
@@ -208,11 +204,7 @@ test("guests waiting on a failed reading do not each start another paid call", a
 
 test.runIf(process.env.TEST_DATABASE_URL)("a failed claim released during the judgment lookup cannot bill a waiter", async ({ onTestFinished }) => {
   const { gameId } = await openPaidGame();
-  const held = Promise.withResolvers<void>();
-  judge.reply = async () => {
-    await held.promise;
-    throw new Error("Timed out");
-  };
+  const fail = judge.holdAnswers(timeOut);
   const first = submit(gameId, eight);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
   // A statement trigger also runs when the insert lost the race. Holding judgments itself
@@ -226,7 +218,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("a failed claim released during the ju
   const gate = await holdQueries("lock table reports in access exclusive mode");
   const waiting = submit(gameId, eight);
   await gate.waitFor(1);
-  held.resolve();
+  fail();
   expect((await first).status).toBe(503);
   await gate.release();
   expect((await waiting).status).toBe(503);
@@ -376,11 +368,7 @@ test("a third try accepted at 11:59:59 Pacific returns only its score once at 12
   await submit(gameId, seven, guest);
   await submit(gameId, nine, guest);
   const action = { submissionId: randomUUID(), rule: eight };
-  const { reply } = judge;
-  judge.reply = (rule) => {
-    vi.setSystemTime(new Date("2026-07-02T07:00:02Z"));
-    return reply(rule);
-  };
+  judge.answerAt("2026-07-02T07:00:02Z");
   const late = await play(gameId, guest, action);
   expect(late.headers.get("cache-control")).toContain("no-store");
   expect(late.headers.get("x-submission-id")).toBe(action.submissionId);
@@ -564,7 +552,7 @@ test("one network can cause 60 paid readings a day, however many browsers it ope
 
   // A rule that was already read costs nothing, and another network has a limit of its own.
   expect((await submit(gameId, eight)).status).toBe(200);
-  expect((await submit(gameId, nine, randomUUID(), "198.51.100.7")).status).toBe(200);
+  expect((await submit(gameId, nine, randomUUID(), { address: "198.51.100.7" })).status).toBe(200);
   expect(judge.sent).toHaveLength(61);
 
   vi.setSystemTime(new Date("2026-07-06T07:00:01Z"));

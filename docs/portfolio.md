@@ -160,11 +160,13 @@ Rehearsal on 2026-12-28, judged by gpt-6.2-sol-v1. The counts can still change.
   Shared results     1 link created, 1 copied
   Resulting games    1, from 1 guest who opened a link before playing
   Submissions        5, of which 4 scored
-  Failed readings    met by 1 submission. A retry may have scored.
+  Failed submissions 1. A retry may have scored.
   Cap refusals       0 submissions for the budget, 1 for the network limit
-  Tries              4. 3 had a fresh judgment, 0 waited for one being read and 1 reused one.
-  Visible feedback   fresh    p50 383 ms, p95 1166 ms (3 of 3 timed)
+                     0 other guests found the budget spent
+  Tries              4. 2 had a fresh judgment, 0 waited for one being read, 1 reused one and 1 took a retry.
+  Time to feedback   fresh    p50 341 ms, p95 400 ms (2 of 2 timed)
                      reused   p50 18 ms, p95 18 ms (1 of 1 timed)
+                     retried  p50 1164 ms, p95 1164 ms (1 of 1 timed)
   Paid calls         4, for 3 judgments and 1 reading that gave none
   Cost               $0.035200 settled
   Per finished game  $0.017600
@@ -173,29 +175,30 @@ Rehearsal on 2026-12-28, judged by gpt-6.2-sol-v1. The counts can still change.
 | What the two players did | What it added |
 | --- | --- |
 | Alex scores 7/10 | A player with a miss and a fresh judgment |
-| Alex changes the rule. The judge leaves out a case, so Alex retries and scores 9/10. | A revision, a failed reading and two paid calls. The slowest score, timed from the first press. |
+| Alex changes the rule. The judge leaves out a case, so Alex retries and scores 9/10. | A revision, a failed submission, two paid calls and a score that took a retry |
 | Alex changes it again and scores 10/10 | A second revision and a finish with a perfect score |
 | Alex creates a link and copies it | A link, marked as copied |
 | Bea opens it in another browser | A guest who opened a link before playing |
-| Bea submits new wording once the network has used its 60 readings | A cap refusal and no call |
+| Bea submits new wording. The test has already marked their network’s 60 readings as used. | A cap refusal and no call |
 | Bea submits Alex’s first rule, scores 7/10 and gives up | A resulting game, a reused judgment and a finish |
 
 Three judgments and one incomplete reading account for all four calls at $0.0088 each. The [Chrome test](../tests/browser.test.ts) checks that the play allowance fell by the same $0.0352. A [test that plays random games](../app/api/tries/random-games.test.ts) repeats that check after timeouts, collisions and an empty allowance.
 
 | Number | What it counts | What it can’t tell you |
 | --- | --- | --- |
+| Earlier scores | Browsers that remember a score from an earlier day, up to 30 days back. For real players, a rehearsal doesn’t count as one. | About anyone who cleared cookies or changed browser |
 | Revisions | Tries with different words from the player’s previous try | Why they changed the rule |
 | Copied links | Links whose page saw a copy, with the button or by hand | Whether the player sent it, or passed it on some other way |
-| Resulting games | Guests who opened a link before their first score of the day and then scored | About a friend who opens the link in one browser and plays in another |
-| Visible feedback | The time from **Submit rule** until the score is on the page, through any retry or reload | How long a score took if its page closed first. The number timed shows the gap. |
-| Fresh judgments | The one try each reading was made for, however many others share it | Whether another reading would agree |
-| Cap refusals | Submissions turned down for the budget or the network’s limit | How many visitors arrived after the money was gone. They get the demo and can’t submit. |
+| Resulting games | Guests who opened a link before their first submission of the day and then scored | Whether they were a friend. Opening your own link in a second browser looks the same. It misses a friend who plays in another browser, or who comes after midnight when the link has expired. |
+| Failed submissions | Submissions that came back without a score because the reading failed, even if a retry scored | How many readings failed. Several guests can wait for one reading, and they see a failure even if a cap stopped it. **Paid calls** counts the readings. |
+| Cap refusals | Submissions turned down for the budget or the network’s limit, and other guests who found the budget spent | How many rules they would have tried |
+| Tries | Whether the judge read the rule for that try, was already reading it or had read it before. A try that took a retry is counted apart. | Whether another reading would agree |
+| Time to feedback | The time from **Submit rule** until the score is on the page, through any reload. After a retry it includes how long the player took to press the button. | How long a score took if its page closed first. The number timed shows the gap. |
 | Cost | Every play call that day, including failed readings. Unconfirmed bills show the most they could cost. | What testing cost. It has its own allowance. |
-| Earlier scores | Browsers that remember a score from an earlier day, up to 30 days back | About anyone who cleared cookies or changed browser |
 
-After the reset, a day is one row of numbers. The [cleanup test](../src/server/cleanup.test.ts) plays a day with a shared rule, a report, a failed reading and a returning player, then reads every row left in every table. The rules, reasons, link and IDs are gone, apart from the verdict the player chose to report. The judge’s version is the only text left in the day’s row. Airtight [keeps no record of players](adr/0007-counts-without-players.md).
+After the cleanup, a day is one row of numbers. The [cleanup test](../src/server/cleanup.test.ts) plays a day with a shared rule, a report, a failed reading and a returning player, then reads every row left in every table. The rules, reasons, link and IDs are gone, apart from the verdict the player chose to report. The judge’s version is the only text left in the day’s row. Airtight [keeps no record of players](adr/0007-counts-without-players.md).
 
-[Two mistakes](../src/server/measurements.test.ts) came up while building this. Reading the counts during a cleanup crashed, because the day moved between two tables halfway through. Each summary now reads a single snapshot. A failure to note a returning player also hid a score that was already saved. Now a player’s reply never depends on a measurement.
+[Three mistakes](../src/server/measurements.test.ts) came up while building this. Reading the counts during a cleanup crashed, because the day moved between two tables halfway through. Each summary now reads a single snapshot. A count that couldn’t be saved hid a score that already was. Now the count is lost and the player still gets their reply. A review found the third. The server noted returning players after its last check for midnight, so a slow database could have let a finished result out late. It now settles that before it saves the score.
 
 ## Inspect the AI engineering
 

@@ -17,7 +17,7 @@ export function readLastPlayed(cookies: Cookies) {
   return z.iso.date().safeParse(cookies.get(lastPlayedCookie)?.value).data;
 }
 
-/** Keeps a cookie from the page's own scripts and from requests that other sites start. */
+/** Keeps a cookie from the page's own scripts, and from requests that other sites start unless someone follows a link here. */
 export function cookieSettings(request: NextRequest, maxAge: number) {
   return { httpOnly: true, sameSite: "lax", secure: request.nextUrl.protocol === "https:", maxAge } as const;
 }

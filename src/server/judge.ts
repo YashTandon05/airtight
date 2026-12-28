@@ -1,7 +1,8 @@
 import type { Puzzle } from "../game/puzzle.ts";
 import { MAX_CHARACTERS } from "../game/rule.ts";
 import { scoreAnswer, type Scored } from "../game/score.ts";
-import type { DailyGame, Refusal } from "./daily.ts";
+import { gameEnded, type DailyGame, type Refusal } from "./daily.ts";
+import { noteUnusedReading } from "./notes.ts";
 import { transaction, type Connection } from "./postgres.ts";
 import { CALL_ENDS_WITHIN_MS, dispatch, isSpent, type Outcome, type PaidRequest, type Provider, type Usage } from "./spending.ts";
 
@@ -104,7 +105,7 @@ export function paidJudge(
       if (reason === "too many calls") {
         return { error: "Your network has reached today's limit for scoring new rules. No try used. Come back for tomorrow's puzzle.", status: 429, reason };
       }
-      return unscored;
+      return reason === "game ended" ? gameEnded : unscored;
     },
   };
 }
@@ -161,9 +162,7 @@ function exposesAnotherCase({ cases }: Puzzle, score: Scored) {
 }
 
 /** Has the game's judge read a claimed rule and saves its ten verdicts, or says why there are none. */
-export async function readRule(
-  game: DailyGame, { submissionId, rule }: { submissionId: string; rule: string }, network: string,
-): Promise<Refusal | undefined> {
+export async function readRule(game: DailyGame, rule: string, network: string): Promise<Refusal | undefined> {
   const started = Date.now();
   let reading;
   try {
@@ -175,18 +174,15 @@ export async function readRule(
   const readingMs = Math.max(0, Date.now() - started);
   if ("error" in reading) return reading;
   const score = scoreAnswer(game.pack.cases, reading.answer);
-  const usable = score.status === "scored" && !exposesAnotherCase(game.pack, score);
-  await transaction(async (db) => {
-    // The first complete reading stands, even if another one finishes later.
-    const saved = usable && await db.query(
-      `insert into judgments (game_id, judge_version, rule, answer, reading_ms, read_for) values ($1, $2, $3, $4, $5, $6)
-       on conflict (game_id, judge_version, rule) do nothing returning 1`,
-      [game.id, game.judgeVersion, rule, reading.answer, readingMs, submissionId],
-    );
-    // It may still have been paid for, so the ledger's calls have to add up.
-    if (!saved || !saved.rows.length) {
-      await db.query("update daily_games set unused_readings = unused_readings + 1 where id = $1", [game.id]);
-    }
-  });
-  if (!usable) return unscored;
+  if (score.status === "rejected" || exposesAnotherCase(game.pack, score)) {
+    await noteUnusedReading(game.id);
+    return unscored;
+  }
+  // The first complete reading stands, even if another one finishes later.
+  const { rows } = await transaction((db) => db.query(
+    `insert into judgments (game_id, judge_version, rule, answer, reading_ms) values ($1, $2, $3, $4, $5)
+     on conflict (game_id, judge_version, rule) do nothing returning 1`,
+    [game.id, game.judgeVersion, rule, reading.answer, readingMs],
+  ));
+  if (!rows.length) await noteUnusedReading(game.id);
 }

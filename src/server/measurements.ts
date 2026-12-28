@@ -1,28 +1,41 @@
 import { z } from "zod";
-import type { Refusal } from "./daily.ts";
+import { shareChoice } from "../game/share.ts";
+import { currentGame } from "./daily.ts";
+import { isOutOfBudget } from "./judge.ts";
 import { transaction, type Connection } from "./postgres.ts";
 import { playCosts, type Cost } from "./spending.ts";
 
-/** What only the page can see. It never carries a rule or anything else a player wrote. */
-export const measurement = z.union([
-  z.strictObject({ copiedLink: z.uuidv4() }),
+/** What only the page can see. It has no room for a player's words or a link. */
+export const measurementRequest = z.union([
   z.strictObject({ submissionId: z.uuidv4().toLowerCase(), feedbackMs: z.int32().min(0) }),
+  z.strictObject({ gameId: z.uuidv4(), copied: shareChoice }),
+  z.strictObject({ gameId: z.uuidv4(), turnedAway: z.literal(true) }),
 ]);
-export type Measurement = z.infer<typeof measurement>;
+export type MeasurementRequest = z.infer<typeof measurementRequest>;
 
-/** Says whether this guest has the link or the scored submission that the measurement is about. */
-export function recordMeasurement(guest: string, measurement: Measurement) {
-  return transaction(async (db) => {
-    const { rows } = "copiedLink" in measurement
-      ? await db.query("update shared_results set copied = true where id = $1 and guest_id = $2 returning 1", [measurement.copiedLink, guest])
-      : await db.query(
-        // A reload can show the same score again. Only the first time counts.
-        `update scored_tries t set feedback_ms = coalesce(t.feedback_ms, $3)
-           from submissions s where s.id = t.submission_id and s.id = $1 and s.guest_id = $2 returning 1`,
-        [measurement.submissionId, guest, measurement.feedbackMs],
-      );
-    return rows.length > 0;
-  });
+/** Says whether this guest has the score, the link or the spent budget that their page reports. */
+export async function recordMeasurement(guest: string, request: MeasurementRequest) {
+  const record = async (sql: string, values: unknown[]) => (await transaction((db) => db.query(sql, values))).rows.length > 0;
+  if ("submissionId" in request) {
+    return record(
+      // A reload can show the same score again. Only the first time counts.
+      `update scored_tries t set feedback_ms = coalesce(t.feedback_ms, $3)
+         from submissions s where s.id = t.submission_id and s.id = $1 and s.guest_id = $2 returning 1`,
+      [request.submissionId, guest, request.feedbackMs],
+    );
+  }
+  const { gameId } = request;
+  if ("copied" in request) {
+    return record(
+      `update shared_results set copied = true
+        where game_id = $1 and guest_id = $2 and included_try is not distinct from $3 returning 1`,
+      [gameId, guest, request.copied === "scores" ? null : request.copied],
+    );
+  }
+  const game = await currentGame(gameId);
+  if ("error" in game || !await isOutOfBudget(game)) return false;
+  await transaction((db) => db.query("insert into turned_away (game_id, guest_id) values ($1, $2) on conflict do nothing", [gameId, guest]));
+  return true;
 }
 
 /** One day's counts, named after the columns of daily_totals. */
@@ -43,16 +56,19 @@ type Counts = {
   failed_submissions: number;
   budget_refusals: number;
   network_refusals: number;
+  /** Other guests whose page said the budget was spent before they had finished. */
+  turned_away: number;
   tries: number;
   revisions: number;
-  /** Tries whose judgment was read for them. */
+  /** Tries by how their score arrived. The rest reused a saved judgment. */
   fresh_tries: number;
-  /** Tries that waited for a reading another submission had started. The rest found a saved judgment. */
   waited_tries: number;
+  retried_tries: number;
   /** How long each score took to appear, shortest first. A try is missing if its page never said. */
   fresh_feedback_ms: number[];
   waited_feedback_ms: number[];
   reused_feedback_ms: number[];
+  retried_feedback_ms: number[];
   links: number;
   copied_links: number;
   arrivals: number;
@@ -69,35 +85,23 @@ export type MeasuredDay = Counts & {
   cost: Cost;
 };
 
-/** Notes why a submission came back without a score, or that a scored one came from a returning player. */
-export async function noteSubmission(submissionId: string, note: NonNullable<Refusal["reason"]> | "played before") {
-  const [sql, values] = note === "played before"
-    ? ["update scored_tries set played_before = true where submission_id = $1", [submissionId]]
-    : ["update submissions set refusals = array_append(refusals, $2) where id = $1 and $2 <> all(refusals)", [submissionId, note]];
-  // The reply is settled by now. A lost note must not keep it from the player.
-  await transaction((db) => db.query(sql, values)).catch(() => {});
-}
+const times = (kind: string) => `
+  coalesce(array_agg(feedback_ms order by feedback_ms) filter (where feedback_kind = '${kind}' and feedback_ms is not null), '{}')
+    as ${kind}_feedback_ms`;
 
-const feedback = (judgment: string) => `
-  coalesce(array_agg(feedback_ms order by feedback_ms) filter (where judgment = '${judgment}' and feedback_ms is not null), '{}')
-    as ${judgment}_feedback_ms`;
-
-// Counts the saved game whose ID is $1. Each measurement is defined here and nowhere else.
+// Counts the saved game whose ID is $1.
 const counts = `
   with tries as (
-    select s.guest_id, t.score, t.feedback_ms, t.played_before,
-           t.judgment_id <> lag(t.judgment_id) over (partition by s.guest_id order by t.id) as revised,
-           case when j.read_for = s.id then 'fresh' when t.waited then 'waited' else 'reused' end as judgment
-      from submissions s
-      join scored_tries t on t.submission_id = s.id
-      join judgments j on j.id = t.judgment_id
+    select s.guest_id, t.score, t.feedback_kind, t.feedback_ms, t.played_before,
+           t.judgment_id <> lag(t.judgment_id) over (partition by s.guest_id order by t.id) as revised
+      from submissions s join scored_tries t on t.submission_id = s.id
      where s.game_id = $1
   ), players as (
     select guest_id, count(*) as tries, min(score) as worst, max(score) as best,
            bool_or(revised) as revised, bool_or(played_before) as played_before
       from tries group by guest_id
   )
-  select g.day, g.rehearsal, g.judge_version, g.unused_readings, p.*, s.*, t.*, l.*, a.*, j.*
+  select g.day, g.rehearsal, g.judge_version, g.unused_readings, p.*, s.*, b.*, t.*, l.*, a.*, j.*
     from daily_games g
    cross join (
      select count(*) as players,
@@ -114,10 +118,14 @@ const counts = `
             count(*) filter (where 'too many calls' = any(refusals)) as network_refusals
        from submissions where game_id = $1) s
    cross join (
+     select count(*) as turned_away from turned_away
+      where game_id = $1 and guest_id not in (select guest_id from submissions where game_id = $1 and 'over budget' = any(refusals))) b
+   cross join (
      select count(*) as tries, count(*) filter (where revised) as revisions,
-            count(*) filter (where judgment = 'fresh') as fresh_tries,
-            count(*) filter (where judgment = 'waited') as waited_tries,
-            ${feedback("fresh")}, ${feedback("waited")}, ${feedback("reused")}
+            count(*) filter (where feedback_kind = 'fresh') as fresh_tries,
+            count(*) filter (where feedback_kind = 'waited') as waited_tries,
+            count(*) filter (where feedback_kind = 'retried') as retried_tries,
+            ${["fresh", "waited", "reused", "retried"].map(times).join(", ")}
        from tries) t
    cross join (select count(*) as links, count(*) filter (where copied) as copied_links from shared_results where game_id = $1) l
    cross join (

@@ -15,11 +15,11 @@ export async function clearExpiredGames(db: Connection) {
   for (const { id } of rows) {
     await saveTotals(db, id);
     await db.query("delete from scored_tries where submission_id in (select id from submissions where game_id = $1)", [id]);
-    await db.query("delete from judgments where game_id = $1", [id]);
     await db.query("delete from submissions where game_id = $1", [id]);
+    await db.query("delete from judgments where game_id = $1", [id]);
     await db.query("delete from surrenders where game_id = $1", [id]);
     await db.query("delete from pending_readings where game_id = $1", [id]);
-    await db.query("delete from daily_games where id = $1", [id]); // Also deletes shared_results.
+    await db.query("delete from daily_games where id = $1", [id]); // Also deletes shared_results, arrivals and turned_away.
   }
   await db.query("delete from daily_calls where day < $1", [cutoff]);
 }

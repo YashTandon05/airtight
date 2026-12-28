@@ -5,9 +5,9 @@ import { measurementSummary } from "./measurement-summary.ts";
 const quiet: MeasuredDay = {
   day: "2027-01-04", open: false, rehearsal: false, judge_version: "gpt-6.2-sol-v1",
   players: 0, returning_players: 0, players_with_a_miss: 0, players_who_revised: 0, finishes: 0, perfect_scores: 0,
-  submissions: 0, failed_submissions: 0, budget_refusals: 0, network_refusals: 0,
-  tries: 0, revisions: 0, fresh_tries: 0, waited_tries: 0,
-  fresh_feedback_ms: [], waited_feedback_ms: [], reused_feedback_ms: [],
+  submissions: 0, failed_submissions: 0, budget_refusals: 0, network_refusals: 0, turned_away: 0,
+  tries: 0, revisions: 0, fresh_tries: 0, waited_tries: 0, retried_tries: 0,
+  fresh_feedback_ms: [], waited_feedback_ms: [], reused_feedback_ms: [], retried_feedback_ms: [],
   links: 0, copied_links: 0, arrivals: 0, resulting_games: 0,
   judgments: 0, unused_readings: 0, timed_judgments: 0, reading_ms: 0,
   cost: { calls: 0, charged: 0, unconfirmed: 0, held: 0 },
@@ -15,8 +15,9 @@ const quiet: MeasuredDay = {
 const monday: MeasuredDay = {
   ...quiet,
   players: 5, players_with_a_miss: 4, players_who_revised: 3, finishes: 3, perfect_scores: 1,
-  submissions: 12, failed_submissions: 1, tries: 10, revisions: 4, fresh_tries: 7, waited_tries: 1,
-  fresh_feedback_ms: [5200, 6100, 6400, 6500, 6800, 7100, 9000], waited_feedback_ms: [3000], reused_feedback_ms: [90, 120],
+  submissions: 12, failed_submissions: 1, tries: 10, revisions: 4, fresh_tries: 6, waited_tries: 1, retried_tries: 1,
+  fresh_feedback_ms: [5200, 6100, 6500, 6800, 7100, 9000], waited_feedback_ms: [3000], reused_feedback_ms: [90, 120],
+  retried_feedback_ms: [95_000],
   links: 2, copied_links: 2, arrivals: 2, resulting_games: 1,
   judgments: 7, unused_readings: 1,
   cost: { calls: 8, charged: 61_600, unconfirmed: 1, held: 33_000 },
@@ -24,7 +25,7 @@ const monday: MeasuredDay = {
 const tuesday: MeasuredDay = {
   ...quiet, day: "2027-01-05",
   players: 3, returning_players: 2, players_with_a_miss: 3, players_who_revised: 2, finishes: 2, perfect_scores: 1,
-  submissions: 7, budget_refusals: 1, tries: 6, revisions: 2, fresh_tries: 4,
+  submissions: 7, budget_refusals: 1, turned_away: 3, tries: 6, revisions: 2, fresh_tries: 4,
   fresh_feedback_ms: [5000, 5900, 6600], reused_feedback_ms: [70, 200],
   links: 1, arrivals: 1, resulting_games: 1,
   judgments: 4,
@@ -40,12 +41,14 @@ Real players from 2027-01-04 to 2027-01-05 (2 days), judged by gpt-6.2-sol-v1
   Shared results     3 links created, 2 copied
   Resulting games    2, from 3 guests who opened a link before playing
   Submissions        19, of which 16 scored
-  Failed readings    met by 1 submission. A retry may have scored.
+  Failed submissions 1. A retry may have scored.
   Cap refusals       1 submission for the budget, 0 for the network limit
-  Tries              16. 11 had a fresh judgment, 1 waited for one being read and 4 reused one.
-  Visible feedback   fresh    p50 6400 ms, p95 9000 ms (10 of 11 timed)
+                     3 other guests found the budget spent
+  Tries              16. 10 had a fresh judgment, 1 waited for one being read, 4 reused one and 1 took a retry.
+  Time to feedback   fresh    p50 6500 ms, p95 9000 ms (9 of 10 timed)
                      waited   p50 3000 ms, p95 3000 ms (1 of 1 timed)
                      reused   p50 90 ms, p95 200 ms (4 of 4 timed)
+                     retried  p50 95000 ms, p95 95000 ms (1 of 1 timed)
   Paid calls         12, for 11 judgments and 1 reading that gave none
   Cost               $0.096800 settled and up to $0.033000 for 1 unconfirmed call
   Per finished game  $0.019360 to $0.025960`);
@@ -85,18 +88,18 @@ test("a day without a finish has no cost per game, and nothing is timed until a 
   const cost = { calls: 1, charged: 8800, unconfirmed: 0, held: 0 };
   expect(rows({ players: 1, submissions: 1, tries: 1, fresh_tries: 1, judgments: 1, cost })).toMatchObject({
     "Revisions": "0, by 0 of the 0 players with a miss",
-    "Tries": "1. 1 had a fresh judgment, 0 waited for one being read and 0 reused one.",
-    "Visible feedback": "fresh    0 of 1 timed",
+    "Tries": "1. 1 had a fresh judgment, 0 waited for one being read, 0 reused one and 0 took a retry.",
+    "Time to feedback": "fresh    0 of 1 timed",
     "Cost": "$0.008800 settled",
     "Per finished game": "unknown until someone finishes",
   });
   expect(rows({ submissions: 2, budget_refusals: 2 })).toMatchObject({
     "Submissions": "2, of which 0 scored", "Cap refusals": "2 submissions for the budget, 0 for the network limit",
-    "Visible feedback": "no score to time", "Paid calls": "0, for 0 judgments and 0 readings that gave none",
+    "Time to feedback": "no score to time", "Paid calls": "0, for 0 judgments and 0 readings that gave none",
   });
-  expect(measurementSummary({ days: [quiet], unmeasured: [] })).toBe(
-    "Real players on 2027-01-04, judged by gpt-6.2-sol-v1\n  Nobody submitted a rule.",
-  );
+  const nobody = (day: Partial<MeasuredDay>) => measurementSummary({ days: [{ ...quiet, ...day }], unmeasured: [] }).split("\n").slice(1);
+  expect(nobody({})).toEqual(["  Nobody submitted a rule."]);
+  expect(nobody({ turned_away: 1 })).toEqual(["  Nobody submitted a rule. 1 guest found the budget spent."]);
 });
 
 test("the ledger's calls have to match what the game recorded, and fixed readings have none", () => {

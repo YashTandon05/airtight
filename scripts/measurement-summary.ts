@@ -22,12 +22,16 @@ function describe(days: MeasuredDay[]) {
 
   const dates = days.length === 1 ? `on ${day}` : `from ${day} to ${days.at(-1)!.day} (${days.length} days)`;
   const heading = `${rehearsal ? "Rehearsal" : "Real players"} ${dates}, judged by ${judge_version}${open ? ". The counts can still change." : ""}`;
-  if (!total("submissions")) return `${heading}\n  Nobody submitted a rule.`;
+  const turnedAway = total("turned_away");
+  if (!total("submissions")) {
+    return `${heading}\n  Nobody submitted a rule.${turnedAway ? ` ${plural(turnedAway, "guest")} found the budget spent.` : ""}`;
+  }
 
   const [players, finishes, tries] = [total("players"), total("finishes"), total("tries")];
-  const [fresh, waited] = [total("fresh_tries"), total("waited_tries")];
-  const reused = tries - fresh - waited;
-  const feedback = ([["fresh", fresh], ["waited", waited], ["reused", reused]] as const).filter(([, tries]) => tries)
+  const [fresh, waited, retried] = [total("fresh_tries"), total("waited_tries"), total("retried_tries")];
+  const reused = tries - fresh - waited - retried;
+  const feedback = ([["fresh", fresh], ["waited", waited], ["reused", reused], ["retried", retried]] as const)
+    .filter(([, tries]) => tries)
     .map(([kind, tries]) => {
       const times = days.flatMap((day) => day[`${kind}_feedback_ms`]);
       const timed = `${times.length} of ${tries} timed`;
@@ -52,10 +56,14 @@ function describe(days: MeasuredDay[]) {
     ["Shared results", `${plural(total("links"), "link")} created, ${total("copied_links")} copied`],
     ["Resulting games", `${total("resulting_games")}, from ${plural(total("arrivals"), "guest")} who opened a link before playing`],
     ["Submissions", `${total("submissions")}, of which ${tries} scored`],
-    ["Failed readings", `met by ${plural(total("failed_submissions"), "submission")}. A retry may have scored.`],
-    ["Cap refusals", `${plural(total("budget_refusals"), "submission")} for the budget, ${total("network_refusals")} for the network limit`],
-    ["Tries", `${tries}. ${fresh} had a fresh judgment, ${waited} waited for one being read and ${reused} reused one.`],
-    ["Visible feedback", ...(feedback.length ? feedback : ["no score to time"])],
+    ["Failed submissions", `${total("failed_submissions")}. A retry may have scored.`],
+    [
+      "Cap refusals",
+      `${plural(total("budget_refusals"), "submission")} for the budget, ${total("network_refusals")} for the network limit`,
+      `${plural(turnedAway, "other guest")} found the budget spent`,
+    ],
+    ["Tries", `${tries}. ${fresh} had a fresh judgment, ${waited} waited for one being read, ${reused} reused one and ${retried} took a retry.`],
+    ["Time to feedback", ...(feedback.length ? feedback : ["no score to time"])],
     ...paid,
   ];
   return [heading, ...rows.flatMap(([label, ...lines]) => lines.map((line, i) => `  ${(i ? "" : label).padEnd(18)} ${line}`))].join("\n");

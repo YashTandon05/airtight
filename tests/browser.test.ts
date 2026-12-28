@@ -9,6 +9,7 @@ import { transaction } from "../src/server/postgres.ts";
 import { budgetLeft } from "../src/server/spending.ts";
 import "./database.ts";
 import { holdQueries } from "./hold-queries.ts";
+import { leaveInPlay } from "./simulated-judge.ts";
 import { startSite } from "./site.ts";
 
 // Plays the production build in the copy of Chrome you already have. These tests cover
@@ -53,7 +54,7 @@ async function submit(page: Page, rule: string) {
 /** The page says when a score appeared without making anyone wait, so its last message can take a moment. */
 const timed = (tries: number) => vi.waitFor(async () => {
   const { days: [today] } = await measurements();
-  const times = [today.fresh_feedback_ms, today.waited_feedback_ms, today.reused_feedback_ms];
+  const times = [today.fresh_feedback_ms, today.waited_feedback_ms, today.reused_feedback_ms, today.retried_feedback_ms];
   expect(times.flat()).toHaveLength(tries);
   return today;
 }, { timeout: 5000 });
@@ -170,11 +171,13 @@ Rehearsal on ${pacificDay()}, judged by gpt-6.2-sol-v1. The counts can still cha
   Shared results     1 link created, 1 copied
   Resulting games    1, from 1 guest who opened a link before playing
   Submissions        5, of which 4 scored
-  Failed readings    met by 1 submission. A retry may have scored.
+  Failed submissions 1. A retry may have scored.
   Cap refusals       0 submissions for the budget, 1 for the network limit
-  Tries              4. 3 had a fresh judgment, 0 waited for one being read and 1 reused one.
-  Visible feedback   fresh    p50 N ms, p95 N ms (3 of 3 timed)
+                     0 other guests found the budget spent
+  Tries              4. 2 had a fresh judgment, 0 waited for one being read, 1 reused one and 1 took a retry.
+  Time to feedback   fresh    p50 N ms, p95 N ms (2 of 2 timed)
                      reused   p50 N ms, p95 N ms (1 of 1 timed)
+                     retried  p50 N ms, p95 N ms (1 of 1 timed)
   Paid calls         4, for 3 judgments and 1 reading that gave none
   Cost               $0.035200 settled
   Per finished game  $0.017600
@@ -183,6 +186,24 @@ Rehearsal on ${pacificDay()}, judged by gpt-6.2-sol-v1. The counts can still cha
   await expect.poll(() => live.wasLogged("/api/measurements")).toBe(true);
   const linkId = new URL(copied).hash.replace("#result=", "");
   expect([seven, nine, refused, practice.winning.rule, linkId].some(live.wasLogged)).toBe(false);
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("everyone who finds the budget spent is counted once, even if they never get to submit a rule", async () => {
+  const live = await startLiveSite();
+  const alex = await visit(undefined, live.origin);
+  await submit(alex, seven);
+  await see(alex, "2 tries left");
+  await leaveInPlay(1000); // A tenth of a cent.
+  const turnedAway = (guests: number) => vi.waitFor(async () => {
+    expect((await measurements()).days).toMatchObject([{ submissions: 1, turned_away: guests }]);
+  }, { timeout: 5000 });
+  const bea = await visit(undefined, live.origin);
+  await bea.getByText("You can still explore today’s puzzle in the demo.").waitFor();
+  expect(await editor(bea).count()).toBe(0);
+  await turnedAway(1);
+  for (const page of [bea, alex]) await page.reload({ waitUntil: "networkidle" });
+  await alex.getByText("Your scores and tries are safe.").waitFor();
+  await turnedAway(2);
 });
 
 test("canceling keeps the draft and both tries", async () => {
@@ -233,6 +254,26 @@ test("another tab's score doesn't stop the clock of a submission that is still w
   expect(reported[1].feedbackMs).toBeGreaterThan(MINUTE);
 });
 
+test("a computer clock set back during a reading leaves that score untimed, not instant", async () => {
+  const page = await visit();
+  await page.clock.install();
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route("**/api/tries", async (route) => {
+    await promise;
+    await route.continue();
+  }, { times: 1 });
+  const measured = () => page.waitForResponse("**/api/measurements", { timeout: 10_000 });
+  const first = measured();
+  await submit(page, seven);
+  await page.clock.setSystemTime(new Date(Date.now() - MINUTE));
+  resolve();
+  await see(page, "2 tries left");
+  expect((await first).status()).toBe(400);
+  const second = measured();
+  await submit(page, eight);
+  expect((await second).status()).toBe(204);
+});
+
 async function finishWithTie() {
   const page = await visit();
   await submit(page, seven);
@@ -268,24 +309,22 @@ test("sharing starts with scores alone and offers only the two best tries", asyn
 test("a link counts as copied once someone copies it, with the button or by hand", async () => {
   const alex = await finishWithTie();
   await alex.context().grantPermissions(["clipboard-write"], { origin: site.origin });
-  const recorded: string[] = [];
+  const recorded: unknown[] = [];
   alex.on("response", (response) => {
     if (!response.url().endsWith("/api/measurements") || response.status() !== 204) return;
-    const { copiedLink } = response.request().postDataJSON();
-    if (copiedLink) recorded.push(copiedLink);
+    const measurement = response.request().postDataJSON();
+    if ("copied" in measurement) recorded.push(measurement);
   });
-  const createLink = async () => {
-    await press(alex, "Create link");
-    return new URL(await link(alex).inputValue()).hash.replace("#result=", "");
-  };
-  const scores = await createLink();
+  // The page says which kind of link it was. The link itself stays out of the measurement.
+  const [scores, withRule] = ["scores", 2].map((copied) => ({ gameId: expect.any(String), copied }));
+  await press(alex, "Create link");
   await press(alex, "Copy link");
   await see(alex, "Link copied.");
   await expect.poll(() => recorded).toEqual([scores]);
 
   await alex.evaluate(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("Blocked"))));
   await choice(alex).selectOption({ label: "Include rule from try 2" });
-  const withRule = await createLink();
+  await press(alex, "Create link");
   await press(alex, "Copy link");
   await see(alex, "Select and copy the link above.");
   await alex.waitForLoadState("networkidle");
@@ -479,7 +518,9 @@ test("restoring a suspended result checks the friend's finish again", async () =
 /** Every request that asks the server to do something, from now on. Measurements only tell it something. */
 function requests(page: Page) {
   const sent: unknown[] = [];
-  page.on("request", (request) => void (request.url().endsWith("/api/tries") && sent.push(request.postDataJSON())));
+  page.on("request", (request) => {
+    if (request.method() === "POST" && !request.url().endsWith("/api/measurements")) sent.push(request.postDataJSON());
+  });
   return sent;
 }
 

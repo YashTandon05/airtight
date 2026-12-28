@@ -7,7 +7,7 @@ import { checkRule, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
 import type { PlayRequest } from "../src/server/game.ts";
 import { Reporting, type OwnTry } from "./disagree.tsx";
 import { Feedback } from "./feedback.tsx";
-import { startClock, stopClock } from "./measure.ts";
+import { startClock, stopClock, turnedAway } from "./measure.ts";
 import { Result } from "./result.tsx";
 import { sendPlayRequest } from "./send-play-request.ts";
 import { FriendResult, Share } from "./share.tsx";
@@ -78,6 +78,11 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   // A late score replaces the whole game, so it's always one the page didn't show before.
   const scoresShown = lateScore === undefined ? history.length : Infinity;
   useEffect(() => void stopClock(scoresShown), [scoresShown]);
+
+  const stopped = outOfBudget && !finish;
+  useEffect(() => {
+    if (stopped) turnedAway(gameId);
+  }, [stopped, gameId]);
 
   useEffect(() => {
     if (finish && !progress.finish) {
