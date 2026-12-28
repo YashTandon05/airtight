@@ -55,7 +55,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("the hosted check plays with two guest
   expect(await budgetLeft("play")).toBe(15_000_000);
 
   const { code, stdout, stderr } = await checkPilot(live.origin, "--paid");
-  // The simulated judge gives any new rule 7/10. Nothing in front of this site replaces the addresses that visitors make up, as Vercel would.
+  // Any new rule scores 7/10 with the simulated judge. Nothing in front of this site replaces the addresses that visitors make up, as Vercel would.
   expect(stderr).toBe([
     "Rules that should all score 5 scored 7, 7, 7 and 7, 7, so the judge misread a case.",
     "The host trusts a network address that a visitor makes up, so the daily limit stops nobody.\n",

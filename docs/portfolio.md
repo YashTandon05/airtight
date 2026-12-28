@@ -241,7 +241,7 @@ Preparing for Vercel turned up three faults that local play had hidden:
 | --- | --- | --- |
 | Vercel’s logs | Each request’s address and whatever the server prints. In the rehearsals, neither held anything private. | Search them after the check on Vercel |
 | Vercel’s traces | [Every request, by default](https://vercel.com/docs/tracing/configure-tracing#default-tracing-for-new-next.js-projects). The traces recorded in the rehearsals held nothing private. | Search them too |
-| Neon’s logs | No statements. Errors leave out the values that caused them. We read these settings on 2026-12-28. | Nothing |
+| Neon’s logs | No statements (`log_statement` is `none`). Errors leave out the values that caused them (`log_error_verbosity` is `terse`). We read both settings on 2026-12-28. | Nothing |
 | OpenAI | We ask it not to store requests. Its abuse logs [can still hold them for 30 days](first-build.md#before-the-first-submission). | Nothing |
 | Error reports | Nothing, because Airtight doesn’t send any | Nothing |
 
