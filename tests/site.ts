@@ -4,19 +4,29 @@ import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { inject } from "vitest";
 
-/** Serves only the files `next build` picked for a host, with one puzzle and an empty database. */
-export async function startSite(puzzleFile: string, captureDiagnostics?: (text: string) => void, simulatedPlayDb?: string) {
+type Site = {
+  /** Plays this puzzle from an empty database of its own. */
+  puzzleFile?: string;
+  /** Uses this database instead, puzzle and all, with OpenAI's replies simulated. */
+  liveDatabase?: string;
+  captureDiagnostics?: (text: string) => void;
+};
+
+/** Serves only the files `next build` picked for a host. */
+export async function startSite({ puzzleFile, liveDatabase, captureDiagnostics }: Site) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   // Only what Node needs to run, so a provider key can't be in use.
   const { PATH, SystemRoot } = process.env;
   const preload = captureDiagnostics ? ["--require", resolve("tests/record-traces.cjs")] : [];
-  if (simulatedPlayDb) preload.push("--require", resolve("tests/simulate-openai.cjs"));
+  if (liveDatabase) preload.push("--require", resolve("tests/simulate-openai.cjs"));
   const server = spawn(process.execPath, [...preload, "server.js"], {
     cwd: inject("site"),
     env: {
-      PATH, SystemRoot, NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: String(port), AIRTIGHT_PUZZLE_FILE: resolve(puzzleFile),
-      DATABASE_URL: simulatedPlayDb ?? "", OPENAI_API_KEY: simulatedPlayDb ? "practice-server-key" : "", AIRTIGHT_PGDATA: "memory://",
+      PATH, SystemRoot, NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: String(port),
+      ...(liveDatabase
+        ? { DATABASE_URL: liveDatabase, OPENAI_API_KEY: "practice-server-key" }
+        : { AIRTIGHT_PUZZLE_FILE: resolve(puzzleFile!), AIRTIGHT_PGDATA: "memory://" }),
     },
     stdio: captureDiagnostics ? ["ignore", "pipe", "pipe"] : "ignore",
   });

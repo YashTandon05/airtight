@@ -2,8 +2,9 @@ import { execFileSync } from "node:child_process";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
+import { puzzleSchema } from "../src/game/puzzle.ts";
 import { pacificDay } from "../src/server/daily.ts";
-import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
+import { PRACTICE_PUZZLE, savePuzzle } from "../src/server/load-puzzle.ts";
 import { measurements } from "../src/server/measurements.ts";
 import { transaction } from "../src/server/postgres.ts";
 import { budgetLeft } from "../src/server/spending.ts";
@@ -24,7 +25,7 @@ let chrome: Browser;
 let site: Awaited<ReturnType<typeof startSite>>;
 beforeAll(async () => {
   chrome = await chromium.launch({ channel: "chrome", timeout: 60_000 }); // Its first start on a fresh CI machine took up to 13 seconds.
-  site = await startSite(PRACTICE_PUZZLE);
+  site = await startSite({ puzzleFile: PRACTICE_PUZZLE });
 }, 90_000);
 afterEach(async () => {
   // Release every guest's tabs while the site is still running, including tabs with a simulated clock.
@@ -87,17 +88,28 @@ test("a score whose reply got lost comes back without spending another try, time
   expect(recorded.request().postDataJSON().feedbackMs).toBeGreaterThan(MINUTE);
 });
 
-/** Opens today's puzzle for the first time, with OpenAI's replies simulated and everything else as in live play. */
-async function startLiveSite() {
+const savePractice = () => transaction((db) => savePuzzle(db, puzzleSchema.parse(practice)));
+
+/** Starts what a host would run, on a day nobody has opened yet. Only OpenAI's replies are simulated. */
+async function startLiveSite({ puzzleSaved = true } = {}) {
   await transaction(async (db) => {
-    await db.query("truncate daily_games, ledger, paid_calls, daily_calls cascade");
+    await db.query("truncate puzzles, daily_games, ledger, paid_calls, daily_calls cascade");
     await db.query("insert into ledger default values");
   });
+  if (puzzleSaved) await savePractice();
   let diagnostics = "";
-  const { origin, stop } = await startSite(PRACTICE_PUZZLE, (text) => { diagnostics += text; }, process.env.DATABASE_URL);
+  const { origin, stop } = await startSite({ liveDatabase: process.env.DATABASE_URL, captureDiagnostics: (text) => { diagnostics += text; } });
   onTestFinished(stop);
   return { origin, wasLogged: (text: string) => diagnostics.includes(text) };
 }
+
+test.runIf(process.env.TEST_DATABASE_URL)("a host without a saved puzzle says which command saves one, then opens the day with it", async () => {
+  const live = await startLiveSite({ puzzleSaved: false });
+  expect((await fetch(live.origin)).status).toBe(500);
+  await expect.poll(() => live.wasLogged("npm run save:puzzle")).toBe(true);
+  await savePractice();
+  await see(await visit(undefined, live.origin), practice.title);
+});
 
 test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers the score without another submission", async () => {
   const live = await startLiveSite();

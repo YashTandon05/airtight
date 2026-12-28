@@ -11,8 +11,8 @@ import { startSite } from "./site.ts";
 // labels and never raw text, so a failure can't print private wording.
 const files = [PRACTICE_PUZZLE, PRIVATE_PUZZLE].filter((file) => existsSync(file));
 
-test("the files for a host include nothing private", () => {
-  expect(existsSync(".next/standalone/private")).toBe(false);
+test("the files for a host include nothing private and no puzzle, not even the public one", () => {
+  expect(["private", "puzzles"].filter((folder) => existsSync(join(".next/standalone", folder)))).toEqual([]);
 });
 
 describe.concurrent.each(files)("the production build serving %s", (file) => {
@@ -25,7 +25,7 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
 
   beforeAll(async () => {
     const capture = (text: string) => { diagnostics += text; };
-    ({ origin, stop } = await startSite(file, file === PRACTICE_PUZZLE ? capture : undefined));
+    ({ origin, stop } = await startSite({ puzzleFile: file, captureDiagnostics: file === PRACTICE_PUZZLE ? capture : undefined }));
     page = await (await fetch(origin)).text();
   }, 30_000);
   afterAll(() => stop?.());
