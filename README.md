@@ -138,7 +138,7 @@ On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily
 - `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
 - `npm run typecheck` checks TypeScript.
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings, spending and measurements.
-- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play](#live-judging) and [measurement](#measure-play) rehearsals.
+- `npm run test:build` builds the site and runs it from only the files a host would get. It checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play](#live-judging) and [measurement](#measure-play) rehearsals.
 
 PGlite handles one transaction at a time, so the last two test concurrent requests on PostgreSQL. They start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
 

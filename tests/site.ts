@@ -1,18 +1,20 @@
 import { spawn } from "node:child_process";
 import { createServer, type AddressInfo } from "node:net";
+import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 
-/** Serves the output of `next build` with one puzzle and an empty database. */
+/** Serves only the files `next build` picked for a host, with one puzzle and an empty database. */
 export async function startSite(puzzleFile: string, captureDiagnostics?: (text: string) => void, simulatedPlayDb?: string) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   // Only what Node needs to run, so a provider key can't be in use.
   const { PATH, SystemRoot } = process.env;
-  const preload = captureDiagnostics ? ["--require", "./tests/record-traces.cjs"] : [];
-  if (simulatedPlayDb) preload.push("--require", "./tests/simulate-openai.cjs");
-  const server = spawn(process.execPath, [...preload, "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
+  const preload = captureDiagnostics ? ["--require", resolve("tests/record-traces.cjs")] : [];
+  if (simulatedPlayDb) preload.push("--require", resolve("tests/simulate-openai.cjs"));
+  const server = spawn(process.execPath, [...preload, "server.js"], {
+    cwd: ".next/standalone",
     env: {
-      PATH, SystemRoot, NODE_ENV: "production", AIRTIGHT_PUZZLE_FILE: puzzleFile,
+      PATH, SystemRoot, NODE_ENV: "production", HOSTNAME: "127.0.0.1", PORT: String(port), AIRTIGHT_PUZZLE_FILE: resolve(puzzleFile),
       DATABASE_URL: simulatedPlayDb ?? "", OPENAI_API_KEY: simulatedPlayDb ? "practice-server-key" : "", AIRTIGHT_PGDATA: "memory://",
     },
     stdio: captureDiagnostics ? ["ignore", "pipe", "pipe"] : "ignore",

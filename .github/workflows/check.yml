@@ -23,6 +23,7 @@ jobs:
           node-version: 24
           cache: npm
       - run: npm ci
+      - run: mkdir private && echo "Made up" > private/notes.md # Stands in for the real folder, which a build has to leave out.
       - run: npm run check
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres

@@ -11,6 +11,10 @@ import { startSite } from "./site.ts";
 // labels and never raw text, so a failure can't print private wording.
 const files = [PRACTICE_PUZZLE, PRIVATE_PUZZLE].filter((file) => existsSync(file));
 
+test("the files for a host include nothing private", () => {
+  expect(existsSync(".next/standalone/private")).toBe(false);
+});
+
 describe.concurrent.each(files)("the production build serving %s", (file) => {
   const puzzle = puzzleSchema.parse(JSON.parse(readFileSync(file, "utf8")));
 
