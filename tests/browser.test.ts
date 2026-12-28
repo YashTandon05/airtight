@@ -2,14 +2,15 @@ import { execFileSync } from "node:child_process";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
-import { puzzleSchema } from "../src/game/puzzle.ts";
+import { choice, editor, link, press, see, submit } from "../scripts/player.ts";
 import { pacificDay } from "../src/server/daily.ts";
-import { PRACTICE_PUZZLE, savePuzzle } from "../src/server/load-puzzle.ts";
+import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
 import { measurements } from "../src/server/measurements.ts";
 import { transaction } from "../src/server/postgres.ts";
 import { budgetLeft } from "../src/server/spending.ts";
 import "./database.ts";
 import { holdQueries } from "./hold-queries.ts";
+import { savePractice, startLiveSite } from "./live-site.ts";
 import { leaveInPlay } from "./simulated-judge.ts";
 import { startSite } from "./site.ts";
 
@@ -41,15 +42,6 @@ async function visit(guest?: BrowserContext, url = site.origin) {
   const page = await (guest ?? await chrome.newContext()).newPage();
   await page.goto(url, { waitUntil: "networkidle" }); // By then React answers clicks and typing.
   return page;
-}
-
-const editor = (page: Page) => page.getByRole("textbox", { name: "Your rule" });
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
-const see = (page: Page, text: string) => page.getByText(text, { exact: true }).waitFor();
-
-async function submit(page: Page, rule: string) {
-  await editor(page).fill(rule);
-  await press(page, "Submit rule");
 }
 
 /** The page says when a score appeared without making anyone wait, so its last message can take a moment. */
@@ -87,21 +79,6 @@ test("a score whose reply got lost comes back without spending another try, time
   expect(recorded.request().postDataJSON()).toEqual({ submissionId: sent[0], feedbackMs: expect.any(Number) });
   expect(recorded.request().postDataJSON().feedbackMs).toBeGreaterThan(MINUTE);
 });
-
-const savePractice = () => transaction((db) => savePuzzle(db, puzzleSchema.parse(practice)));
-
-/** Starts what a host would run, on a day nobody has opened yet. Only OpenAI's replies are simulated. */
-async function startLiveSite({ puzzleSaved = true } = {}) {
-  await transaction(async (db) => {
-    await db.query("truncate puzzles, daily_games, ledger, paid_calls, daily_calls cascade");
-    await db.query("insert into ledger default values");
-  });
-  if (puzzleSaved) await savePractice();
-  let diagnostics = "";
-  const { origin, stop } = await startSite({ liveDatabase: process.env.DATABASE_URL, captureDiagnostics: (text) => { diagnostics += text; } });
-  onTestFinished(stop);
-  return { origin, wasLogged: (text: string) => diagnostics.includes(text) };
-}
 
 test.runIf(process.env.TEST_DATABASE_URL)("a host without a saved puzzle says which command saves one, then opens the day with it", async () => {
   const live = await startLiveSite({ puzzleSaved: false });
@@ -296,9 +273,6 @@ async function finishWithTie() {
   await see(page, "Best score 9/10");
   return page;
 }
-
-const choice = (page: Page) => page.getByRole("combobox", { name: "What to share" });
-const link = (page: Page) => page.getByRole("textbox", { name: "Result link" });
 
 test("sharing starts with scores alone and offers only the two best tries", async () => {
   const alex = await finishWithTie();
