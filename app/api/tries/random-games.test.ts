@@ -3,9 +3,11 @@ import { setTimeout as sleep } from "node:timers/promises";
 import { afterEach, expect, test, vi } from "vitest";
 import practice from "../../../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../../../src/server/game.ts";
+import { measurements } from "../../../src/server/measurements.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
 import { pick, submit } from "../../../tests/play.ts";
-import { leaveInPlay, openPaidGame, simulateJudge, usage, verdictsFor } from "../../../tests/simulated-judge.ts";
+import { leaveInPlay, openPaidGame, simulateJudge, usage } from "../../../tests/simulated-judge.ts";
+import { verdictsFor } from "../../../tests/sol-response.ts";
 
 // Other tests replay a sequence somebody thought of. This one plays random ones to find the rest.
 // If a check fails, that's a real bug, even if the next run passes. Every run plays different games.
@@ -73,7 +75,7 @@ test("while the money runs out, a shown 10/10 rule never scores and a closed gam
     // When every reading has ended, the page, the demo and the judge agree on whether play is over.
     const { outOfBudget } = await openGame();
     expect((await pick(gameId, { perfect: true })).status).toBe(outOfBudget ? 200 : 409);
-    if (outOfBudget) expect((await submit(gameId, "Be kind.")).status).toBe(503);
+    if (outOfBudget) expect((await tryRule("Be kind.")).status).toBe(503);
 
     // A reading that timed out holds its money for 75 seconds, which keeps the game open. Let them pass and spend
     // the rest, so that every round ends with someone copying the rule, however fast or slow the machine is.
@@ -91,6 +93,15 @@ test("while the money runs out, a shown 10/10 rule never scores and a closed gam
     expect(pages.filter(({ closed, began }) => began >= closedAt && !closed)).toEqual([]);
     expect(demos.filter(({ shown, began }) => began >= closedAt && !shown)).toEqual([]);
     expect(tries.filter(({ history }) => history.length > 3)).toEqual([]);
-    expect(await budgetLeft("play")).toBeGreaterThanOrEqual(0);
+    const left = await budgetLeft("play");
+    expect(left).toBeGreaterThanOrEqual(0);
+
+    // Whatever collided or failed, the counts match the replies, the provider and the ledger.
+    const { days: [day] } = await measurements();
+    const replies = (status: number) => tries.filter((reply) => reply.status === status).length;
+    expect({ scored: day.tries, unscored: day.failed_submissions + day.budget_refusals }).toEqual({ scored: replies(200), unscored: replies(503) });
+    expect(day.judgments + day.unused_readings).toBe(judge.sent.length);
+    expect(day.fresh_tries).toBeLessThanOrEqual(day.judgments);
+    expect(day.cost.charged + day.cost.held).toBe(15_000_000 - left);
   }
 });

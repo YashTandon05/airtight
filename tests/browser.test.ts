@@ -1,7 +1,10 @@
+import { execFileSync } from "node:child_process";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright-core";
-import { afterAll, afterEach, beforeAll, expect, test, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
+import { pacificDay } from "../src/server/daily.ts";
 import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
+import { measurements } from "../src/server/measurements.ts";
 import { transaction } from "../src/server/postgres.ts";
 import { budgetLeft } from "../src/server/spending.ts";
 import "./database.ts";
@@ -47,8 +50,18 @@ async function submit(page: Page, rule: string) {
   await press(page, "Submit rule");
 }
 
-test("a score whose reply got lost comes back without spending another try", async () => {
+/** The page says when a score appeared without making anyone wait, so its last message can take a moment. */
+const timed = (tries: number) => vi.waitFor(async () => {
+  const { days: [today] } = await measurements();
+  const times = [today.fresh_feedback_ms, today.waited_feedback_ms, today.reused_feedback_ms];
+  expect(times.flat()).toHaveLength(tries);
+  return today;
+}, { timeout: 5000 });
+const MINUTE = 60_000;
+
+test("a score whose reply got lost comes back without spending another try, timed from the first press", async () => {
   const page = await visit();
+  await page.clock.install();
   const sent: string[] = [];
   await page.route("**/api/tries", async (route) => {
     sent.push(route.request().postDataJSON().submissionId);
@@ -59,27 +72,44 @@ test("a score whose reply got lost comes back without spending another try", asy
     if (sent.length === 2) return route.fulfill({ status: 429, json: { error: "Too many requests." } });
     return route.continue();
   });
+  const timing = page.waitForResponse("**/api/measurements", { timeout: 10_000 });
   await submit(page, seven);
   await press(page, "Retry submission");
   await see(page, "Too many requests.");
+  await page.clock.fastForward(MINUTE);
   await press(page, "Retry submission");
   await see(page, "2 tries left");
   expect(sent).toEqual([sent[0], sent[0], sent[0]]);
+  const recorded = await timing;
+  expect(recorded.status()).toBe(204);
+  expect(recorded.request().postDataJSON()).toEqual({ submissionId: sent[0], feedbackMs: expect.any(Number) });
+  expect(recorded.request().postDataJSON().feedbackMs).toBeGreaterThan(MINUTE);
 });
 
-test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers the score without another submission", async ({ onTestFinished }) => {
-  await transaction((db) => db.query("insert into ledger default values"));
+/** Opens today's puzzle for the first time, with OpenAI's replies simulated and everything else as in live play. */
+async function startLiveSite() {
+  await transaction(async (db) => {
+    await db.query("truncate daily_games, ledger, paid_calls, daily_calls cascade");
+    await db.query("insert into ledger default values");
+  });
   let diagnostics = "";
-  const live = await startSite(PRACTICE_PUZZLE, (text) => { diagnostics += text; }, process.env.DATABASE_URL);
-  onTestFinished(live.stop);
+  const { origin, stop } = await startSite(PRACTICE_PUZZLE, (text) => { diagnostics += text; }, process.env.DATABASE_URL);
+  onTestFinished(stop);
+  return { origin, wasLogged: (text: string) => diagnostics.includes(text) };
+}
+
+test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers the score without another submission", async () => {
+  const live = await startLiveSite();
   const page = await visit(undefined, live.origin);
   const rule = "Take a single umbrella and never give it away or sell it.";
   expect(await page.getByText(/OpenAI reads your rule/).isVisible()).toBe(true);
   expect((await page.content()).includes("practice-server-key")).toBe(false);
   const sent = requests(page);
+  await page.clock.install();
   const gate = await holdQueries("lock table paid_calls in share mode");
   await submit(page, rule);
   await gate.waitFor(1); // The server accepted the submission and is about to reserve its cost.
+  await page.clock.fastForward(MINUTE); // The player waits, then loses patience.
   await page.reload({ waitUntil: "networkidle" });
   const waiting = await page.getByRole("button", { name: "Scoring…" }).isDisabled({ timeout: 2000 });
   await gate.release();
@@ -93,7 +123,64 @@ test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers
   await see(page, "Best score 7/10");
   expect(sent).toHaveLength(3);
   expect(await budgetLeft("play")).toBe(14_982_400);
-  expect([rule, "practice-server-key", mia].some((text) => diagnostics.includes(text))).toBe(false);
+  const { fresh_feedback_ms: fresh, reused_feedback_ms: reused } = await timed(3);
+  expect([fresh.length, reused.length]).toEqual([2, 1]);
+  // The reload doesn't restart the first score's clock, and the other two have clocks of their own.
+  expect([fresh[1] > MINUTE, fresh[0] < MINUTE, reused[0] < MINUTE]).toEqual([true, true, true]);
+  expect([rule, "practice-server-key", mia].some(live.wasLogged)).toBe(false);
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("the measurements follow a player from a miss to a friend's own game, and match the ledger", async () => {
+  const live = await startLiveSite();
+  const alex = await visit(undefined, live.origin);
+  await alex.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: live.origin });
+  await submit(alex, seven);
+  await see(alex, "2 tries left");
+  await submit(alex, nine); // The first answer leaves out a case, so the reading is paid for twice.
+  await see(alex, "This rule couldn't be scored. No try used.");
+  await press(alex, "Retry submission");
+  await see(alex, "1 try left");
+  await submit(alex, practice.winning.rule);
+  await see(alex, "Best score 10/10");
+  await press(alex, "Create link");
+  await press(alex, "Copy link");
+  await see(alex, "Link copied.");
+  const copied = await alex.evaluate(() => navigator.clipboard.readText());
+
+  const bea = await visit(undefined, copied);
+  await see(bea, "Your friend shared scores only.");
+  await transaction((db) => db.query("update daily_calls set calls = 60")); // Both share a network, and it has no new readings left.
+  const refused = "Take one umbrella and keep it dry.";
+  await submit(bea, refused);
+  await bea.getByText("Your network has reached today's limit").waitFor();
+  await submit(bea, seven); // The first try's judgment is still there.
+  await see(bea, "2 tries left");
+  await press(bea, "Give up");
+  await press(bea, "Finish now");
+  await see(bea, "Best score 7/10");
+  await timed(4);
+
+  const summary = execFileSync(process.execPath, ["scripts/measurements.ts"], { encoding: "utf8" });
+  expect(summary.replace(/\d+ ms/g, "N ms")).toBe(`\
+Rehearsal on ${pacificDay()}, judged by gpt-6.2-sol-v1. The counts can still change.
+  Players            2, counting each guest once a day. 0 had scored on an earlier day.
+  Revisions          2, by 1 of the 2 players with a miss
+  Finishes           2 of 2 players, 1 with a perfect score
+  Shared results     1 link created, 1 copied
+  Resulting games    1, from 1 guest who opened a link before playing
+  Submissions        5, of which 4 scored
+  Failed readings    met by 1 submission. A retry may have scored.
+  Cap refusals       0 submissions for the budget, 1 for the network limit
+  Tries              4. 3 had a fresh judgment, 0 waited for one being read and 1 reused one.
+  Visible feedback   fresh    p50 N ms, p95 N ms (3 of 3 timed)
+                     reused   p50 N ms, p95 N ms (1 of 1 timed)
+  Paid calls         4, for 3 judgments and 1 reading that gave none
+  Cost               $0.035200 settled
+  Per finished game  $0.017600
+`);
+  expect(await budgetLeft("play")).toBe(15_000_000 - 4 * 8800);
+  const privately = [seven, nine, refused, practice.winning.rule, new URL(copied).hash.replace("#result=", "")];
+  expect(privately.some(live.wasLogged)).toBe(false);
 });
 
 test("canceling keeps the draft and both tries", async () => {
@@ -152,6 +239,54 @@ test("sharing starts with scores alone and offers only the two best tries", asyn
     await press(alex, "Create link");
     expect(await link(alex).inputValue()).not.toBe(scores.href);
   }
+});
+
+test("a link counts as copied once someone copies it, with the button or by hand", async () => {
+  const alex = await finishWithTie();
+  await alex.context().grantPermissions(["clipboard-write"], { origin: site.origin });
+  const recorded: string[] = [];
+  alex.on("response", (response) => {
+    if (!response.url().endsWith("/api/measurements") || response.status() !== 204) return;
+    const { copiedLink } = response.request().postDataJSON();
+    if (copiedLink) recorded.push(copiedLink);
+  });
+  const createLink = async () => {
+    await press(alex, "Create link");
+    return new URL(await link(alex).inputValue()).hash.replace("#result=", "");
+  };
+  const scores = await createLink();
+  await press(alex, "Copy link");
+  await see(alex, "Link copied.");
+  await expect.poll(() => recorded).toEqual([scores]);
+
+  await alex.evaluate(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("Blocked"))));
+  await choice(alex).selectOption({ label: "Include rule from try 2" });
+  const withRule = await createLink();
+  await press(alex, "Copy link");
+  await see(alex, "Select and copy the link above.");
+  await alex.waitForLoadState("networkidle");
+  expect(recorded).toEqual([scores]); // Nothing is on the clipboard yet.
+  await alex.keyboard.press("ControlOrMeta+C");
+  await expect.poll(() => recorded).toEqual([scores, withRule]);
+});
+
+test("play and sharing carry on when nothing can be measured", async () => {
+  const guest = await chrome.newContext({ permissions: ["clipboard-write"] });
+  await guest.addInitScript(() => {
+    Object.defineProperty(window, "sessionStorage", { get() { throw new DOMException("Blocked", "SecurityError"); } });
+  });
+  const page = await visit(guest);
+  const errors: string[] = [];
+  page.on("pageerror", ({ message }) => void errors.push(message)); // Includes promises that nobody caught.
+  await page.route("**/api/measurements", (route) => route.abort());
+  await submit(page, practice.winning.rule);
+  await see(page, "Best score 10/10");
+  await press(page, "Create link");
+  const lost = page.waitForEvent("requestfailed", { timeout: 10_000 });
+  await press(page, "Copy link");
+  await see(page, "Link copied.");
+  expect((await lost).url()).toContain("/api/measurements");
+  expect(errors).toEqual([]);
 });
 
 test("a second browser sees all scores and both best tries, but only an included rule after finishing", async () => {
@@ -314,10 +449,10 @@ test("restoring a suspended result checks the friend's finish again", async () =
   await bea.getByRole("region", { name: "Friend’s result" }).getByText(nine, { exact: true }).waitFor();
 });
 
-/** Every request that asks the server to do something, from now on. */
+/** Every request that asks the server to do something, from now on. Measurements only tell it something. */
 function requests(page: Page) {
   const sent: unknown[] = [];
-  page.on("request", (request) => void (request.method() === "POST" && sent.push(request.postDataJSON())));
+  page.on("request", (request) => void (request.url().endsWith("/api/tries") && sent.push(request.postDataJSON())));
   return sent;
 }
 

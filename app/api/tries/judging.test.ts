@@ -12,7 +12,8 @@ import { budgetLeft } from "../../../src/server/spending.ts";
 import { holdQueries } from "../../../tests/hold-queries.ts";
 import { pick, play, submit } from "../../../tests/play.ts";
 import { openReview } from "../../../tests/review.ts";
-import { leaveInPlay, openPaidGame, runOut, simulateJudge, usage, verdictsFor } from "../../../tests/simulated-judge.ts";
+import { leaveInPlay, openPaidGame, runOut, simulateJudge, usage } from "../../../tests/simulated-judge.ts";
+import { verdictsFor } from "../../../tests/sol-response.ts";
 
 const [, seven, nine, , , eight] = practice.examples.map(({ rule }) => rule);
 

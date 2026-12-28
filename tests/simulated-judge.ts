@@ -1,20 +1,14 @@
 import { randomUUID } from "node:crypto";
-import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { openGame } from "../src/server/game.ts";
 import { judges, paidJudge } from "../src/server/judge.ts";
 import { transaction } from "../src/server/postgres.ts";
 import { budgetLeft, dispatch, type PaidRequest, type Usage } from "../src/server/spending.ts";
+import { verdictsFor } from "./sol-response.ts";
 
 type Reply = { answer?: unknown; usage?: Usage };
 
 /** Every simulated reading reserves 5¢ and is billed 1.5¢. */
 export const usage = { inputTokens: 1000, outputTokens: 500 };
-
-/** The practice puzzle's fixed reading, or a 7/10 reading for any other rule. */
-export function verdictsFor(rule: string) {
-  const known = [...practice.examples, practice.winning].find((entry) => entry.rule === rule);
-  return (known ?? practice.examples[1]).judgment.verdicts;
-}
 
 /**
  * A paid judge with a simulated provider. No network, key or charge.

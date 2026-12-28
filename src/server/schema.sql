@@ -14,7 +14,8 @@ create table if not exists daily_games (
 alter table daily_games add column if not exists perfect_example_shown boolean not null default false;
 
 -- Play before real players are invited is practice. Its numbers must never be reported as theirs.
-alter table daily_games add column if not exists rehearsal boolean not null default true;
+-- Null for a game that an earlier version opened, because that version didn't count everything.
+alter table daily_games add column if not exists rehearsal boolean;
 
 -- Readings the judge was sent that left no judgment, because the answer was missing, unusable or too late.
 alter table daily_games add column if not exists unused_readings integer not null default 0;

@@ -3,7 +3,8 @@ import { join } from "node:path";
 import { readingsSchema } from "../src/readings/readings.ts";
 import { PRIVATE_FOLDER } from "../src/server/load-puzzle.ts";
 import { checkOpenAIAccess } from "../src/server/openai.ts";
-import { compareJudges, comparisonPlan, comparisonSummary, dollars } from "./comparison.ts";
+import { compareJudges, comparisonPlan, comparisonSummary } from "./comparison.ts";
+import { dollars } from "./format.ts";
 import { loadReadingInputs, readJson, READINGS_FOLDER } from "./readings-files.ts";
 
 function loadDevelopment() {

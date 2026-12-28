@@ -321,16 +321,23 @@ test("every day is a rehearsal unless real players were expected when its game o
   ]);
 });
 
-test("a day saved before anyone measured it isn't passed off as a day without failures", async () => {
+test("days that an earlier version saved or opened aren't passed off as days without failures", async () => {
   vi.setSystemTime(noon);
-  await leaveInPlay(14_000_000);
-  await transaction((db) => db.query(
-    `insert into daily_totals (day, players, submissions, tries, finishes, links, judgments, timed_judgments, reading_ms)
-     values ('2026-07-05', 4, 9, 8, 3, 1, 6, 6, 39000)`,
-  ));
-  expect(await measurements()).toEqual({
-    days: [], unmeasured: [{ day: "2026-07-05", calls: 1, charged: 1_000_000, unconfirmed: 0, held: 0 }],
+  const { gameId } = await openPaidGame();
+  await submit(gameId, seven);
+  // An upgrade leaves the new columns empty in the rows it finds.
+  await transaction(async (db) => {
+    await db.query("update daily_games set rehearsal = null");
+    await db.query(
+      `insert into daily_totals (day, players, submissions, tries, finishes, links, judgments, timed_judgments, reading_ms)
+       values ('2026-07-04', 4, 9, 8, 3, 1, 6, 6, 39000)`,
+    );
   });
+  const unmeasured = [{ day: "2026-07-05", calls: 1, charged: 15_000, unconfirmed: 0, held: 0 }];
+  expect(await measurements()).toEqual({ days: [], unmeasured });
+  vi.setSystemTime(cleanupTime);
+  await transaction(clearExpiredGames);
+  expect(await measurements()).toEqual({ days: [], unmeasured });
 });
 
 test("a score reaches its player even if nothing can be noted about it", async ({ onTestFinished }) => {
@@ -351,15 +358,15 @@ test("a score reaches its player even if nothing can be noted about it", async (
   expect(await refused.json()).toEqual({ error: expect.stringContaining("spent its budget") });
 });
 
-test.runIf(process.env.TEST_DATABASE_URL)("a report that overlaps the cleanup still counts the day once", async () => {
+test.runIf(process.env.TEST_DATABASE_URL)("measurements read while the cleanup runs still count the day once", async () => {
   vi.setSystemTime(noon);
   const { gameId } = await openPaidGame();
   await submit(gameId, ten);
   vi.setSystemTime(cleanupTime);
   const gate = await holdQueries("lock table paid_calls in access exclusive mode");
-  const report = measuredDays();
+  const reading = measuredDays();
   await gate.waitFor(1); // It has listed the days and is about to add up what they cost.
   await transaction(clearExpiredGames);
   await gate.release();
-  expect(await report).toMatchObject([{ day: "2026-07-05", players: 1, finishes: 1, cost: { calls: 1 } }]);
+  expect(await reading).toMatchObject([{ day: "2026-07-05", players: 1, finishes: 1, cost: { calls: 1 } }]);
 });

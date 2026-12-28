@@ -7,6 +7,7 @@ import { checkReadings, winningMismatches, type Readings, type RuleSet } from ".
 import { judgeInput } from "../src/server/judge.ts";
 import { openAIJudge, prices, readingBound, settings } from "../src/server/openai.ts";
 import { budgetLeft } from "../src/server/spending.ts";
+import { dollars, percentiles } from "./format.ts";
 
 type Development = { puzzle: Puzzle; ruleSet: RuleSet; readings: Readings; original: Readings };
 const candidates = ["gpt-6-luna", "gpt-6.2-sol"] as const;
@@ -90,7 +91,6 @@ export function comparisonPlan({ puzzle, ruleSet, readings, original }: Developm
   };
 }
 
-export const dollars = (amount: number) => "$" + (amount / 1_000_000).toFixed(7).replace(/0$/, "");
 const fraction = (count: { matches: number; total: number }) => `${count.matches}/${count.total}`;
 function matches(result: ReturnType<typeof agreement>) {
   return `${fraction(result.cases)} verdicts, ${fraction(result.judgments)} whole judgments`;
@@ -106,8 +106,7 @@ export function comparisonSummary(report: Awaited<ReturnType<typeof compareJudge
   ];
   for (const result of report.models) {
     const { model, human, original, unaffected, readings, repeatability, paraphrases } = result;
-    const times = readings.map((r) => r.elapsedMs).sort((a, b) => a - b);
-    const percentile = (p: number) => Math.round(times[Math.ceil(times.length * p) - 1]);
+    const times = readings.map((r) => r.elapsedMs);
     if (!human || !paraphrases) throw new Error("Expected a comparison against human references");
     const different = human.differences.reduce((n, d) => n + d.caseIds.length, 0);
     const changes = paraphrases.changes.reduce((n, d) => n + d.caseIds.length, 0);
@@ -122,7 +121,7 @@ export function comparisonSummary(report: Awaited<ReturnType<typeof compareJudge
       `  Ledger                ${dollars(result.charged)} settled, ${result.unconfirmed} unconfirmed`,
     );
     if (result.tokenCost !== null) lines.push(`  Token cost            ${dollars(result.tokenCost)}`);
-    if (times.length) lines.push(`  Dispatch to settlement   p50 ${percentile(0.5)} ms, p95 ${percentile(0.95)} ms`);
+    if (times.length) lines.push(`  Dispatch to settlement   ${percentiles(times)}`);
     if (result.stopped) lines.push(`  Stopped (${result.stopped.reason})`);
   }
   lines.push("", report.charged === null ? "No final total. Review the incomplete run." :

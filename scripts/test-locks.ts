@@ -122,7 +122,7 @@ const locks: Lock[] = [
     file: "src/server/measurements.ts",
     from: "set transaction isolation level repeatable read, read only",
     to: "set transaction read only",
-    test: "a report that overlaps the cleanup still counts the day once",
+    test: "measurements read while the cleanup runs still count the day once",
   },
   {
     file: "src/server/spending.ts",

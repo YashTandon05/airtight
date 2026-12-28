@@ -137,7 +137,7 @@ export function measurements() {
     const { rows: saved } = await db.query<{ day: Counts }>(
       "select to_jsonb(daily_totals) as day from daily_totals where rehearsal is not null order by day",
     );
-    const { rows: games } = await db.query<{ id: string }>("select id from daily_games order by day");
+    const { rows: games } = await db.query<{ id: string }>("select id from daily_games where rehearsal is not null order by day");
     // A bill can arrive after its day was saved, so the ledger is always read as it is now.
     const costs = new Map((await playCosts(db)).map(({ day, ...cost }) => [day, cost]));
     const withCost = (day: Counts, open: boolean): MeasuredDay => {
