@@ -8,11 +8,13 @@ Airtight is a daily puzzle game about finding gaps like that one. You have three
 
 Play without an account. This browser remembers your progress. While you can still revise, you see up to two examples with reasons. One shows what slipped through and the other shows what your rule blocked by mistake.
 
-Local play uses fixed readings. Only an exact match can earn a score. If a reply gets lost, choose **Retry submission** that day to recover it without spending another try. Deliberately submitting the same words again uses another try. Refresh to resume that day’s game. A different browser starts fresh.
+In [live play](#live-judging), OpenAI reads new wording. Leave out personal details. A clone without credentials uses fixed readings, so only exact matches score. The editor tells you which game you’re playing.
+
+If a reply gets lost, choose **Retry submission** that day to recover it without spending another try. Deliberately submitting the same words again uses another try. Refreshing during a reading checks for the score without submitting again. A different browser starts fresh.
 
 Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when the puzzle repeats. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
 
-Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Share your scores with a friend and optionally include a best rule for them to read after they finish. If a rule was misread, choose **I disagree** to have a person check it. Your score stays the same. Live AI judging is still planned.
+Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Share your scores with a friend and optionally include a best rule for them to read after they finish. If a rule was misread, choose **I disagree** to have a person check it. Your score stays the same.
 
 ## Run the demo
 
@@ -84,9 +86,25 @@ In any clone, exercise the OpenAI request, spending guard and full 60-call compa
 npm test -- src/server/openai.test.ts scripts/comparison.test.ts
 ```
 
-The [60-call comparison](docs/model-comparison.md) cost $0.141034 on the testing ledger. We chose GPT-6.2 Sol for the pilot. It matched both readers on all 30 judgments. Luna gave two false wins and missed three wins. Local play still uses fixed readings.
+The [60-call comparison](docs/model-comparison.md) cost $0.141034 on the testing ledger. We chose GPT-6.2 Sol for the pilot. It matched both readers on all 30 judgments. Luna gave two false wins and missed three wins.
 
 With the private development data, `npm run compare:judges` checks the first reader’s original and revised decisions and prints the maximum cost, including the 40 later judgments. It makes no calls. We checked the second reader against saved judgments offline.
+
+## Live judging
+
+To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They use the public practice puzzle, a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
+
+```sh
+npm run test:postgres -- app/api/tries/live.test.ts app/api/tries/judging.test.ts app/page.test.ts
+npm run build
+npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts
+```
+
+**Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Apply [the schema](src/server/schema.sql) to that database before starting this version. It adds `submissions.waiting_until` for guests waiting on a shared reading. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls.
+
+The first visit of each Pacific day chooses `gpt-6.2-sol-v1` when both variables are present, otherwise `fixed-v1`. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
+
+Every new rule uses one request for ten cases. Identical wording reuses the first valid judgment that day. A player who sends an **I disagree** report agrees to keep that example for review. [OpenAI’s data policy](https://developers.openai.com/api/docs/guides/your-data) describes how the provider handles requests.
 
 ## Storage and checks
 
@@ -105,7 +123,7 @@ On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily
 - `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
 - `npm run typecheck` checks TypeScript.
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings and spending.
-- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome.
+- `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play rehearsal](#live-judging).
 
 PGlite handles one transaction at a time, so the last two test concurrent requests on PostgreSQL. They start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
 
@@ -114,11 +132,11 @@ PGlite handles one transaction at a time, so the last two test concurrent reques
 
 ### The $20 cap
 
-Only the explicit paid comparison can spend money. The [spending guard](src/server/spending.ts) reserves each attempt against the shared ledger. [Its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/portfolio.md#holding-the-20-cap).
+The paid comparison draws from $5 for testing and live judging draws from $15 for play. The [spending guard](src/server/spending.ts) reserves each attempt against the shared ledger. [Its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/portfolio.md#holding-the-20-cap).
 
 One network can cause 60 paid readings per Pacific day, however many browsers it opens. That is 20 full games. Submitting wording that was already read that day costs nothing and doesn't count.
 
-Once the money can't cover another reading, a new visitor gets only the demo. A player keeps their scores and tries and can still give up. The $15 for play never refills by itself. Local play spends nothing, so you won't see this in a clone. See [what happens when judging fails](docs/portfolio.md#when-judging-fails).
+Once the money can't cover another reading, a new visitor gets only the demo. A player keeps their scores and tries and can still give up. The $15 for play never refills by itself. Fixed readings spend nothing. See [what happens when judging fails](docs/portfolio.md#when-judging-fails).
 
 A new database has no ledger, and without one every paid call is refused. Before the first paid call, run `insert into ledger default values;` on the database that testing and play will share. Do this once for the whole project, because a ledger in a second database would allow another $20.
 

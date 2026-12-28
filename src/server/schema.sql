@@ -21,6 +21,9 @@ create table if not exists submissions (
 );
 create index if not exists guest_history on submissions (game_id, guest_id);
 
+-- Guests waiting for someone else's reading have no claim of their own. A reload waits with them.
+alter table submissions add column if not exists waiting_until timestamptz;
+
 create table if not exists surrenders (
   game_id uuid not null references daily_games,
   guest_id uuid not null,

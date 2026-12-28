@@ -23,7 +23,7 @@ export const settings = {
   prompt_cache_options: { mode: "explicit" },
 };
 
-function prepare(model: Model, { instructions, ...facts }: JudgeInput) {
+export function prepare(model: Model, { instructions, ...facts }: JudgeInput) {
   // Measure the exact serialized body that goes over the wire, schema included.
   const input = JSON.stringify({ model, instructions, input: JSON.stringify(facts), ...settings });
   return { model, input, maxOutputTokens };

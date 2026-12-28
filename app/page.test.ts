@@ -29,6 +29,33 @@ async function openPage(guest: string) {
 let judge: Awaited<ReturnType<typeof simulateJudge>>;
 beforeEach(async () => void (judge = await simulateJudge()));
 
+test.runIf(process.env.TEST_DATABASE_URL)("the notice before submission follows the day's judge, even after a key change", async () => {
+  try {
+    vi.setSystemTime(new Date("2026-07-05T06:59:59Z"));
+    const guest = randomUUID();
+    expect((await openPage(guest)).text).toContain("fixed readings");
+    vi.stubEnv("OPENAI_API_KEY", "only-on-the-server");
+    expect((await openPage(guest)).text).toContain("fixed readings");
+
+    vi.setSystemTime(new Date("2026-07-05T07:00:00Z"));
+    const { html, text } = await openPage(guest);
+    expect(text).toContain("OpenAI reads your rule");
+    expect(text).toContain("Leave out personal details");
+    expect(text).toContain("only if you send an “I disagree” report");
+    expect(html).toContain('href="https://developers.openai.com/api/docs/guides/your-data"');
+    expect(text.indexOf("OpenAI")).toBeLessThan(text.indexOf("Submit rule"));
+    expect(html).not.toContain("only-on-the-server");
+    expect(text).not.toContain("fixed readings");
+    for (const { situation } of practice.cases) expect(text).not.toContain(situation);
+
+    vi.stubEnv("OPENAI_API_KEY", "");
+    expect((await openPage(guest)).text).toContain("OpenAI reads your rule");
+  } finally {
+    vi.useRealTimers();
+    vi.unstubAllEnvs();
+  }
+});
+
 test("while a reading is affordable, a new visitor gets the editor and the demo", async () => {
   await openPaidGame();
   const { html, text } = await openPage(randomUUID());

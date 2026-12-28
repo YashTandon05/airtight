@@ -6,6 +6,7 @@ import practice from "../../../puzzles/practice-umbrellas.json" with { type: "js
 import { puzzleSchema } from "../../../src/game/puzzle.ts";
 import { openGame } from "../../../src/server/game.ts";
 import { judges, paidJudge } from "../../../src/server/judge.ts";
+import { transaction } from "../../../src/server/postgres.ts";
 import { budgetLeft } from "../../../src/server/spending.ts";
 import { holdQueries } from "../../../tests/hold-queries.ts";
 import { pick, play, submit } from "../../../tests/play.ts";
@@ -186,6 +187,60 @@ test("guests who submit the same new rule together share one paid reading", asyn
   }
 });
 
+test("guests waiting on a failed reading do not each start another paid call", async () => {
+  const { gameId } = await openPaidGame();
+  const failure = Promise.withResolvers<void>();
+  judge.reply = async () => {
+    await failure.promise;
+    throw new Error("Timed out");
+  };
+  const first = submit(gameId, eight);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
+  const guests = Array.from({ length: 4 }, () => randomUUID());
+  const waiting = guests.map((guest) => submit(gameId, eight, guest));
+  try {
+    // Even the guests sharing someone else's reading need to recover after a reload.
+    await vi.waitFor(async () => {
+      const pages = await Promise.all(guests.map((guest) => openGame(guest)));
+      expect(pages.every((page) => page.reading)).toBe(true);
+    }, { timeout: 3000 });
+  } finally {
+    failure.resolve();
+  }
+  const replies = await Promise.all([first, ...waiting]);
+  expect(replies.map(({ status }) => status)).toEqual([503, 503, 503, 503, 503]);
+  expect(judge.sent).toHaveLength(1);
+  expect(await budgetLeft("play")).toBe(14_950_000);
+  expect(await openGame(guests[0])).toMatchObject({ reading: false, progress: { triesLeft: 3, history: [] } });
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("a failed claim released during the judgment lookup cannot bill a waiter", async ({ onTestFinished }) => {
+  const { gameId } = await openPaidGame();
+  const held = Promise.withResolvers<void>();
+  judge.reply = async () => {
+    await held.promise;
+    throw new Error("Timed out");
+  };
+  const first = submit(gameId, eight);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
+  // A statement trigger also runs when the insert lost the race. Holding judgments itself
+  // would block the earlier read of this guest's history, before the claims collide.
+  await transaction((db) => db.query(`
+    create function pause_claim() returns trigger language plpgsql as $$
+      begin perform 1 from reports; return null; end $$;
+    create trigger pause_claim after insert on pending_readings for each statement execute function pause_claim();
+  `));
+  onTestFinished(async () => { await transaction((db) => db.query("drop function pause_claim() cascade")); });
+  const gate = await holdQueries("lock table reports in access exclusive mode");
+  const waiting = submit(gameId, eight);
+  await gate.waitFor(1);
+  held.resolve();
+  expect((await first).status).toBe(503);
+  await gate.release();
+  expect((await waiting).status).toBe(503);
+  expect(judge.sent).toHaveLength(1);
+});
+
 test("a guest with one try left can't pay for two readings at once", async () => {
   const { gameId } = await openPaidGame();
   for (let round = 1; round <= 5; round++) {
@@ -233,6 +288,38 @@ test("a submission delivered again during its reading waits for the same score",
   expect(scored).toMatchObject({ triesLeft: 2, history: [{ score: 8 }] });
   expect(await (await again).json()).toEqual(scored);
   expect(judge.sent).toHaveLength(1);
+});
+
+test("a refresh can wait for this guest's reading without submitting again", async () => {
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  const release = holdAnswer();
+  const pending = submit(gameId, eight, guest);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
+  const waiting = await openGame(guest);
+  const stranger = await openGame(randomUUID());
+  release();
+  await pending;
+
+  expect(waiting).toMatchObject({ reading: true, progress: { triesLeft: 3, history: [] } });
+  expect(stranger.reading).toBe(false);
+  expect(await openGame(guest)).toMatchObject({ reading: false, progress: { triesLeft: 2, history: [{ score: 8 }] } });
+  expect(judge.sent).toHaveLength(1);
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("a reload waits for an accepted submission even before its claim commits", async () => {
+  const { gameId } = await openPaidGame();
+  const guest = randomUUID();
+  const gate = await holdQueries("lock table pending_readings in share mode");
+  const scoring = submit(gameId, eight, guest);
+  await gate.waitFor(1);
+  const page = await openGame(guest);
+  const stranger = await openGame(randomUUID());
+  await gate.release();
+  expect((await scoring).status).toBe(200);
+  expect(page.reading).toBe(true);
+  expect(stranger.reading).toBe(false);
+  expect(await openGame(guest)).toMatchObject({ reading: false, progress: { triesLeft: 2 } });
 });
 
 test("giving up during a reading finishes the game, and the late verdicts add no try", async () => {
@@ -319,6 +406,25 @@ test("a third try accepted at 11:59:59 Pacific returns only its score once at 12
   expect(judge.sent).toHaveLength(3);
 });
 
+test("two guests already sharing a reading at midnight each get the old score once", async () => {
+  vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
+  const { gameId } = await openPaidGame();
+  const release = holdAnswer();
+  const first = submit(gameId, eight);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(1));
+  const guest = randomUUID();
+  const action = { submissionId: randomUUID(), rule: eight };
+  const second = play(gameId, guest, action);
+  await vi.waitFor(async () => expect((await openGame(guest)).reading).toBe(true));
+  vi.setSystemTime(new Date("2026-07-02T07:00:02Z"));
+  await sleep(600); // Let the waiting request check at least once after reset.
+  release();
+  for (const reply of await Promise.all([first, second])) expect(await reply.json()).toEqual({ lateScore: 8 });
+  expect((await play(gameId, guest, action)).status).toBe(409);
+  expect((await openGame(guest)).progress).toEqual({ triesLeft: 3, history: [] });
+  expect(judge.sent).toHaveLength(1);
+});
+
 test("two deliveries in flight at reset get one score and unlock no verdicts for reporting", async () => {
   vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
   const guest = randomUUID();
@@ -366,6 +472,30 @@ test.runIf(process.env.TEST_DATABASE_URL)("a finish waiting to release its claim
   await openGame(); // Daily cleanup leaves the reviewer only the verdict that was shown.
   const { reports } = await openReview();
   expect((await reports()).waiting).toMatchObject([{ rule: nine, situation: seen }]);
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("a finish still waiting for a shared reading at midnight unlocks no reports", async () => {
+  vi.setSystemTime(new Date("2026-07-02T06:59:59Z"));
+  const guest = randomUUID();
+  const { gameId } = await openPaidGame();
+  await submit(gameId, seven, guest);
+  await submit(gameId, nine, guest);
+  const release = holdAnswer();
+  const first = submit(gameId, eight);
+  await vi.waitFor(() => expect(judge.sent).toHaveLength(3));
+  const third = submit(gameId, eight, guest);
+  await vi.waitFor(async () => expect((await openGame(guest)).reading).toBe(true));
+  // Allow the foreign key check on a new try but hold the end of this guest's wait.
+  const gate = await holdQueries("select 1 from submissions where waiting_until is not null for no key update");
+  release();
+  await first;
+  await gate.waitFor(1);
+  vi.setSystemTime(new Date("2026-07-02T07:00:02Z"));
+  const unseen = practice.cases[1].situation;
+  const report = await play(gameId, guest, { disagree: 2, situation: unseen });
+  await gate.release();
+  expect(await (await third).json()).toEqual({ lateScore: 8 });
+  expect(report.status).toBe(409);
 });
 
 test.runIf(process.env.TEST_DATABASE_URL)("a refresh and a demo reveal delayed across midnight give away no expired result", async () => {

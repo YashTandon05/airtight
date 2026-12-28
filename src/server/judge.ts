@@ -1,11 +1,11 @@
 import type { Puzzle } from "../game/puzzle.ts";
 import { MAX_CHARACTERS } from "../game/rule.ts";
-import { scoreAnswer } from "../game/score.ts";
+import { scoreAnswer, type Scored } from "../game/score.ts";
 import type { DailyGame, Refusal } from "./daily.ts";
 import { transaction, type Connection } from "./postgres.ts";
 import { CALL_ENDS_WITHIN_MS, dispatch, isSpent, type Outcome, type PaidRequest, type Provider, type Usage } from "./spending.ts";
 
-const unscored: Refusal = { error: "This rule couldn't be scored. No try used.", status: 503 };
+export const unscored: Refusal = { error: "This rule couldn't be scored. No try used.", status: 503 };
 
 export type Judge = {
   /** Reads one rule for a visitor on this network. The answer comes back unchecked, because scoring validates it. */
@@ -23,8 +23,29 @@ const fixedReadings: Judge = {
   outOfBudget: async () => false,
 };
 
-/** Judges by version. A daily game keeps the version it opened with, so leave each one here until its last day is over. */
-export const judges: Record<string, Judge> = { "fixed-v1": fixedReadings };
+// v1 is the combination of model, settings, instructions and scorer compared at f5e3451.
+const model = "gpt-6.2-sol";
+export const liveVersion = `${model}-v1`;
+
+export function newGameVersion() {
+  return process.env.OPENAI_API_KEY?.trim() && process.env.DATABASE_URL?.trim() ? liveVersion : "fixed-v1";
+}
+
+/** A daily game keeps the version it opened with, so leave each one here until its last day is over. */
+export const judges: Record<string, Judge> = {
+  "fixed-v1": fixedReadings,
+  [liveVersion]: {
+    async read(game, rule, network) {
+      const { openAIJudge } = await import("./openai.ts");
+      return openAIJudge(model, process.env.OPENAI_API_KEY ?? "").read(game, rule, network);
+    },
+    async outOfBudget({ pack }) {
+      // Reading the ledger needs no key, even if the server can no longer send a request.
+      const { prices, prepare } = await import("./openai.ts");
+      return playBudgetSpent(pack, prices, (input) => prepare(model, input));
+    },
+  },
+};
 
 /** Whether nobody can have a new rule read in this game any more. */
 export const isOutOfBudget = (game: DailyGame) => judges[game.judgeVersion].outOfBudget(game);
@@ -54,6 +75,10 @@ export function judgeInput({ setting, cases }: Cases, rule: string): JudgeInput 
 // No character takes more than four bytes, so no rule costs more to read.
 const LONGEST_RULE = "\u{20000}".repeat(MAX_CHARACTERS);
 
+function playBudgetSpent(pack: Cases, prices: Provider<Reply>["prices"], prepare: (input: JudgeInput) => PaidRequest) {
+  return isSpent("play", prices, prepare(judgeInput(pack, LONGEST_RULE)));
+}
+
 /** Prepare the same request for play and evaluation. Only the payer changes. */
 export function paidJudge(
   provider: Provider<Reply>,
@@ -61,8 +86,7 @@ export function paidJudge(
   holdoutMicrodollars = 0,
 ): Judge & FreshJudge {
   const request = (pack: Cases, rule: string) => prepare(judgeInput(pack, rule));
-  const outOfBudget = ({ pack }: DailyGame) =>
-    isSpent("play", provider.prices, request(pack, LONGEST_RULE));
+  const outOfBudget = ({ pack }: DailyGame) => playBudgetSpent(pack, provider.prices, prepare);
   return {
     outOfBudget,
     fresh: (pack, rule) => dispatch({ allowance: "testing", holdoutMicrodollars }, provider, request(pack, rule)),
@@ -85,11 +109,12 @@ export function paidJudge(
 }
 
 export type Judgment = { id: string; answer: unknown };
+export type Unjudged = { claim?: string; sharedClaimExpiresAt?: number };
 
 /** Finds a rule's judgment. Without one, claims the rule for this guest, unless it or they already have a reading in progress. */
 export async function judgmentOrClaim(
   db: Connection, game: DailyGame, guest: string, rule: string,
-): Promise<Judgment | { claim?: string }> {
+): Promise<Judgment | Unjudged> {
   const now = Date.now();
   await db.query("delete from pending_readings where expires_at < $1", [new Date(now)]);
   // Claim before looking. A reader saves its judgment before letting go, so a claim that succeeds can't miss one.
@@ -102,7 +127,19 @@ export async function judgmentOrClaim(
     "select id, answer from judgments where game_id = $1 and judge_version = $2 and rule = $3",
     [game.id, game.judgeVersion, rule],
   );
-  if (!judgment) return { claim: claimed?.claim };
+  if (!judgment) {
+    if (claimed) return claimed;
+    const { rows: [other] } = await db.query<{ shared: boolean; expires_at: Date }>(
+      `select wording_hash = hashtextextended($3, 0) as shared, expires_at
+         from pending_readings where game_id = $1 and (guest_id = $2 or wording_hash = hashtextextended($3, 0))
+         order by shared desc limit 1`,
+      [game.id, guest, rule],
+    );
+    // A different rule from this guest only delays the request. If the blocker has disappeared
+    // since the conflict, look for its judgment again but never start a paid call on its behalf.
+    if (!other) return { sharedClaimExpiresAt: Infinity };
+    return other.shared ? { sharedClaimExpiresAt: other.expires_at.getTime() } : {};
+  }
   if (claimed) await letGo(db, claimed.claim);
   return judgment;
 }
@@ -110,6 +147,16 @@ export async function judgmentOrClaim(
 /** Give up the claim in the same transaction as the try, or once there won't be one. */
 export function letGo(db: Connection, claim: string) {
   return db.query("delete from pending_readings where id = $1", [claim]);
+}
+
+/** A generated explanation must not quote another sealed case in the two misses shown during play. */
+function exposesAnotherCase({ cases }: Puzzle, score: Scored) {
+  const words = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+  return [score.allowedInError, score.bannedInError].some((miss) => {
+    if (!miss) return false;
+    const reason = words(miss.reason);
+    return cases.some(({ situation }) => situation !== miss.situation && reason.includes(words(situation)));
+  });
 }
 
 /** Has the game's judge read a claimed rule and saves its ten verdicts, or says why there are none. */
@@ -124,7 +171,8 @@ export async function readRule(game: DailyGame, rule: string, network: string): 
   }
   const readingMs = Math.max(0, Date.now() - started);
   if ("error" in reading) return reading;
-  if (scoreAnswer(game.pack.cases, reading.answer).status === "rejected") return unscored;
+  const score = scoreAnswer(game.pack.cases, reading.answer);
+  if (score.status === "rejected" || exposesAnotherCase(game.pack, score)) return unscored;
   // The first complete reading stands, even if another one finishes later.
   await transaction((db) => db.query(
     `insert into judgments (game_id, judge_version, rule, answer, reading_ms) values ($1, $2, $3, $4, $5)

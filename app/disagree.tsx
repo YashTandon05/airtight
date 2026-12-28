@@ -1,5 +1,4 @@
-import { useState } from "react";
-import { createPortal } from "react-dom";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { ScoredTry } from "../src/game/progress.ts";
 import { sendPlayRequest } from "./send-play-request.ts";
 
@@ -7,22 +6,37 @@ import { sendPlayRequest } from "./send-play-request.ts";
 export type OwnTry = ScoredTry & { gameId: string; number: number };
 type Props = { ownTry: OwnTry; situation: string };
 
+const Reports = createContext<{ ask(report: Props): void; sent: Props[] } | null>(null);
+
+/** Keep the form and its receipt when a score replaces the editor with the results. */
+export function Reporting({ children }: { children: ReactNode }) {
+  const [openReport, ask] = useState<Props>();
+  const [sent, setSent] = useState<Props[]>([]);
+  return (
+    <Reports value={{ ask, sent }}>
+      {children}
+      {openReport && (
+        <ReportForm {...openReport} onClose={() => ask(undefined)} onSent={() => {
+          setSent((earlier) => [...earlier, openReport]);
+          // A player can close a sending form and start a different report.
+          ask((current) => current === openReport ? undefined : current);
+        }} />
+      )}
+    </Reports>
+  );
+}
+
 /** Offers to send one verdict for review. Nothing leaves the page before "Send report". */
 export function Disagree({ ownTry, situation }: Props) {
-  const [asking, setAsking] = useState(false);
-  const [sent, setSent] = useState(false);
-  const reported = sent || ownTry.reported?.includes(situation);
+  const { ask, sent } = useContext(Reports)!;
+  const reported = ownTry.reported?.includes(situation) ||
+    sent.some((report) => report.ownTry.number === ownTry.number && report.situation === situation);
   return (
     <div className="disagree">
       {!reported && (
-        <button type="button" aria-label={`I disagree: ${situation}`} onClick={() => setAsking(true)}>I disagree</button>
+        <button type="button" aria-label={`I disagree: ${situation}`} onClick={() => ask({ ownTry, situation })}>I disagree</button>
       )}
       <span role="status">{reported && "Reported"}</span>
-      {/* A new score closes the details around this button. A form inside them would vanish and still block the page. */}
-      {asking && !reported && createPortal(
-        <ReportForm ownTry={ownTry} situation={situation} onClose={() => setAsking(false)} onSent={() => setSent(true)} />,
-        document.body,
-      )}
     </div>
   );
 }

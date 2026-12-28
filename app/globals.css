@@ -201,14 +201,18 @@ textarea {
   border-color: var(--line);
 }
 
-#counts, #local, #problem {
+#counts, #judge, #problem {
   font-size: 0.9375rem;
 }
 
-#counts, #local {
+#counts, #judge {
   color: var(--quiet);
   margin-bottom: 0.75rem;
   font-variant-numeric: tabular-nums;
+}
+
+#judge a {
+  color: var(--accent);
 }
 
 .warning {

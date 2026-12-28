@@ -3,16 +3,17 @@ import { createServer, type AddressInfo } from "node:net";
 import { setTimeout as sleep } from "node:timers/promises";
 
 /** Serves the output of `next build` with one puzzle and an empty database. */
-export async function startSite(puzzleFile: string, captureDiagnostics?: (text: string) => void) {
+export async function startSite(puzzleFile: string, captureDiagnostics?: (text: string) => void, simulatedPlayDb?: string) {
   const port = await freePort();
   const origin = `http://127.0.0.1:${port}`;
   // Only what Node needs to run, so a provider key can't be in use.
   const { PATH, SystemRoot } = process.env;
-  const trace = captureDiagnostics ? ["--require", "./tests/record-traces.cjs"] : [];
-  const server = spawn(process.execPath, [...trace, "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
+  const preload = captureDiagnostics ? ["--require", "./tests/record-traces.cjs"] : [];
+  if (simulatedPlayDb) preload.push("--require", "./tests/simulate-sol.cjs");
+  const server = spawn(process.execPath, [...preload, "node_modules/next/dist/bin/next", "start", "-H", "127.0.0.1", "-p", String(port)], {
     env: {
       PATH, SystemRoot, NODE_ENV: "production", AIRTIGHT_PUZZLE_FILE: puzzleFile,
-      DATABASE_URL: "", AIRTIGHT_PGDATA: "memory://",
+      DATABASE_URL: simulatedPlayDb ?? "", OPENAI_API_KEY: simulatedPlayDb ? "practice-server-key" : "", AIRTIGHT_PGDATA: "memory://",
     },
     stdio: captureDiagnostics ? ["ignore", "pipe", "pipe"] : "ignore",
   });

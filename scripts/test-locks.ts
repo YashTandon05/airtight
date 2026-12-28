@@ -29,9 +29,15 @@ const locks: Lock[] = [
   },
   {
     file: "src/server/daily.ts",
-    from: "'fixed-v1') on conflict do nothing",
-    to: "'fixed-v1')",
+    from: "values ($1, $2, $3) on conflict do nothing",
+    to: "values ($1, $2, $3)",
     test: "the day's first visitors all get the same game",
+  },
+  {
+    file: "src/server/game.ts",
+    from: "not pg_try_advisory_xact_lock(hashtext($1::uuid::text), hashtext($2::uuid::text))",
+    to: "false",
+    test: "a reload waits for an accepted submission even before its claim commits",
   },
   {
     file: "src/server/game.ts",
@@ -44,6 +50,26 @@ const locks: Lock[] = [
     from: "values ($1, $2, $3) on conflict (id) do nothing",
     to: "values ($1, $2, $3)",
     test: "a submission ID stays with its guest while the rule is being read",
+  },
+  {
+    // A failed reading starts another paid call for each guest already waiting.
+    file: "src/server/game.ts",
+    from: "if (Date.now() < sharedClaimExpiresAt) return unscored;",
+    to: "",
+    test: "guests waiting on a failed reading do not each start another paid call",
+  },
+  {
+    file: "src/server/judge.ts",
+    from: "if (!other) return { sharedClaimExpiresAt: Infinity };",
+    to: "if (!other) return {};",
+    test: "a failed claim released during the judgment lookup cannot bill a waiter",
+  },
+  {
+    // End the wait after committing the try, exposing a finish that has not reached its guest.
+    file: "src/server/game.ts",
+    from: "if (own.waiting_until) await stopWaiting(db, submissionId);",
+    to: 'if (own.waiting_until) { await db.query("commit"); await db.query("begin"); await stopWaiting(db, submissionId); }',
+    test: "a finish still waiting for a shared reading at midnight unlocks no reports",
   },
   {
     // Gives up the claim before the try is saved.
