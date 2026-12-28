@@ -63,7 +63,7 @@ These steps stop the game, which loses anything saved with `AIRTIGHT_PGDATA=memo
 4. Choose **Allowed**, which is how the rule reads. The judge agrees, so this isn't an error. Choose **Banned** to see how a judge error looks.
 5. Stop the review, start the game and refresh. The score is still 7/10.
 
-The review page runs only on your computer. It uses the same database as `npm run dev`. **Clear answer** returns a report to the ones still to review. **Delete** removes it for good.
+The review page runs only on your computer. It uses the same database as `npm run dev`, or the live one if you have [`.env.live`](#live-judging). **Clear answer** returns a report to the ones still to review. **Delete** removes it for good.
 
 ## Check the judge offline
 
@@ -102,13 +102,15 @@ npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts
 
 **Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls. Run `npm run apply:schema` before starting a version that changed [the schema](src/server/schema.sql).
 
+On your computer, keep both variables in `.env.live` in the main checkout. The review, measurement, schema and comparison commands read them there. Next.js reads `.env.local` by itself, so in that file they would make `npm run dev` open the live game and pay for each new rule.
+
 The first visit of each Pacific day chooses `gpt-6.1-terra-v1` when both variables are present, otherwise `fixed-v1`. A day already opened with `gpt-6.2-sol-v1` keeps Sol and its prices through Pacific midnight. The model switch needs no database changes. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
 
 Every new rule uses one request for ten cases. Identical wording reuses the first valid judgment that day. A player who sends an **I disagree** report agrees to keep that example for review. [OpenAI’s data policy](https://developers.openai.com/api/docs/guides/your-data) describes how the provider handles requests.
 
 ## Measure play
 
-`npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, so stop a local game first. [See a rehearsal and what each number means](docs/portfolio.md#measuring-play).
+`npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, or the live one if you have [`.env.live`](#live-judging). Stop a local game first. [See a rehearsal and what each number means](docs/portfolio.md#measuring-play).
 
 To play that rehearsal **without paying**, use PostgreSQL and Chrome. Two browsers share one game with simulated OpenAI replies, and the test prints the summary.
 

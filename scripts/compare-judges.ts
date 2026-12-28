@@ -29,7 +29,7 @@ async function main(args: string[]) {
   console.log(`${plan.calls} calls plus 40 holdout calls need at most ${dollars(plan.development + plan.holdout)} of testing.`);
   if (!args.length) return console.log("Plan only. No calls made.");
 
-  const env = join(PRIVATE_FOLDER, "..", ".env.local");
+  const env = join(PRIVATE_FOLDER, "..", ".env.live");
   if (existsSync(env)) process.loadEnvFile(env);
   const key = process.env.OPENAI_API_KEY;
   checkOpenAIAccess(key);

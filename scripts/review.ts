@@ -1,4 +1,5 @@
-// Opens the page where reports are reviewed: `npm run review`. It uses the same database as `npm run dev`.
+// Opens the page where reports are reviewed: `npm run review`. With `.env.live` it uses the live database, and
+// otherwise the one `npm run dev` uses.
 import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { waitingReports } from "../src/reports/reports.ts";
