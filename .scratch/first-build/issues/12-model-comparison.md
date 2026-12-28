@@ -4,7 +4,7 @@
 
 **Blocked by:** 02 Record 100 human readings · 08 Enforce the $20 cap with simulated calls · 11 Rehearse fresh judge checks offline
 
-**Status:** ready-for-human
+**Status:** done
 
 ## Acceptance criteria
 
@@ -26,6 +26,12 @@
 - The owner will set up Neon and OpenAI later. No paid calls have run. Keep the [portfolio item](../../../docs/portfolio.md#inspect-the-ai-engineering) open.
 - After setup, verify prices and the shared ledger, run the paid comparison and review the private readings. Record the measured results, consequential errors and decision in the comparison document. One reader knew the goal and demo, and revised nine decisions after feedback. Preserve that limitation.
 
+### Paid comparison on 2026-12-28
+
+The [measured results](../../../docs/model-comparison.md) at `f5e3451` resolve the remaining finding. All 60 attempts settled against testing for $0.141034. The private archive holds the plan, individual readings, report and second reader check. Both readers agreed on the final 100 decisions and confirmed both paraphrase pairs.
+
+Choose GPT-6.2 Sol for the pilot. Luna would have awarded two undeserved wins and denied three deserved ones. Sol matched both readers on every judgment. The [portfolio](../../../docs/portfolio.md#inspect-the-ai-engineering) links the evidence. Ticket 13 owns live play.
+
 ## Standards
 
 Review of `cb7c2ef` against `29bfaf7` found three issues and two suggestions. All five were addressed.
@@ -35,17 +41,17 @@ Review of `cb7c2ef` against `29bfaf7` found three issues and two suggestions. Al
 - The [summary](../../../scripts/comparison.ts) labeled changed pairs as changed verdicts. It now counts both.
 - The review also suggested consolidating credential checks and naming the holdout amount’s units. The adapter now shares a single access check, and the guard names the amount in millionths of a dollar.
 
+Review of `f033778` found one minor issue. The dated result was outside Comments. It now appears under Comments as the [issue tracker](../../../docs/agents/issue-tracker.md) requires. The reviewer checked the public diff only.
+
 ## Spec
 
-- The live comparison and model decision await setup. The [portfolio standard](../../../docs/decisions.md#portfolio-evidence) needs a second reader to confirm the paraphrases. The first reader’s prior knowledge limits how far the results generalize.
+- At the first review the live comparison and model decision awaited setup. The [portfolio standard](../../../docs/decisions.md#portfolio-evidence) required a second reader to confirm the paraphrases. The first reader’s prior knowledge limits how far the results generalize.
 - A failed settlement lost known usage. The private record now keeps it beside the same request ID sent to OpenAI, with no settled charge.
 - An overrun could allow more calls. The guard now records the reported charge and the comparison stops after an input or output overrun.
 - A paraphrase could change several verdicts at once. A test now changes two verdicts in one pair and checks the counts separately.
 
-Of five standards findings, the most consequential was accepting an unpriced model. Of four spec findings, the outstanding one is the measured evidence and selection.
+The first review had five standards findings and four spec findings. The most consequential were accepting an unpriced model and missing measured evidence for selection.
 
-## Paid comparison on 2026-12-28
+Review of `f033778` found no gaps in the blinded comparison, treatment of revisions, spending limit or rationale for Sol. The reviewer checked the published arithmetic and evaluation code. The private results and ledger were verified separately during the run.
 
-The [measured results](../../../docs/model-comparison.md) at `f5e3451` resolve the remaining finding. All 60 attempts settled against testing for $0.141034. The private archive holds the plan, individual readings, report and second reader check. Both readers agreed on the final 100 decisions and confirmed both paraphrase pairs.
-
-Choose GPT-6.2 Sol for the pilot. Luna would have awarded two undeserved wins and denied three deserved ones. Sol matched both readers on every judgment. The [portfolio](../../../docs/portfolio.md#inspect-the-ai-engineering) links the evidence. Ticket 13 owns live play.
+The results review had one standards finding about comment placement, now fixed, and no spec findings.
