@@ -2,7 +2,7 @@ import { execFileSync } from "node:child_process";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
-import { choice, editor, link, press, see, submit } from "../scripts/player.ts";
+import { choice, editor, link, open, press, see, submit } from "../scripts/player.ts";
 import { pacificDay } from "../src/server/daily.ts";
 import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
 import { measurements } from "../src/server/measurements.ts";
@@ -38,11 +38,7 @@ afterAll(async () => {
 }, 30_000);
 
 /** Opens the page as a new guest, or in another tab of one who is already here. */
-async function visit(guest?: BrowserContext, url = site.origin) {
-  const page = await (guest ?? await chrome.newContext()).newPage();
-  await page.goto(url, { waitUntil: "networkidle" }); // By then React answers clicks and typing.
-  return page;
-}
+const visit = async (guest?: BrowserContext, url = site.origin) => open(guest ?? await chrome.newContext(), url);
 
 /** The page says when a score appeared without making anyone wait, so its last message can take a moment. */
 const timed = (tries: number) => vi.waitFor(async () => {

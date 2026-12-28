@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import { once } from "node:events";
 import { createServer, type AddressInfo } from "node:net";
 import { resolve } from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
@@ -28,13 +29,18 @@ export async function startSite({ puzzleFile, liveDatabase, captureDiagnostics }
         ? { DATABASE_URL: liveDatabase, OPENAI_API_KEY: "practice-server-key" }
         : { AIRTIGHT_PUZZLE_FILE: resolve(puzzleFile!), AIRTIGHT_PGDATA: "memory://" }),
     },
-    stdio: captureDiagnostics ? ["ignore", "pipe", "pipe"] : "ignore",
+    stdio: [...(captureDiagnostics ? ["ignore", "pipe", "pipe"] as const : ["ignore", "ignore", "ignore"] as const), "ipc"],
   });
   if (captureDiagnostics) {
     server.stdout!.setEncoding("utf8").on("data", captureDiagnostics);
     server.stderr!.setEncoding("utf8").on("data", captureDiagnostics);
   }
   const stop = () => void server.kill();
+  /** With a live database, changes how OpenAI behaves and what time this server thinks it is. */
+  const control = (change: { openAI?: "answer" | "fail" | "hold"; now?: string }) => {
+    server.send(change);
+    return once(server, "message");
+  };
   const deadline = Date.now() + 25_000;
   while (!await fetch(origin).catch(() => undefined)) {
     if (server.exitCode !== null || Date.now() > deadline) {
@@ -43,7 +49,7 @@ export async function startSite({ puzzleFile, liveDatabase, captureDiagnostics }
     }
     await sleep(100);
   }
-  return { origin, stop };
+  return { origin, stop, control };
 }
 
 async function freePort() {

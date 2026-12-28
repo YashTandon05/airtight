@@ -1,6 +1,13 @@
-import type { Page } from "playwright-core";
+import type { BrowserContext, Page } from "playwright-core";
 
 // What a player does on the page, for anything that plays the game in Chrome.
+
+/** Opens a page and waits until React answers clicks and typing. */
+export async function open(guest: BrowserContext, url: string) {
+  const page = await guest.newPage();
+  await page.goto(url, { waitUntil: "networkidle" });
+  return page;
+}
 
 export const editor = (page: Page) => page.getByRole("textbox", { name: "Your rule" });
 export const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();

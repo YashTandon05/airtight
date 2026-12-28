@@ -15,7 +15,7 @@ export async function startLiveSite({ puzzleSaved = true } = {}) {
   });
   if (puzzleSaved) await savePractice();
   let diagnostics = "";
-  const { origin, stop } = await startSite({ liveDatabase: process.env.DATABASE_URL, captureDiagnostics: (text) => { diagnostics += text; } });
+  const { origin, stop, control } = await startSite({ liveDatabase: process.env.DATABASE_URL, captureDiagnostics: (text) => { diagnostics += text; } });
   onTestFinished(stop);
-  return { origin, logs: () => diagnostics, wasLogged: (text: string) => diagnostics.includes(text) };
+  return { origin, control, logs: () => diagnostics, wasLogged: (text: string) => diagnostics.includes(text) };
 }

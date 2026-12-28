@@ -7,7 +7,7 @@ import { dailyGame } from "../src/server/daily.ts";
 import { measurements } from "../src/server/measurements.ts";
 import { transaction } from "../src/server/postgres.ts";
 import { CALL_ENDS_WITHIN_MS } from "../src/server/spending.ts";
-import { choice, editor, link, press, see, submit } from "./player.ts";
+import { choice, editor, link, open, press, see, submit } from "./player.ts";
 import { findSecrets } from "./puzzle-secrets.ts";
 
 const READING = { timeout: CALL_ENDS_WITHIN_MS };
@@ -31,14 +31,15 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
   const costs = async (calls: number, why: string) => equal(await paidCalls() - callsBefore, calls, why);
   const guests: BrowserContext[] = [];
   try {
-    const newGuest = async () => {
-      const guest = await chrome.newContext();
-      guest.setDefaultTimeout(ANYTHING_ELSE_MS);
-      guests.push(guest);
-      return guest;
-    };
     const received: Promise<string>[] = [];
-    const [alex, bea] = await Promise.all([newGuest(), newGuest()].map(async (guest) => open(await guest, origin, received)));
+    const visit = async () => {
+      const guest = await chrome.newContext();
+      guests.push(guest);
+      guest.setDefaultTimeout(ANYTHING_ELSE_MS);
+      guest.on("response", (response) => received.push(response.text().catch(() => "")));
+      return open(guest, origin);
+    };
+    const [alex, bea] = await Promise.all([visit(), visit()]);
     for (const page of [alex, bea]) {
       equal(page.url(), `${origin}/`, "The link led somewhere else, such as a login page.");
       await see(page, "3 tries left");
@@ -142,14 +143,6 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
   } finally {
     await Promise.all(guests.map((guest) => guest.close()));
   }
-}
-
-/** Opens a page and waits until React answers clicks and typing. */
-async function open(guest: BrowserContext, url: string, received?: Promise<string>[]) {
-  const page = await guest.newPage();
-  if (received) page.on("response", (response) => received.push(response.text().catch(() => "")));
-  await page.goto(url, { waitUntil: "networkidle" });
-  return page;
 }
 
 /** Makes up a network address, as someone trying to get around the daily limit would. */
