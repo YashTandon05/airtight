@@ -94,9 +94,10 @@ On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings and spending.
 - `npm run test:build` builds the site, checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game and reviews reports in your copy of Chrome.
 
-Tests use isolated Postgres databases, in memory or in a temporary folder. PGlite handles one transaction at a time, so CI runs two more checks on a real server. With PostgreSQL installed, both start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
+PGlite handles one transaction at a time, so CI also tests concurrent requests on PostgreSQL. With PostgreSQL installed, the commands below start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
 
-- `npm run test:postgres` runs the same tests as `npm test`. Both can run part of them, as in `npm run test:postgres -- spending`.
+- `npm run test:postgres` runs the `npm test` suite and the races that require separate connections. To run just the spending tests, use `npm run test:postgres -- spending`.
+- CI repeats the Postgres suite with the tests in each file shuffled. Reproduce that order with `npm run test:postgres -- --sequence.shuffle.tests --sequence.seed=3`.
 - `npm run test:locks` takes out each lock in turn and fails unless a test notices.
 
 ### The $20 cap

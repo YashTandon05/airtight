@@ -35,7 +35,7 @@ const locks: Lock[] = [
   },
   {
     file: "src/server/game.ts",
-    from: 'await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, guest]);',
+    from: 'await db.query("select pg_advisory_xact_lock(hashtext($1), hashtext($2))", [game.id, lock]);',
     to: "",
     test: "two submissions and a surrender competing for the last try persist only one finish",
   },
@@ -49,8 +49,15 @@ const locks: Lock[] = [
     // Gives up the claim before the try is saved.
     file: "src/server/game.ts",
     from: "await readRule(game, outcome.unjudged, network);",
-    to: "await readRule(game, outcome.unjudged, network).finally(() => letGo(claim!));",
+    to: "await readRule(game, outcome.unjudged, network).finally(() => transaction((db) => letGo(db, claim!)));",
     test: "a guest with one try left can't pay for two readings at once",
+  },
+  {
+    // Commit the try first, leaving the finish visible while the claim waits to be released.
+    file: "src/server/game.ts",
+    from: "const outcome = await carryOut(game, guest, action, claim);",
+    to: "const outcome = await carryOut(game, guest, action); if (claim) await transaction((db) => letGo(db, claim!));",
+    test: "a finish waiting to release its claim at midnight unlocks no reports",
   },
   {
     file: "src/server/judge.ts",
