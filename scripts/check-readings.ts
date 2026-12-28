@@ -1,7 +1,8 @@
 // Checks finished human readings, naming IDs only: `npm run check:readings`.
 import { readdirSync } from "node:fs";
 import { checkReadings, readingsSchema, winningMismatches } from "../src/readings/readings.ts";
-import { loadReadingInputs, readJson, READINGS_FOLDER } from "./readings-files.ts";
+import { readJson } from "../src/server/load-puzzle.ts";
+import { loadReadingInputs, READINGS_FOLDER } from "./readings-files.ts";
 
 const { puzzle, ruleSet } = loadReadingInputs();
 const files = readdirSync(READINGS_FOLDER).filter((name) => /^reader-\d+\.json$/.test(name));

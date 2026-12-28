@@ -1,8 +1,9 @@
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, renameSync, writeFileSync } from "node:fs";
 import type { Server } from "node:http";
 import { dirname } from "node:path";
 import { text } from "node:stream/consumers";
 import type { Puzzle } from "../game/puzzle.ts";
+import { readJson } from "../server/load-puzzle.ts";
 import { localPage, localServer, parseJson } from "./local-page.ts";
 import { decisionsSchema, readingsSchema, type Readings, type RuleSet } from "./readings.ts";
 
@@ -12,7 +13,7 @@ type Options = { puzzle: Puzzle; ruleSet: RuleSet; file: string; reader: string;
 export function createReadingServer({ puzzle, ruleSet, file, reader, seenBefore }: Options): Server {
   const load = (): Readings =>
     existsSync(file)
-      ? readingsSchema.parse(JSON.parse(readFileSync(file, "utf8")))
+      ? readingsSchema.parse(readJson(file))
       : { puzzleId: puzzle.id, reader, stage: "development", seenBefore, verdicts: [], pairs: [] };
 
   // Name each field: the goal, targets, fixed judgments and `covers` must not reach the reader.

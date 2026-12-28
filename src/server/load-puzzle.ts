@@ -33,13 +33,23 @@ export function puzzleFile() {
   return fromRoot(process.env.AIRTIGHT_PUZZLE_FILE ?? (existsSync(PRIVATE_PUZZLE) ? PRIVATE_PUZZLE : PRACTICE_PUZZLE));
 }
 
+/** Reads a JSON file. Node's own error can quote a broken one, so this names only the file. */
+export function readJson(file: string): unknown {
+  const text = readFileSync(file, "utf8");
+  try {
+    return JSON.parse(text);
+  } catch {
+    throw new Error(`${file} isn't valid JSON.`);
+  }
+}
+
 /** Reads the playable puzzle from disk at request time, so its cases never enter a bundle. */
 export function loadPuzzle(): Puzzle {
   const file = puzzleFile();
   if (!existsSync(file)) {
     throw new Error(`${file} is missing. A host opens days with a puzzle from its database, so save one there with \`npm run save:puzzle\`.`);
   }
-  const puzzle = puzzleSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+  const puzzle = puzzleSchema.parse(readJson(file));
   const problems = checkPuzzle(puzzle);
   if (problems.length > 0) throw new Error(`${file} is not playable: ${problems.join("; ")}`);
   return puzzle;

@@ -48,8 +48,12 @@ export function findLeaks({ repository, privateFolder, seals, pushed = [] }: Pla
   return [...new Set(problems)];
 }
 
-/** Hashes a puzzle's salt and cases. The committed hash shows later that no case changed. */
-export function sealCases({ salt, cases }: { salt: string; cases: { id: string; situation: string; target: string }[] }) {
+/** A puzzle file with its salt, which stops anyone from guessing cases and trying them against the public seal. */
+const sealedPuzzle = puzzleSchema.extend({ salt: puzzleSchema.shape.id.default("") });
+
+/** Hashes the salt and cases in a puzzle file. The committed hash shows later that no case changed. */
+export function sealCases(file: unknown) {
+  const { salt, cases } = sealedPuzzle.parse(file);
   const sealed = JSON.stringify([salt, ...cases.map(({ id, situation, target }) => [id, situation, target])]);
   return createHash("sha256").update(sealed).digest("hex");
 }
@@ -91,14 +95,14 @@ function readPrivate(folder: string, seals: Places["seals"]): Private {
 
 function addPuzzle(all: Private, name: string, value: unknown, seal: string | undefined) {
   try {
-    const { salt = "", ...puzzle } = puzzleSchema.extend({ salt: puzzleSchema.shape.id.optional() }).parse(value);
+    const { salt, ...puzzle } = sealedPuzzle.parse(value);
     const texts = puzzleSecrets(puzzle);
     if (salt) texts.push({ label: "salt", text: salt });
     all.texts.push(...texts.map(({ label, text }) => ({ label: `${name} ${label}`, text })).flatMap((secret) => [secret, ...searchable(secret)]));
     all.caseIds.push(...puzzle.cases.map(({ id }) => id));
     if (!seal) return;
     all.problems.push(...checkPuzzle(puzzle).map((problem) => `${name}: ${problem}`));
-    if (sealCases({ salt, cases: puzzle.cases }) !== seal) all.problems.push(`The cases in ${name} have changed since they were sealed`);
+    if (sealCases(value) !== seal) all.problems.push(`The cases in ${name} have changed since they were sealed`);
   } catch {
     all.problems.push(`${name} isn't a valid puzzle`);
   }

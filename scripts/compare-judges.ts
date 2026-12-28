@@ -1,11 +1,11 @@
 import { existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { join } from "node:path";
 import { readingsSchema } from "../src/readings/readings.ts";
-import { PRIVATE_FOLDER } from "../src/server/load-puzzle.ts";
+import { PRIVATE_FOLDER, readJson } from "../src/server/load-puzzle.ts";
 import { checkOpenAIAccess } from "../src/server/openai.ts";
 import { compareJudges, comparisonPlan, comparisonSummary } from "./comparison.ts";
 import { dollars } from "./format.ts";
-import { loadReadingInputs, readJson, READINGS_FOLDER } from "./readings-files.ts";
+import { loadReadingInputs, READINGS_FOLDER } from "./readings-files.ts";
 
 function loadDevelopment() {
   const read = (name: string) => readingsSchema.parse(readJson(join(READINGS_FOLDER, name)));
