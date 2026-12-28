@@ -14,7 +14,7 @@ export async function holdQueries(sql: string) {
     return result.rowCount;
   }
   return {
-    client, waiting,
+    client,
     waitFor: (count: number) => vi.waitFor(async () => expect(await waiting()).toBe(count), { timeout: 5000 }),
     release: () => client.query("commit"),
   };
