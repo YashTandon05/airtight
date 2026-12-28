@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { vi } from "vitest";
+import { expect, vi } from "vitest";
 import { openGame } from "../src/server/game.ts";
 import { judges, paidJudge } from "../src/server/judge.ts";
 import { transaction } from "../src/server/postgres.ts";
@@ -73,6 +73,15 @@ export async function openPaidGame() {
 
 /** An answer that never arrives. Nobody knows what it cost. */
 export const timeOut = () => Promise.reject(new Error("Timed out"));
+
+/**
+ * Waits until this many submissions share someone else's reading. `openGame` already says a guest is waiting while
+ * their request arrives. If the reading ends that early, they never shared it, and they can pay for a new one.
+ */
+export const untilWaiting = (submissions = 1) => vi.waitFor(async () => {
+  const { rows } = await transaction((db) => db.query("select 1 from submissions where waiting_until is not null"));
+  expect(rows).toHaveLength(submissions);
+}, { timeout: 5000 });
 
 /** Spends the play allowance down to this many millionths of a dollar. */
 export async function leaveInPlay(left: number) {

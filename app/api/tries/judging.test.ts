@@ -12,7 +12,7 @@ import { budgetLeft } from "../../../src/server/spending.ts";
 import { holdQueries } from "../../../tests/hold-queries.ts";
 import { pick, play, submit } from "../../../tests/play.ts";
 import { openReview } from "../../../tests/review.ts";
-import { leaveInPlay, openPaidGame, runOut, simulateJudge, timeOut, usage } from "../../../tests/simulated-judge.ts";
+import { leaveInPlay, openPaidGame, runOut, simulateJudge, timeOut, untilWaiting, usage } from "../../../tests/simulated-judge.ts";
 import { verdictsFor } from "../../../tests/openai-response.ts";
 
 const [, seven, nine, , , eight] = practice.examples.map(({ rule }) => rule);
@@ -187,11 +187,10 @@ test("guests waiting on a failed reading do not each start another paid call", a
   const guests = Array.from({ length: 4 }, () => randomUUID());
   const waiting = guests.map((guest) => submit(gameId, eight, guest));
   try {
+    await untilWaiting(guests.length);
     // Even the guests sharing someone else's reading need to recover after a reload.
-    await vi.waitFor(async () => {
-      const pages = await Promise.all(guests.map((guest) => openGame(guest)));
-      expect(pages.every((page) => page.reading)).toBe(true);
-    }, { timeout: 3000 });
+    const pages = await Promise.all(guests.map((guest) => openGame(guest)));
+    expect(pages.every((page) => page.reading)).toBe(true);
   } finally {
     fail();
   }
@@ -396,7 +395,7 @@ test("two guests already sharing a reading at midnight each get the old score on
   const guest = randomUUID();
   const action = { submissionId: randomUUID(), rule: eight };
   const second = play(gameId, guest, action);
-  await vi.waitFor(async () => expect((await openGame(guest)).reading).toBe(true));
+  await untilWaiting();
   vi.setSystemTime(new Date("2026-07-02T07:00:02Z"));
   await sleep(600); // Let the waiting request check at least once after reset.
   release();
@@ -465,7 +464,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("a finish still waiting for a shared r
   const first = submit(gameId, eight);
   await vi.waitFor(() => expect(judge.sent).toHaveLength(3));
   const third = submit(gameId, eight, guest);
-  await vi.waitFor(async () => expect((await openGame(guest)).reading).toBe(true));
+  await untilWaiting();
   // Allow the foreign key check on a new try but hold the end of this guest's wait.
   const gate = await holdQueries("select 1 from submissions where waiting_until is not null for no key update");
   release();
