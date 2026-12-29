@@ -150,6 +150,17 @@ npm run test:postgres -- --config vitest.build.config.ts tests/pilot.test.ts
 
 [See what both found](docs/portfolio.md#checking-the-pilot).
 
+`npm run status` shows what the live database holds: the saved puzzle, any open day, the last day cleaned up, the money spent and the reports to review. It changes nothing.
+
+To check that nobody’s words reached Vercel’s logs, save them soon after a game. A free account keeps them for an hour. `check:logs` names anything private it finds without printing it. Delete the files afterwards.
+
+```sh
+npx vercel logs runtime --environment production --since 55m --limit 10000 --json --scope <account> --project <name> > runtime.jsonl
+npx vercel logs requests --environment production --since 55m --limit 10000 --json --scope <account> --project <name> > requests.jsonl
+npx vercel traces search --environment production --since 55m --limit 1000 --json --scope <account> --project <name> > traces.jsonl
+npm run check:logs -- runtime.jsonl requests.jsonl traces.jsonl
+```
+
 ## Storage and checks
 
 By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. Two programs using it at once would lose saved rows, so the second one refuses to open it. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, put its connection string in `DATABASE_URL` in `.env.local` and run `npm run apply:schema` before starting Next.js. Run it again when you upgrade. It applies everything or nothing and keeps what’s saved. [A test](src/server/schema.test.ts) upgrades every version `main` has had since we set up the live database. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).

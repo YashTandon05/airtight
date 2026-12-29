@@ -21,6 +21,8 @@
     "read": "node scripts/read.ts",
     "review": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.live scripts/review.ts",
     "measurements": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.live scripts/measurements.ts",
+    "status": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.live scripts/status.ts",
+    "check:logs": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.live scripts/check-logs.ts",
     "check:readings": "node scripts/check-readings.ts",
     "check:judge": "node scripts/check-judge.ts",
     "compare:judges": "node scripts/compare-judges.ts",

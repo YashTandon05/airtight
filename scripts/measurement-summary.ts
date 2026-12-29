@@ -1,9 +1,8 @@
 import type { MeasuredDay, measurements } from "../src/server/measurements.ts";
 import type { Cost } from "../src/server/spending.ts";
-import { dollars, percentiles } from "./format.ts";
+import { dollars, percentiles, plural } from "./format.ts";
 
 type Count = { [Key in keyof MeasuredDay]: MeasuredDay[Key] extends number ? Key : never }[keyof MeasuredDay];
-const plural = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
 const spending = ({ charged, unconfirmed, held }: Omit<Cost, "calls">) =>
   `${dollars(charged)} settled${unconfirmed ? ` and up to ${dollars(held)} for ${plural(unconfirmed, "unconfirmed call")}` : ""}`;
 
