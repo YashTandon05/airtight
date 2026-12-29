@@ -164,7 +164,7 @@ On Vercel, the [daily schedule](vercel.json) calls [the cleanup route](app/api/c
 
 `npm run check` runs everything below, and CI runs the same command on every push. It takes about three minutes and needs Google Chrome and PostgreSQL. It already runs two suites at a time where it can. A third saves little and slows the others down. A failure doesn't stop the rest, so one run shows every problem.
 
-- `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
+- `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program. It also stops scripts from reading a JSON file in a way that could print a private one.
 - `npm run typecheck` checks TypeScript.
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings, spending and measurements.
 - `npm run test:build` builds the site and runs it from only the files a host would get. It checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play](#live-judging), [measurement](#measure-play) and [pilot](#host-it-on-vercel) rehearsals.

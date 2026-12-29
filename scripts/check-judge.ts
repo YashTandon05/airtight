@@ -11,5 +11,6 @@ console.log(summary(report));
 if (process.argv.includes("--request")) {
   const { input, ...settings } = report.sampleRequest;
   console.log("\nSynthetic request (input decoded from JSON)");
+  // oxlint-disable-next-line no-restricted-properties -- This program wrote it.
   console.log(JSON.stringify({ ...settings, input: JSON.parse(input) }, null, 2));
 }

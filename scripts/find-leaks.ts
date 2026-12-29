@@ -4,6 +4,7 @@ import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { checkPuzzle, puzzleSchema } from "../src/game/puzzle.ts";
 import { verdictSchema } from "../src/game/score.ts";
+import { readJson } from "../src/server/load-puzzle.ts";
 import { findLabeled, plain, puzzleSecrets, type LabeledText } from "./puzzle-secrets.ts";
 
 type Places = {
@@ -73,15 +74,14 @@ function readPrivate(folder: string, seals: Places["seals"]): Private {
     .sort();
   for (const path of files) {
     const name = `private/${path}`;
-    const content = readFileSync(join(folder, path), "utf8");
+    const file = join(folder, path);
     if (!path.endsWith(".json")) {
-      all.texts.push(...content.split("\n").flatMap((text, i) => searchable({ label: `${name} line ${i + 1}`, text })));
+      all.texts.push(...readFileSync(file, "utf8").split("\n").flatMap((text, i) => searchable({ label: `${name} line ${i + 1}`, text })));
       continue;
     }
-    // Errors from parsing quote the file, so report only its name.
     let value: unknown;
     try {
-      value = JSON.parse(content);
+      value = readJson(file);
     } catch {
       all.problems.push(`${name} isn't valid JSON`);
       continue;
