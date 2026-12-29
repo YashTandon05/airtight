@@ -2,7 +2,7 @@
 
 ### Where to start
 
-Start with the ticket, the decisions it cites and the files it changes. The whole repository no longer fits in one context window, so search for the rest when you need it.
+Read the ticket and `GLOSSARY.md`. Before your first edit, the only other files you read whole are the ones you're about to change. Search the rest and read the lines you find. Reading everything first filled ticket 15's context in eight minutes.
 
 ### Issue tracker
 

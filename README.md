@@ -110,7 +110,7 @@ Every new rule uses one request for ten cases. Identical wording reuses the firs
 
 ## Measure play
 
-`npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, or the live one if you have [`.env.live`](#live-judging). Stop a local game first. [See a rehearsal and what each number means](docs/portfolio.md#measuring-play).
+`npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, or the live one if you have [`.env.live`](#live-judging). Stop a local game first. [See a rehearsal and what each number means](docs/evidence.md#measuring-play).
 
 To play that rehearsal **without paying**, use PostgreSQL and Chrome. Two browsers share one game with simulated OpenAI replies, and the test prints the summary. Without the last flag, Vitest hides it from coding agents.
 
@@ -148,7 +148,7 @@ npm run build
 npm run test:postgres -- --config vitest.build.config.ts tests/pilot.test.ts
 ```
 
-[See what both found](docs/portfolio.md#checking-the-pilot).
+[See what both found](docs/evidence.md#checking-the-pilot).
 
 `npm run status` shows what the live database holds: the saved puzzle, any open day, the last day cleaned up, the money spent and the reports to review. It changes nothing.
 
@@ -163,11 +163,11 @@ npm run check:logs -- runtime.jsonl requests.jsonl traces.jsonl
 
 ## Storage and checks
 
-By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. Two programs using it at once would lose saved rows, so the second one refuses to open it. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, put its connection string in `DATABASE_URL` in `.env.local` and run `npm run apply:schema` before starting Next.js. Run it again when you upgrade. It applies everything or nothing and keeps what’s saved. [A test](src/server/schema.test.ts) upgrades every version `main` has had since we set up the live database. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. Two programs using it at once would lose saved rows, so the second one refuses to open it. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, put its connection string in `DATABASE_URL` in `.env.local` and run `npm run apply:schema` before starting Next.js. Run it again when you upgrade. It applies everything or nothing and keeps what’s saved. [A test](src/server/schema.test.ts) upgrades every version `main` has had since we set up the live database. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/evidence.md#saving-a-try).
 
 ### Daily cleanup
 
-An open page can still send a report while its try is saved. After the first hour of the new Pacific day, the next visit [clears expired games](src/server/cleanup.ts). This removes rules, explanations, links and the record of who reported a verdict. Reports, daily totals and the spending ledger survive. [See what the tests verify](docs/portfolio.md#crossing-pacific-midnight).
+An open page can still send a report while its try is saved. After the first hour of the new Pacific day, the next visit [clears expired games](src/server/cleanup.ts). This removes rules, explanations, links and the record of who reported a verdict. Reports, daily totals and the spending ledger survive. [See what the tests verify](docs/evidence.md#crossing-pacific-midnight).
 
 On Vercel, the [daily schedule](vercel.json) calls [the cleanup route](app/api/cleanup/route.ts) at 09:00 UTC so it also runs on quiet days. The route requires [Vercel’s authorization header](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#securing-cron-jobs). The [actual start time can vary](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing#hobby-scheduling-limits). Link expiry is independent of that schedule.
 
@@ -187,11 +187,11 @@ PGlite handles one transaction at a time, so the last two test concurrent reques
 
 ### The $20 cap
 
-The paid comparison draws from $5 for testing and live judging draws from $15 for play. The [spending guard](src/server/spending.ts) reserves each attempt against the shared ledger. [Its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/portfolio.md#holding-the-20-cap).
+The paid comparison draws from $5 for testing and live judging draws from $15 for play. The [spending guard](src/server/spending.ts) reserves each attempt against the shared ledger. [Its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/evidence.md#holding-the-20-cap).
 
 One network can cause 60 paid readings per Pacific day, however many browsers it opens. That is 20 full games. Submitting wording that was already read that day costs nothing and doesn't count.
 
-Once the money can't cover another reading, a new visitor gets only the demo. A player keeps their scores and tries and can still give up. The $15 for play never refills by itself. Fixed readings spend nothing. See [what happens when judging fails](docs/portfolio.md#when-judging-fails).
+Once the money can't cover another reading, a new visitor gets only the demo. A player keeps their scores and tries and can still give up. The $15 for play never refills by itself. Fixed readings spend nothing. See [what happens when judging fails](docs/evidence.md#when-judging-fails).
 
 A new database has no ledger, and without one every paid call is refused. Before the first paid call, run `insert into ledger default values;` on the database that testing and play will share. Do this once for the whole project, because a ledger in a second database would allow another $20.
 

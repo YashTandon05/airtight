@@ -22,4 +22,4 @@ Implemented on 2026-12-25.
 - [Game checks](../../../app/api/tries/route.test.ts) and [production checks](../../../tests/build.test.ts) cover the unlocked feedback, best rule, refresh and separate example request. A tie shows the first best rule’s cases.
 - Verified all three finishes in Chromium on the [practice puzzle](../../../README.md#finish-the-practice-puzzle), including narrow layouts. Cancel and Escape both kept the draft and two tries after 6/10 without sending a request.
 - On PostgreSQL 17, all 20 races between a final submission and confirmed surrender accepted exactly one finish. A confirmed surrender survived an application restart.
-- [Portfolio evidence](../../../docs/portfolio.md#finishing-and-revealing-cases) leaves the combined item open for ticket 05’s delivery retry checks.
+- [Portfolio evidence](../../../docs/evidence.md#finishing-and-revealing-cases) leaves the combined item open for ticket 05’s delivery retry checks.

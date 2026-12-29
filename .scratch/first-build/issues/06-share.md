@@ -23,4 +23,4 @@ Implemented and reviewed on 2026-12-26.
 
 - [Sharing tests](../../../app/api/tries/sharing.test.ts) verify distinct tied rules, rejected choices, a perfect demo, a returning puzzle and both Pacific clock changes. A separate Postgres test blocks two requests across midnight and verifies neither returns a link or result.
 - [Chrome tests](../../../tests/browser-sharing.test.ts) cover all four combinations in isolated guest sessions, previews, an open result on fast and slow device clocks, and a tab restored after finishing elsewhere.
-- [Portfolio evidence](../../../docs/portfolio.md#comparing-results) includes a [practice walkthrough](../../../README.md#compare-with-a-friend). Deleting expired records remains in ticket 10. Measuring invitations and resulting games remains in ticket 14.
+- [Portfolio evidence](../../../docs/evidence.md#comparing-results) includes a [practice walkthrough](../../../README.md#compare-with-a-friend). Deleting expired records remains in ticket 10. Measuring invitations and resulting games remains in ticket 14.

@@ -28,7 +28,7 @@
 
 ### Local verification on 2026-12-28
 
-Implemented on `ticket-13`. The [rehearsal](../../../docs/portfolio.md#judging-new-wording) used the production build, Chrome, local Postgres and simulated OpenAI replies. A new rule, a deliberate repeat and a paraphrase used three tries and two requests. The [route checks](../../../app/api/tries/live.test.ts) verify the request contents, both balances, withheld feedback, rejected readings and the demo. The [concurrency checks](../../../app/api/tries/judging.test.ts) also cover request limits and late scores.
+Implemented on `ticket-13`. The [rehearsal](../../../docs/evidence.md#judging-new-wording) used the production build, Chrome, local Postgres and simulated OpenAI replies. A new rule, a deliberate repeat and a paraphrase used three tries and two requests. The [route checks](../../../app/api/tries/live.test.ts) verify the request contents, both balances, withheld feedback, rejected readings and the demo. The [concurrency checks](../../../app/api/tries/judging.test.ts) also cover request limits and late scores.
 
 The first visit pins `gpt-6.2-sol-v1` with both server credentials, otherwise `fixed-v1`. The model settings, instructions and scorer match `f5e3451`. Reapplying the [schema](../../../src/server/schema.sql) twice on a local PostgreSQL 17.5 database upgraded from `c314a12` kept its score, open ledger, charge and reservation. Apply it to the shared database before running this version. The new `submissions.waiting_until` holds a deadline for a guest waiting on a reading.
 
