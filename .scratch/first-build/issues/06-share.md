@@ -17,10 +17,10 @@
 ## Comments
 
 - **From ticket 09.** The demo never reads the guest cookie, so neither an example nor the revealed 10/10 rule creates a try or a finish. If sharing and unlocking depend on the guest's own finished game, the demo can't reach them. Once the demo has shown the 10/10 rule, submitting it gets a 409 for the rest of that day, but a score someone already earned with it stands.
-- **From the ticket 09 retro.** [`browser.test.ts`](../../../tests/browser.test.ts) plays the production build in Chrome. Each `visit()` starts as a new guest with cookies of its own, so it can stand in for the second browser.
+- **From the ticket 09 retro.** [`chrome.ts`](../../../tests/chrome.ts) opens the production build in Chrome. Each `visit()` starts as a new guest with cookies of its own, so it can stand in for the second browser.
 
 Implemented and reviewed on 2026-12-26.
 
 - [Sharing tests](../../../app/api/tries/sharing.test.ts) verify distinct tied rules, rejected choices, a perfect demo, a returning puzzle and both Pacific clock changes. A separate Postgres test blocks two requests across midnight and verifies neither returns a link or result.
-- [Chrome tests](../../../tests/browser.test.ts) cover all four combinations in isolated guest sessions, previews, an open result on fast and slow device clocks, and a tab restored after finishing elsewhere.
+- [Chrome tests](../../../tests/browser-sharing.test.ts) cover all four combinations in isolated guest sessions, previews, an open result on fast and slow device clocks, and a tab restored after finishing elsewhere.
 - [Portfolio evidence](../../../docs/portfolio.md#comparing-results) includes a [practice walkthrough](../../../README.md#compare-with-a-friend). Deleting expired records remains in ticket 10. Measuring invitations and resulting games remains in ticket 14.

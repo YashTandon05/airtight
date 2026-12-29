@@ -12,7 +12,7 @@ Each item belongs to the numbered first-build tickets below. When completing tho
   - Evidence: [how to run it](../README.md#run-the-demo), the [practice puzzle](../puzzles/practice-umbrellas.json), the [scoring tests](../src/game/score.test.ts) and the [build checks](../tests/build.test.ts). The second practice example scores 7/10 with one reason each way.
   - Verified on 2026-12-25 from an anonymous clone of commit `3b5e022`: the demo, `npm test` and `npm run test:build` all worked without credentials or the private puzzle.
 - [x] **03–05** Show one submission from browser to server to Postgres in a small diagram. Explain why a delivery retry, deliberate repeat and second guest produce different histories. Link the tests that prove it.
-  - Follow [one submission and its retries](#saving-a-try) through to [finishing and revealing cases](#finishing-and-revealing-cases). The [submission tests](../app/api/tries/route.test.ts) check separate histories and judgment reuse. The [production checks](../tests/build.test.ts) cover concurrent deliveries, a lost final reply and refresh. The [browser tests](../tests/browser.test.ts) lose a reply in Chrome and recover its score.
+  - Follow [one submission and its retries](#saving-a-try) through to [finishing and revealing cases](#finishing-and-revealing-cases). The [submission tests](../app/api/tries/route.test.ts) check separate histories and judgment reuse. The [production checks](../tests/build.test.ts) cover concurrent deliveries, a lost final reply and refresh. The [browser tests](../tests/browser-play.test.ts) lose a reply in Chrome and recover its score.
 - [x] **08–10** Run offline tests and typechecking in CI without production secrets. Link a passing run showing the three-cent race, uncertain billing, incomplete verdicts and a late score across Pacific midnight.
   - [CI passed on the ticket 10 merge `e73b6d9`](https://github.com/YashTandon05/airtight/actions/runs/51951237414). The [workflow at that commit](https://github.com/YashTandon05/airtight/blob/e73b6d997479976d2a2ecfd26702973f26aa3ce0/.github/workflows/check.yml) ran typechecking, the offline suite, PostgreSQL 17 and the lock checks. Reproduce [the three-cent race and uncertain billing](#holding-the-20-cap), [incomplete verdicts](#when-judging-fails) and [a late score](#crossing-pacific-midnight) with [the local checks](../README.md#checks).
 
@@ -54,7 +54,7 @@ All three submissions share one [judgment in Postgres](../src/server/schema.sql)
 
 ### Judging new wording
 
-On 2026-12-28, [Chrome](../tests/browser.test.ts) played the production build against local Postgres and [simulated OpenAI replies](../tests/simulate-openai.cjs). [Run the rehearsal](../README.md#live-judging) without credentials. Three tries scored 7, 7 and 7. For the same simulated usage, the two calls cost $0.0044 each with Terra and $0.0088 each in the original Sol rehearsal. No money was spent.
+On 2026-12-28, [Chrome](../tests/browser-play.test.ts) played the production build against local Postgres and [simulated OpenAI replies](../tests/simulate-openai.cjs). [Run the rehearsal](../README.md#live-judging) without credentials. Three tries scored 7, 7 and 7. For the same simulated usage, the two calls cost $0.0044 each with Terra and $0.0088 each in the original Sol rehearsal. No money was spent.
 
 | Action | What happened |
 | --- | --- |
@@ -64,7 +64,7 @@ On 2026-12-28, [Chrome](../tests/browser.test.ts) played the production build ag
 
 The [first visit](../src/server/daily.ts) pins the judge for the date. The [editor notice](../app/page.test.ts) follows that choice. The [live route checks](../app/api/tries/live.test.ts) inspect the ten cases sent with each rule, the two misses returned while revising and both balances. Play uses the [same adapter](../src/server/openai.ts), [instructions](../src/server/judge.ts) and [scorer](../src/game/score.ts) as the comparison. Only evaluation asks for fresh readings of identical wording.
 
-Five guests waiting for the same rule used to risk five charges if the judge timed out. Now the [waiting guests](../app/api/tries/judging.test.ts) share the failure. They keep their tries, and one reservation stays on the ledger. A retry must reserve again. A reload checks the guest’s claim or their submission’s wait time without storing the wording in browser storage. A [second Chrome check](../tests/browser.test.ts) opens **I disagree** before the last score arrives. The report stays open until the player chooses what to do.
+Five guests waiting for the same rule used to risk five charges if the judge timed out. Now the [waiting guests](../app/api/tries/judging.test.ts) share the failure. They keep their tries, and one reservation stays on the ledger. A retry must reserve again. A reload checks the guest’s claim or their submission’s wait time without storing the wording in browser storage. A [second Chrome check](../tests/browser-sharing.test.ts) opens **I disagree** before the last score arrives. The report stays open until the player chooses what to do.
 
 A [controlled reply](../app/api/tries/live.test.ts) put another sealed case in a reason the player would see. The game rejects that reading before saving it. The check catches quotations across changes in punctuation, spacing and capitalization. It cannot rule out a paraphrase. This was a simulated disclosure, with no evidence of one in the comparison.
 
@@ -76,7 +76,7 @@ The [server](../src/server/game.ts) reads the verdicts from the judgment that ea
 
 ### Comparing results
 
-[Try a tie in two browsers](../README.md#compare-with-a-friend). The [Chrome tests](../tests/browser.test.ts) check all four combinations of including a rule and finishing the game. They also check the preview, the page before JavaScript runs and a tab left open through reset.
+[Try a tie in two browsers](../README.md#compare-with-a-friend). The [Chrome tests](../tests/browser-sharing.test.ts) check all four combinations of including a rule and finishing the game. They also check the preview, the page before JavaScript runs and a tab left open through reset.
 
 The [link](../app/share.tsx) carries a random ID after `#`. The browser leaves that part out of the page request and asks for the result separately. [Postgres](../src/server/schema.sql) records the daily game, sender and optional try number. The [server](../src/server/game.ts) checks the sender’s best score when creating the link and the recipient’s finish when reading it. Sharing makes no copy of the wording for review.
 
@@ -96,9 +96,9 @@ Players who submit the same words share a judgment, so they also share a report.
 
 On the [review page](../src/reports/review.html), a person reads the rule before the judge's verdict appears. If they read it differently, that's a judge error. They can change their answer afterwards, so only the first one is blind. Later evaluation gets only the reviewed reports. The score that was issued stays, along with any shared result. A report gives no permission to publish, so a public example has to be written from scratch.
 
-The [reporting tests](../app/api/tries/reporting.test.ts) try to report verdicts the player hasn't seen, delete the whole day before the review and report from a page left open past midnight. The [review tests](../src/reports/server.test.ts) check that nothing about the judge arrives before an answer. In Chrome, opening and canceling the [form](../tests/browser.test.ts) sends no request, and the [review page](../tests/review-page.test.ts) says so when it can't confirm an answer was saved.
+The [reporting tests](../app/api/tries/reporting.test.ts) try to report verdicts the player hasn't seen, delete the whole day before the review and report from a page left open past midnight. The [review tests](../src/reports/server.test.ts) check that nothing about the judge arrives before an answer. In Chrome, opening and canceling the [form](../tests/browser-sharing.test.ts) sends no request, and the [review page](../tests/review-page.test.ts) says so when it can't confirm an answer was saved.
 
-Two problems came up while building this. When Postgres refuses a row, its error quotes the row, so a failed save would have put the player's rule in the server's log. The [connection](../src/server/postgres.ts) now drops those details from every error. Running the review page beside the game also lost a saved row in the embedded database without any error. The second program now refuses to open it, and a [test](../src/server/postgres.test.ts) runs two real programs to check. Review then found that a score arriving behind the open form hid the form but left it blocking the page. A [Chrome test](../tests/browser.test.ts) now covers that.
+Two problems came up while building this. When Postgres refuses a row, its error quotes the row, so a failed save would have put the player's rule in the server's log. The [connection](../src/server/postgres.ts) now drops those details from every error. Running the review page beside the game also lost a saved row in the embedded database without any error. The second program now refuses to open it, and a [test](../src/server/postgres.test.ts) runs two real programs to check. Review then found that a score arriving behind the open form hid the form but left it blocking the page. A [Chrome test](../tests/browser-sharing.test.ts) now covers that.
 
 ### Holding the $20 cap
 
@@ -142,7 +142,7 @@ The [judging tests](../app/api/tries/judging.test.ts) accept a third rule at 11:
 
 One PostgreSQL test holds the claim open across midnight. Saving the third try and releasing the claim used to take two transactions. In between, a report could preserve a verdict the player never saw. Both changes now commit together. While the claim waits, the player can still report a miss shown on the second try. Only that report survives cleanup.
 
-The [Chrome tests](../tests/browser.test.ts) delay a reply in transit, replay a late score in a different browser and restore a tab from memory. The [reporting tests](../app/api/tries/reporting.test.ts) send a report from yesterday’s open page at 12:59:59 a.m. and start cleanup one second later. A reviewer can still check that verdict.
+The [Chrome tests](../tests/browser-play.test.ts) delay a reply in transit, replay a late score in a different browser and restore a tab from memory. The [reporting tests](../app/api/tries/reporting.test.ts) send a report from yesterday’s open page at 12:59:59 a.m. and start cleanup one second later. A reviewer can still check that verdict.
 
 The [cleanup tests](../src/server/cleanup.test.ts) use different words for a shared rule, a reported rule, a failed attempt and the explanations. They check the stored rows after two cleanups and settle an outstanding bill. Of the day itself, only [one row of numbers](#measuring-play) is left.
 
@@ -182,7 +182,7 @@ Rehearsal on 2026-12-28, judged by gpt-6.1-terra-v1. The counts can still change
 | Bea submits new wording. The test has already marked their network’s 60 readings as used. | A cap refusal and no call |
 | Bea submits Alex’s first rule, scores 7/10 and gives up | A resulting game, a reused judgment and a finish |
 
-Three judgments and one incomplete reading account for all four calls at $0.0044 each. The [Chrome test](../tests/browser.test.ts) checks that the play allowance fell by the same $0.0176. A [test that plays random games](../app/api/tries/random-games.test.ts) repeats that check after timeouts, collisions and an empty allowance.
+Three judgments and one incomplete reading account for all four calls at $0.0044 each. The [Chrome test](../tests/browser-play.test.ts) checks that the play allowance fell by the same $0.0176. A [test that plays random games](../app/api/tries/random-games.test.ts) repeats that check after timeouts, collisions and an empty allowance.
 
 | Number | What it counts | What it can’t tell you |
 | --- | --- | --- |

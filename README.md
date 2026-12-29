@@ -92,12 +92,12 @@ With the private development data, `npm run compare:judges` prints the original 
 
 ## Live judging
 
-To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They use the public practice puzzle, a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
+To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They use the public practice puzzle, a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser-play.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
 
 ```sh
 npm run test:postgres -- app/api/tries/live.test.ts app/api/tries/judging.test.ts app/page.test.ts
 npm run build
-npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts
+npm run test:postgres -- --config vitest.build.config.ts tests/browser-play.test.ts
 ```
 
 **Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls. Run `npm run apply:schema` before starting a version that changed [the schema](src/server/schema.sql).
@@ -116,7 +116,7 @@ To play that rehearsal **without paying**, use PostgreSQL and Chrome. Two browse
 
 ```sh
 npm run build
-npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow" --reporter=default
+npm run test:postgres -- --config vitest.build.config.ts tests/browser-play.test.ts -t "measurements follow" --reporter=default
 ```
 
 **Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server when real players get the link. It has to be running before anyone submits a rule that Pacific day, because a day keeps its label after that. On Vercel, deploy again after setting it. [A running site keeps its old settings](https://vercel.com/docs/environment-variables). The summary never adds rehearsals to days with real players.
@@ -162,7 +162,7 @@ On Vercel, the [daily schedule](vercel.json) calls [the cleanup route](app/api/c
 
 ### Checks
 
-`npm run check` runs everything below, and CI runs the same command on every push. It takes about three minutes and needs Google Chrome and PostgreSQL. A failure doesn't stop the rest, so one run shows every problem.
+`npm run check` runs everything below, and CI runs the same command on every push. It takes about three minutes and needs Google Chrome and PostgreSQL. It already runs two suites at a time where it can. A third saves little and slows the others down. A failure doesn't stop the rest, so one run shows every problem.
 
 - `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
 - `npm run typecheck` checks TypeScript.

@@ -11,7 +11,6 @@ import { openReview } from "./review.ts";
 vi.stubEnv("DATABASE_URL", "");
 vi.stubEnv("AIRTIGHT_PGDATA", "memory://");
 vi.stubEnv("AIRTIGHT_PUZZLE_FILE", PRACTICE_PUZZLE);
-vi.setConfig({ testTimeout: 60_000 });
 
 const [mia, , ana] = practice.cases.map(({ situation }) => situation);
 let chrome: Browser;

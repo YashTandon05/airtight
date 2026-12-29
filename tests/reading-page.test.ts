@@ -9,7 +9,6 @@ import { puzzleSchema } from "../src/game/puzzle.ts";
 import { createReadingServer } from "../src/readings/server.ts";
 
 // Uses the page a reader opens, in the copy of Chrome you already have.
-vi.setConfig({ testTimeout: 60_000 });
 
 const puzzle = puzzleSchema.parse(practice);
 const rules = ["Bring umbrellas back dry.", "Take one umbrella."].map((rule, i) => ({ id: `r0${i + 1}`, rule, covers: "" }));

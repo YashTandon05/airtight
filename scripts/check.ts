@@ -19,14 +19,21 @@ async function run(command: string, env: Record<string, string> = {}) {
   console.log(output);
 }
 
-// One at a time. Side by side made `npm test` more than twice as slow in CI, and its tests have time limits.
-await run("lint");
-await run("typecheck");
-await run("test", { TEST_DATABASE_URL: "" }); // Embedded Postgres takes turns. A real server lets the requests collide.
-await run("test:postgres");
-await run("test:postgres -- --sequence.shuffle.tests --sequence.seed=3"); // Seed 3 runs the two cleanup tests in reverse order.
-await run("test:locks");
-await run("build");
-await run("test:postgres -- --config vitest.build.config.ts"); // Include live play in Chrome on a disposable schema.
+async function inOrder(...commands: string[]) {
+  for (const command of commands) await run(command);
+}
+
+await inOrder("lint", "typecheck");
+// Embedded Postgres uses every core, so its suite runs alone. Beside another, it took more than twice as long in CI.
+await run("test", { TEST_DATABASE_URL: "" });
+// On a real server requests collide, and two suites fit side by side. A third saved 14 seconds and made the Chrome tests 40% slower.
+await Promise.all([
+  inOrder("test:locks", "test:postgres"),
+  inOrder(
+    "build",
+    "test:postgres -- --config vitest.build.config.ts", // Include live play in Chrome on a disposable schema.
+    "test:postgres -- --sequence.shuffle.tests --sequence.seed=3", // Seed 3 runs the two cleanup tests in reverse order.
+  ),
+]);
 console.log(failed.length ? `Failed: ${failed.join(", ")}` : "Everything passed.");
 process.exitCode = failed.length ? 1 : 0;
