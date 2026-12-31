@@ -33,7 +33,7 @@
   3. Check that you agree with every goal, and work out how your own rule would have done.
   4. If you agree, add its name, such as `night-train`, to `reviewed.json`. If you don’t, leave it out. A changed case needs a new seal and another review.
   5. Close that PowerShell window before you start another game, because it keeps both settings.
-- **How to put this online.** Run `npm run apply:schema`, [deploy](../../../README.md#host-it-on-vercel) and then run `npm run save:puzzles`. Keep that order, because the version that’s online now can’t take turns. Until you add a name, the fridge comes back every day.
+- **Online since 2026-12-31.** The site runs `e486f81`, and the [pilot check](../../../docs/evidence.md#checking-the-pilot) passed there. Only the fridge is in rotation, so it comes back every day. After you add a name to `reviewed.json`, run `npm run save:puzzles`. The site doesn’t need another deployment, because it already has all five pictures.
 - **When this is done.** Once a person has reviewed all four, tick the first item and set the status to `done`. [Ticket 18](18-unseen-readings.md) needs readers who haven’t played them.
 
 ## Standards
