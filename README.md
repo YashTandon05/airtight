@@ -150,7 +150,7 @@ npm run test:postgres -- --config vitest.build.config.ts tests/pilot.test.ts
 
 [See what both found](docs/evidence.md#checking-the-pilot).
 
-`npm run status` shows what the live database holds: the saved puzzle, any open day, the last day cleaned up, the money spent and the reports to review. It changes nothing.
+`npm run status` shows what the live database holds: the puzzles for the coming days, any open day, the last day cleaned up, the money spent and the reports to review. It changes nothing.
 
 To check that nobody’s words reached Vercel’s logs, save them soon after a game. A free account keeps them for an hour. `check:logs` names anything private it finds without printing it. Delete the files afterwards.
 
