@@ -1,6 +1,6 @@
 # What a reviewer should be able to verify
 
-Guests can write and revise original rules with GPT-6.1 Terra, the judge selected in the [paid comparisons](model-comparison.md). A [local rehearsal](evidence.md#judging-new-wording) exercises the live game with simulated OpenAI replies, and a second one shows how [play is measured](evidence.md#measuring-play). The [pilot check](evidence.md#checking-the-pilot) passed on the unlisted site with the real judge. The link stays private until the nightly cleanup has run by itself, and no real player has been measured yet.
+Guests can write and revise original rules with GPT-6.1 Terra, the judge selected in the [paid comparisons](model-comparison.md). A [local rehearsal](evidence.md#judging-new-wording) exercises the live game with simulated OpenAI replies, and a second one shows how [play is measured](evidence.md#measuring-play). The [pilot check](evidence.md#checking-the-pilot) passed on the unlisted site with the real judge, so its link can go to testers. No real player has been measured yet.
 
 Players can recover a lost reply without spending another try, finish their daily puzzle and inspect all ten cases for their best rule. They can compare rules after both friends finish and report a verdict without changing a score. At midnight Pacific, links expire and everyone gets three fresh tries. A late score appears once. The demo remains separate.
 

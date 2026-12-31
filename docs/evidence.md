@@ -222,6 +222,8 @@ The rest needed the real site:
 | A rule that was already read is scored | About 0.3 seconds |
 | Nobody visits for six minutes, so Neon goes to sleep | The next page took 2.6 seconds and the one after it 0.5. Nothing failed. |
 | We start the cleanup early | It runs. Without the secret, the site refuses. |
+| Nobody visits from 2026-12-29 until 2:25 a.m. Pacific on 2026-12-31 | The cleanup ran by itself. 2026-12-28 was gone, and no later day had opened. |
+| Someone visits after that | The page took 2.9 seconds. It opened the new day with the saved puzzle and `gpt-6.1-terra-v1`, and nothing was spent. |
 
 Preparing for Vercel turned up three faults that local play had hidden:
 
@@ -245,4 +247,6 @@ The site isn’t the cause. We held connections open to it and to a `vercel.app`
 | OpenAI | We ask it not to store requests. Its abuse logs [can still hold them for 30 days](first-build.md#before-the-first-submission). | Nothing |
 | Error reports | Nothing, because Airtight doesn’t send any | Nothing |
 
-**The decision is to hold.** Everything above passed, but the link can’t go out until the nightly cleanup has run by itself. Its first chance is 2026-12-29 at 09:00 UTC. [Ticket 15](../.scratch/first-build/issues/15-unlisted-pilot.md) says how to check.
+**The decision is go**, made on 2026-12-31. The link can go to testers, and sending it is a separate step.
+
+Until then we held it back, because nobody had seen the nightly cleanup run by itself. [`npm run status`](../README.md#host-it-on-vercel) showed that it had. The cleanup leaves [a row of numbers](#measuring-play) for every day it deletes, even one that somebody only opened. The last row was 2026-12-28, so no visit had started the cleanup.
