@@ -1,21 +1,22 @@
 import { existsSync, readdirSync, readFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { findSecrets } from "../scripts/puzzle-secrets.ts";
 import { puzzleSchema } from "../src/game/puzzle.ts";
-import { PRACTICE_PUZZLE, PRIVATE_PUZZLE } from "../src/server/load-puzzle.ts";
+import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
+import { privatePuzzleFiles } from "./puzzles.ts";
 import { startSite } from "./site.ts";
 
-// Runs against the output of `next build`. The private puzzle is also checked
-// on a machine that has it. Assertions compare
+// Runs against the output of `next build`. The private puzzles are also checked
+// on a machine that has them. Assertions compare
 // labels and never raw text, so a failure can't print private wording.
-const files = [PRACTICE_PUZZLE, PRIVATE_PUZZLE].filter((file) => existsSync(file));
+const files = [PRACTICE_PUZZLE, ...privatePuzzleFiles].map((file) => ({ name: basename(file), file }));
 
 test("the files for a host include nothing private and no puzzle, not even the public one", () => {
   expect(["private", "puzzles"].filter((folder) => existsSync(join(".next/standalone", folder)))).toEqual([]);
 });
 
-describe.concurrent.each(files)("the production build serving %s", (file) => {
+describe.concurrent.each(files)("the production build serving $name", ({ file }) => {
   const puzzle = puzzleSchema.parse(JSON.parse(readFileSync(file, "utf8")));
 
   let origin: string;
@@ -125,6 +126,14 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     expect(html.includes("Reveal a verified 10/10 rule")).toBe(true);
     expect(findSecrets(puzzle, html).filter((label) => label.startsWith("case "))).toHaveLength(10);
     expect(findSecrets(puzzle, page)).not.toContain("winning rule");
+  });
+
+  test("the winning rule matches all ten cases, and the page shows them", async () => {
+    const { submit, refresh } = await newBrowser();
+    expect((await submit(puzzle.winning.rule)).status).toBe(200);
+    const html = (await refresh()).split("<script>")[0];
+    expect(html.includes("Best score 10/10")).toBe(true);
+    expect(findSecrets(puzzle, html).filter((label) => label.startsWith("case "))).toHaveLength(10);
   });
 
   test.runIf(file === PRACTICE_PUZZLE)("concurrent deliveries and a lost final reply recover the same tries", async () => {
