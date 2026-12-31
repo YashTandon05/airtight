@@ -6,7 +6,7 @@ import { expect, onTestFinished, test } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { transaction } from "../src/server/postgres.ts";
 import { rotation } from "../src/server/rotation.ts";
-import { standIns } from "../tests/stand-ins.ts";
+import { standIns } from "../tests/puzzles.ts";
 import { sealCases } from "./find-leaks.ts";
 
 type Files = Record<string, object | string>;

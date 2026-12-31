@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Puzzle } from "../game/puzzle.ts";
 import { holdQueries } from "../../tests/hold-queries.ts";
-import { standIns } from "../../tests/stand-ins.ts";
+import { standIns } from "../../tests/puzzles.ts";
 import { openGame } from "./game.ts";
 import { PRACTICE_PUZZLE } from "./load-puzzle.ts";
 import { transaction } from "./postgres.ts";
