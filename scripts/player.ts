@@ -2,11 +2,17 @@ import type { BrowserContext, Locator, Page } from "playwright-core";
 
 // What a player does on the page, for anything that plays the game in Chrome.
 
-/** Opens a page and waits until React answers clicks and typing. */
+/** Opens the game, continuing past the story on a fresh day. */
 export async function open(guest: BrowserContext, url: string) {
   const page = await guest.newPage();
   await page.goto(url, { waitUntil: "networkidle" });
+  await startWriting(page);
   return page;
+}
+
+async function startWriting(page: Page) {
+  const start = page.getByRole("button", { name: "Write a rule", exact: true });
+  if (await start.isVisible()) await start.click();
 }
 
 export const editor = (page: Page) => page.getByRole("textbox", { name: "Your rule" });
@@ -17,6 +23,7 @@ export const choice = (page: Page) => page.getByRole("combobox", { name: "What t
 export const link = (page: Page) => page.getByRole("textbox", { name: "Result link" });
 
 export async function submit(page: Page, rule: string) {
+  await startWriting(page); // A reload before the first score can show the story again.
   await editor(page).fill(rule);
   await press(page, "Submit rule");
 }

@@ -1,33 +1,19 @@
 import { cookies } from "next/headers";
+import Image from "next/image";
 import { openGame } from "../src/server/game.ts";
 import { readGuest } from "../src/server/guest.ts";
+import { illustration } from "./art/illustration.ts";
 import { Demo } from "./demo.tsx";
+import { Masthead } from "./masthead.tsx";
 import { Play } from "./play.tsx";
 
 export default async function Page() {
   const guest = readGuest(await cookies());
-  const { title, setting, goal, bannedForms, examples, gameId, resetInMs, progress, outOfBudget, live, reading } = await openGame(guest);
+  const { puzzleId, title, setting, goal, bannedForms, examples, gameId, resetInMs, progress, outOfBudget, live, reading } = await openGame(guest);
 
   return (
     <main>
-      <p className="brand">Airtight</p>
-      <h1>{title}</h1>
-      <p>{setting}</p>
-
-      <section className="goal" aria-labelledby="goal">
-        <h2 id="goal">Goal</h2>
-        <p>{goal}</p>
-      </section>
-
-      <section aria-labelledby="banned">
-        <h2 id="banned">Banned words</h2>
-        <ul className="banned">
-          {bannedForms.map((form) => (
-            <li key={form}>{form}</li>
-          ))}
-        </ul>
-      </section>
-
+      <Masthead />
       <Play
         key={gameId}
         gameId={gameId}
@@ -38,8 +24,35 @@ export default async function Page() {
         outOfBudget={outOfBudget}
         live={live}
         reading={reading}
-      />
-      <Demo key={`demo ${gameId}`} gameId={gameId} examples={examples} offerPerfect={outOfBudget} />
+      >
+        <h1>{title}</h1>
+        <Image className="scene" {...illustration(puzzleId)} width={390} height={164} unoptimized loading="eager" />
+        <section className="goal" aria-label="Goal">
+          <svg aria-hidden="true" width="34" height="24" viewBox="0 0 34 24">
+            <path d="M2 23 5 3 31 23" stroke="currentColor" fill="var(--field)" strokeWidth="2" strokeLinejoin="round" />
+          </svg>
+          <p>{goal}</p>
+        </section>
+        <section className="restrictions" aria-labelledby="banned">
+          <h2 id="banned">
+            <svg aria-hidden="true" viewBox="0 0 18 18" width="18" height="18" fill="none" stroke="var(--warning)" strokeWidth="2.4">
+              <circle cx="9" cy="9" r="7.5" />
+              <path d="M4 4l10 10" />
+            </svg>
+            Banned words
+          </h2>
+          <ul className="banned">
+            {bannedForms.map((form) => <li key={form}>{form}</li>)}
+          </ul>
+        </section>
+      </Play>
+      <div className="extras">
+        <details className="setting" key={gameId}>
+          <summary>Read the setting</summary>
+          <p>{setting}</p>
+        </details>
+        <Demo key={`demo ${gameId}`} gameId={gameId} examples={examples} offerPerfect={outOfBudget} />
+      </div>
     </main>
   );
 }

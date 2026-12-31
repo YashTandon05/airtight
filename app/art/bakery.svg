@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 390 164" stroke="#112947" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">
+  <defs>
+    <g id="stripe">
+      <path d="M0 0H56V26a14 14 0 0 1-28 0 14 14 0 0 1-28 0Z" fill="#f55238"/>
+      <path d="M28 0H56V26a14 14 0 0 1-28 0Z" fill="#fff9e9"/>
+      <path d="M0 20H56"/>
+    </g>
+    <g id="loaf">
+      <rect width="26" height="106" rx="13" fill="#ffb746"/>
+      <path d="M8 15 19 9M7 31l12-7M7 46l12-7M7 61l12-7" stroke="#fff3b6" stroke-width="5"/>
+    </g>
+    <g id="bun">
+      <path d="M0 22C0-7 52-7 52 22Q51 30 45 30H7Q1 30 0 22Z" fill="#ffda48"/>
+      <path d="M12 16Q22 2 34 12Q44 22 28 23Q19 22 26 17" fill="none" stroke="#d37737" stroke-width="4"/>
+    </g>
+  </defs>
+  <path fill="#75b5da" d="M-5-5H395V170H-5Z"/>
+  <path d="M0 60H390V74H0Z" fill="#5798c4" stroke="none"/>
+  <path d="M11 97 59 49M34 92l35-35M244 105l41-41M257 113l38-38" stroke="#bde4ff" stroke-width="5"/>
+  <use href="#loaf" transform="translate(104 54) rotate(24)"/>
+  <use href="#loaf" transform="translate(51 52) rotate(-10)"/>
+  <use href="#loaf" transform="translate(72 44) rotate(5)"/>
+  <path fill="#ed7858" d="M35 100H116L104 145H48Z"/>
+  <path d="M33 100H117V110H33Z" fill="#ffab76"/>
+  <path d="M52 117l8 19M65 117l5 19M81 117l-2 19M95 117l-4 19" stroke="#ffd390"/>
+  <g fill="#ffb746">
+    <path d="M133 141Q118 114 141 91Q158 72 186 75Q242 73 247 121Q248 143 232 143Z"/>
+    <path d="M149 116Q153 96 174 91M174 115Q179 95 200 92M200 114Q205 98 219 97" stroke="#fff2b2" stroke-width="8" fill="none"/>
+    <path d="M142 66Q135 52 149 48M170 63Q167 52 181 47M201 65Q213 60 209 50" stroke="#fff9e9" fill="none"/>
+  </g>
+  <use href="#bun" x="282" y="84"/><use href="#bun" x="257" y="112"/><use href="#bun" x="309" y="112"/>
+  <path d="M-5 139H395V170H-5Z" fill="#ffab76"/>
+  <path d="M-5 138H395V149H-5Z" fill="#fff9e9"/>
+  <path d="M5 25H385V54H5Z" fill="#36628b" stroke="none"/>
+  <path d="M10 0H23V138H10ZM367 0H380V138H367Z" fill="#fff9e9"/>
+  <use href="#stripe" x="-1" y="-2"/><use href="#stripe" x="55" y="-2"/><use href="#stripe" x="111" y="-2"/>
+  <use href="#stripe" x="167" y="-2"/><use href="#stripe" x="223" y="-2"/><use href="#stripe" x="279" y="-2"/><use href="#stripe" x="335" y="-2"/>
+</svg>

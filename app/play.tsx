@@ -23,11 +23,42 @@ type Props = {
   reading: boolean;
 };
 
-export function Play(props: Props) {
-  return <Reporting><Game {...props} /></Reporting>;
+export function Play({ children, ...props }: Props & { children: ReactNode }) {
+  const [writing, setWriting] = useState(false);
+  const puzzle = useRef<HTMLDivElement>(null);
+  const story = !writing && !props.reading && !props.outOfBudget && props.progress.history.length === 0;
+
+  function switchView(write: boolean) {
+    setWriting(write);
+    puzzle.current?.focus({ preventScroll: true });
+    window.scrollTo(0, 0);
+  }
+
+  return (
+    <div className={story ? "story" : "game"}>
+      <div className="puzzle" ref={puzzle} tabIndex={-1}>{children}</div>
+      <div className="writing">
+        {story && (
+          <button className="begin" type="button" onClick={() => switchView(true)}>
+            <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" stroke="currentColor" strokeWidth="2" strokeLinejoin="round" fill="#fffefa">
+              <path d="M3 15 15.5 2.5q1.7-1.7 3.6.2l2.1 2.1q1.9 1.9.2 3.6L9 21l-7 1Z" />
+              <path d="m3 15 6 6M13.4 4.6l6 6M4 20l-1 1" />
+            </svg>
+            Write a rule
+          </button>
+        )}
+        <Reporting>
+          <Game {...props} story={story} onBack={() => switchView(false)} />
+        </Reporting>
+      </div>
+    </div>
+  );
 }
 
-function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget, live, reading }: Props) {
+function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget, live, reading, story, onBack }: Props & {
+  story: boolean;
+  onBack(): void;
+}) {
   const [reply, setReply] = useState(progress);
   // A refreshed page can know more than the last reply, for example if another tab scored a try.
   const { history, triesLeft, finish } = progress.triesLeft < reply.triesLeft ? progress : reply;
@@ -43,6 +74,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   const [error, setError] = useState("");
   const dialog = useRef<HTMLDialogElement>(null);
   const result = useRef<HTMLElement>(null);
+  const latestTry = useRef<HTMLDetailsElement>(null);
   const router = useRouter();
   const { words, characters, banned, problem } = checkRule(rule, bannedForms);
 
@@ -89,7 +121,10 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
       result.current?.focus({ preventScroll: true });
       result.current?.scrollIntoView({ block: "start" });
     }
-  }, [finish, progress.finish]);
+    if (!finish && history.length > progress.history.length && !document.querySelector("dialog[open]")) {
+      latestTry.current?.scrollIntoView({ block: "nearest" });
+    }
+  }, [finish, history.length, progress.finish, progress.history.length]);
 
   function edit(text: string) {
     if (text === rule) return;
@@ -186,88 +221,107 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   if (notice && history.length === 0) return <>{friend}{notice}</>;
 
   return (
-    <section className="play" aria-labelledby="play">
+    <>
       {friend}
       {notice}
-      <div className="row">
-        <h2 id="play"><label htmlFor="rule">Your rule</label></h2>
-        <strong aria-live="polite">{`${triesLeft} ${triesLeft === 1 ? "try" : "tries"} left`}</strong>
-      </div>
-      <form method="post" onSubmit={(event) => {
-        event.preventDefault();
-        if (!reading && !problem) void play({ gameId, rule, submissionId: retryId ?? crypto.randomUUID() });
-      }}>
-        <input type="hidden" name="gameId" value={gameId} />
-        <div className="editor">
-          <div aria-hidden="true">{highlight(rule, banned)}{"\u200b"}</div>
-          <textarea
-            id="rule"
-            rows={2}
-            placeholder="Write a rule in 15 words or fewer"
-            value={rule}
-            onChange={(event) => edit(event.target.value)}
-            readOnly={reading || !!pending}
-            aria-describedby="counts problem judge"
-            aria-invalid={Boolean(rule && problem)}
-          />
+      <section className="play" aria-labelledby="play" hidden={story}>
+        <div className="row">
+          <h2 id="play"><label htmlFor="rule">Your rule</label></h2>
+          <strong className="tries" aria-live="polite">
+            <span aria-hidden="true">
+              {[1, 2, 3].map((number) => <i key={number} className={number <= triesLeft ? "left" : ""} />)}
+            </span>
+            {`${triesLeft} ${triesLeft === 1 ? "try" : "tries"} left`}
+          </strong>
         </div>
-        <div id="counts" className="row" aria-live="polite">
-          <span className={words > MAX_WORDS ? "warning" : ""}>{words}/{MAX_WORDS} words</span>
-          <span className={characters > MAX_CHARACTERS ? "warning" : ""}>{characters}/{MAX_CHARACTERS} characters</span>
-        </div>
-        <p id="judge">
-          {live ? (
-            <>
-              OpenAI reads your rule. Leave out personal details. Airtight keeps your wording for review only if you
-              send an “I disagree” report.{" "}
-              <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noreferrer">
-                OpenAI’s data policy
-              </a>
-            </>
-          ) : "Local play uses fixed readings. Only exact matches score. No AI reads your rule."}
-        </p>
-        <div className="actions">
-          <select aria-label="Load an example" value="" disabled={reading || !!pending} onChange={(event) => edit(event.target.value)}>
-            <option value="" disabled>Load an example</option>
-            {examples.map((example) => <option key={example.id} value={example.rule}>{example.rule}</option>)}
-          </select>
-          <button type="submit" disabled={reading || !!pending || !!problem}>
-            {reading || (pending && "rule" in pending) ? "Scoring…" : retryId ? "Retry submission" : "Submit rule"}
-          </button>
-        </div>
-        <p id="problem" role="status" className="warning">{error || (rule && problem)}</p>
-      </form>
-      <div className="history" aria-live="polite">
-        {tries.map((entry, index) => (
-          <details key={index} open={index === tries.length - 1}>
-            <summary>
-              <strong>{`Try ${index + 1}`}</strong>
-              <strong className="points">{`${entry.score}/10`}</strong>
-              <span>{entry.rule}</span>
-            </summary>
-            <Feedback {...entry} ownTry={entry} />
+        <form method="post" onSubmit={(event) => {
+          event.preventDefault();
+          if (!reading && !problem) void play({ gameId, rule, submissionId: retryId ?? crypto.randomUUID() });
+        }}>
+          <input type="hidden" name="gameId" value={gameId} />
+          <div className="rule-field">
+            <div className="editor">
+              <div aria-hidden="true">{highlight(rule, banned)}{"\u200b"}</div>
+              <textarea
+                id="rule"
+                rows={2}
+                placeholder="Write a rule in 15 words or fewer"
+                value={rule}
+                onChange={(event) => edit(event.target.value)}
+                readOnly={reading || !!pending}
+                aria-describedby="counts problem judge"
+                aria-invalid={Boolean(rule && problem)}
+              />
+            </div>
+            <div id="counts" className="row" aria-live="polite">
+              <span className={words > MAX_WORDS ? "warning" : ""}>{words}/{MAX_WORDS} words</span>
+              <span className={characters > MAX_CHARACTERS ? "warning" : ""}>{characters}/{MAX_CHARACTERS} characters</span>
+            </div>
+          </div>
+          <p id="problem" role="status" className="warning">{error || (rule && problem)}</p>
+          <details id="judge">
+            {live ? (
+              <>
+                <summary>OpenAI reads your rule. Leave out personal details.</summary>
+                <p>
+                  Airtight keeps your wording for review only if you send an “I disagree” report.{" "}
+                  <a href="https://developers.openai.com/api/docs/guides/your-data" target="_blank" rel="noreferrer">
+                    OpenAI’s data policy
+                  </a>
+                </p>
+              </>
+            ) : (
+              <>
+                <summary>Local play uses fixed readings.</summary>
+                <p>Only exact matches score. No AI reads your rule.</p>
+              </>
+            )}
           </details>
-        ))}
-      </div>
-      {history.length > 0 && (
-        <>
-          <button className="give-up" type="button" disabled={!!pending} onClick={() => dialog.current?.showModal()}>
-            {pending && "confirmGiveUp" in pending ? "Finishing…" : "Give up"}
-          </button>
-          <dialog ref={dialog} aria-labelledby="confirm" aria-describedby="consequence">
-            <h3 id="confirm">Finish with {bestScore(history)}/10?</h3>
-            <p id="consequence">
-              You’ll give up {triesLeft === 1 ? "your last try" : "both remaining tries"} and see all ten cases.
-              You can’t undo this.
-            </p>
-            <form className="actions" method="dialog">
-              <button type="submit" className="secondary">Cancel</button>
-              <button type="submit" onClick={() => play({ gameId, confirmGiveUp: true })}>Finish now</button>
-            </form>
-          </dialog>
-        </>
-      )}
-    </section>
+          <div className="actions">
+            <button type="submit" disabled={reading || !!pending || !!problem}>
+              {reading || (pending && "rule" in pending) ? "Scoring…" : retryId ? "Retry submission" : "Submit rule"}
+            </button>
+            <select aria-label="Load an example" value="" disabled={reading || !!pending} onChange={(event) => edit(event.target.value)}>
+              <option value="" disabled>Load an example</option>
+              {examples.map((example) => <option key={example.id} value={example.rule}>{example.rule}</option>)}
+            </select>
+          </div>
+        </form>
+        {!history.length && !reading && (
+          <button className="back" type="button" disabled={!!pending} onClick={onBack}>Back to story</button>
+        )}
+        <div className="history" aria-live="polite">
+          {tries.map((entry, index) => (
+            <details key={index} open={index === tries.length - 1} ref={index === tries.length - 1 ? latestTry : null}>
+              <summary>
+                <strong>{`Try ${index + 1}`}</strong>
+                <strong className="points">{`${entry.score}/10`}</strong>
+                <span>{entry.rule}</span>
+              </summary>
+              <Feedback {...entry} ownTry={entry} />
+            </details>
+          ))}
+        </div>
+        {history.length > 0 && (
+          <>
+            <button className="give-up" type="button" disabled={!!pending} onClick={() => dialog.current?.showModal()}>
+              {pending && "confirmGiveUp" in pending ? "Finishing…" : "Give up"}
+            </button>
+            <dialog ref={dialog} aria-labelledby="confirm" aria-describedby="consequence">
+              <h3 id="confirm">Finish with {bestScore(history)}/10?</h3>
+              <p id="consequence">
+                You’ll give up {triesLeft === 1 ? "your last try" : "both remaining tries"} and see all ten cases.
+                You can’t undo this.
+              </p>
+              <form className="actions" method="dialog">
+                <button type="submit" className="secondary">Cancel</button>
+                <button type="submit" onClick={() => play({ gameId, confirmGiveUp: true })}>Finish now</button>
+              </form>
+            </dialog>
+          </>
+        )}
+      </section>
+    </>
   );
 }
 

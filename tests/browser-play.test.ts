@@ -20,6 +20,53 @@ const timed = (tries: number) => vi.waitFor(async () => {
 }, { timeout: 5000 });
 const MINUTE = 60_000;
 
+test.each([360, 1280])("the daily story leads to all banned words and the editor at %ipx", async (width) => {
+  const page = await chrome.newPage({ viewport: { width, height: 800 } });
+  await page.goto(site.origin, { waitUntil: "networkidle" });
+  await see(page, practice.goal);
+  expect(await editor(page).isVisible()).toBe(false);
+  const banned = page.getByRole("region", { name: "Banned words" });
+  expect(await banned.isVisible()).toBe(false);
+  await press(page, "Write a rule");
+  expect(await banned.getByRole("listitem").allInnerTexts()).toEqual(practice.bannedForms);
+  await see(page, "3 tries left");
+  await editor(page).fill("Borrow one umbrella.");
+  await see(page, "3/15 words");
+  await see(page, "Replace the highlighted words.");
+  expect(await page.getByRole("button", { name: "Submit rule" }).isDisabled()).toBe(true);
+  await press(page, "Back to story");
+  await press(page, "Write a rule");
+  const help = page.getByText("How to play", { exact: true });
+  await help.click();
+  await see(page, "Your best score counts.");
+  await help.click();
+  expect(await editor(page).inputValue()).toBe("Borrow one umbrella.");
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  await see(page, mia);
+  await page.reload({ waitUntil: "networkidle" });
+  expect(await editor(page).isVisible()).toBe(true);
+  await submit(page, nine);
+  await see(page, "1 try left");
+  await see(page, "9/10");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("a returning player starts the next Pacific day with the story again", async () => {
+  const live = await startLiveSite();
+  await live.control({ now: "2026-07-15T23:50:00-07:00" });
+  const page = await visit(undefined, live.origin);
+  await submit(page, seven);
+  await see(page, "2 tries left");
+
+  await live.control({ now: "2026-07-16T00:00:05-07:00" });
+  await page.reload({ waitUntil: "networkidle" });
+  expect(await editor(page).isVisible()).toBe(false);
+  await press(page, "Write a rule");
+  await see(page, "3 tries left");
+  await see(page, "Banned words");
+});
+
 test("a score whose reply got lost comes back without spending another try, timed from the first press", async () => {
   const page = await visit();
   await page.clock.install();

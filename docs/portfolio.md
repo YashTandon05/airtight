@@ -29,8 +29,7 @@ Each item belongs to the numbered first-build tickets below. When completing tho
 
 ## Show the finished game
 
-- [ ] **15–17** Put a short gameplay recording or screenshots near the top of the README using authored practice material. Show a revision and its effect. Keep the pilot URL unlisted until broad promotion is approved.
-  - Nothing is recorded yet. [Ticket 17](../.scratch/first-build/issues/17-illustrated-identity.md) changes how the game looks, so the recording comes after it.
+- [x] **15–17** The [README](../README.md#airtight) shows a [first try](images/umbrellas-first-try.png) and [revision](images/umbrellas-revision.png) in the public café puzzle. Submit the second and third examples in order to reproduce the change from 7/10 to 9/10. The [browser tests](../tests/browser-play.test.ts) follow the same path on narrow and wide screens. The pilot address stays unlisted.
 - [ ] **18–20** Publish the frozen evaluation report with matches out of 400 and complete judgments out of 40, including missing answers and unsuccessful runs. Show the beta decision and an authored reproduction of a verified error, identifying the affected version. Link the public game when eligible.
 
 ## Publication boundary
