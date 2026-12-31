@@ -44,6 +44,7 @@ type Counts = {
   /** Whether it was played before real players had the link. */
   rehearsal: boolean;
   judge_version: string;
+  puzzle_id: string | null;
   players: number;
   /** Players whose browser had a score on an earlier day. */
   returning_players: number;
@@ -105,7 +106,7 @@ const counts = `
            bool_or(revised) as revised, bool_or(played_before) as played_before
       from tries group by guest_id
   )
-  select g.day, g.rehearsal, g.judge_version, g.unused_readings, p.*, s.*, b.*, t.*, l.*, a.*, j.*
+  select g.day, g.rehearsal, g.judge_version, g.puzzle_id, g.unused_readings, p.*, s.*, b.*, t.*, l.*, a.*, j.*
     from daily_games g
    cross join (
      select count(*) as players,

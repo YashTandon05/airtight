@@ -3,7 +3,7 @@ create table if not exists puzzles (
   pack jsonb not null
 );
 
--- When this puzzle was saved for new days to open with. Null if a day brought it here from a file.
+-- When this puzzle joined the rotation. Null if it isn't in it: the host took it out, or a day brought it here from a file.
 alter table puzzles add column if not exists saved_at timestamptz;
 
 create table if not exists daily_games (
@@ -169,6 +169,7 @@ create table if not exists daily_totals (
 alter table daily_totals
   add column if not exists rehearsal boolean,
   add column if not exists judge_version text,
+  add column if not exists puzzle_id text,
   add column if not exists returning_players integer,
   add column if not exists players_with_a_miss integer,
   add column if not exists players_who_revised integer,

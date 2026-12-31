@@ -4,8 +4,8 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { puzzleSchema } from "../src/game/puzzle.ts";
 import { clearExpiredGames } from "../src/server/cleanup.ts";
-import { savePuzzle } from "../src/server/load-puzzle.ts";
 import { transaction } from "../src/server/postgres.ts";
+import { savePuzzles } from "../src/server/rotation.ts";
 import { play, submit } from "../tests/play.ts";
 import { openPaidGame, simulateJudge, timeOut } from "../tests/simulated-judge.ts";
 
@@ -43,7 +43,7 @@ Reports to review  0
   judge.reply = timeOut; // The provider may still bill this one, so all it reserved stays spoken for.
   await submit(gameId, "Carry a turquoise umbrella.");
   await transaction(async (db) => {
-    await savePuzzle(db, puzzleSchema.parse(practice));
+    await savePuzzles(db, [puzzleSchema.parse(practice)]);
     await db.query("update puzzles set saved_at = '2026-03-08T18:42:00Z'");
   });
   expect(status()).toMatchObject({ status: 0, stderr: "", stdout: `\

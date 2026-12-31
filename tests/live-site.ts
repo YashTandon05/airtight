@@ -1,11 +1,11 @@
 import { onTestFinished } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { puzzleSchema } from "../src/game/puzzle.ts";
-import { savePuzzle } from "../src/server/load-puzzle.ts";
 import { transaction } from "../src/server/postgres.ts";
+import { savePuzzles } from "../src/server/rotation.ts";
 import { startSite } from "./site.ts";
 
-export const savePractice = () => transaction((db) => savePuzzle(db, puzzleSchema.parse(practice)));
+export const savePractice = () => transaction((db) => savePuzzles(db, [puzzleSchema.parse(practice)]));
 
 /** Starts what a host would run, on a day nobody has opened yet. Only OpenAI's replies are simulated. */
 export async function startLiveSite({ puzzleSaved = true } = {}) {

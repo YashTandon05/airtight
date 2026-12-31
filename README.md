@@ -102,7 +102,7 @@ npm run test:postgres -- --config vitest.build.config.ts tests/browser-play.test
 
 **Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls. Run `npm run apply:schema` before starting a version that changed [the schema](src/server/schema.sql).
 
-On your computer, keep both variables in `.env.live` in the main checkout. The commands for reviewing reports, reading measurements, updating the schema, saving a puzzle, comparing judges and [checking the hosted site](#host-it-on-vercel) read them there. Next.js reads `.env.local` by itself, so in that file they would make `npm run dev` open the live game and pay for each new rule.
+On your computer, keep both variables in `.env.live` in the main checkout. The commands for reviewing reports, reading measurements, updating the schema, saving puzzles, comparing judges and [checking the hosted site](#host-it-on-vercel) read them there. Next.js reads `.env.local` by itself, so in that file they would make `npm run dev` open the live game and pay for each new rule.
 
 The first visit of each Pacific day chooses `gpt-6.1-terra-v1` when both variables are present, otherwise `fixed-v1`. A day already opened with `gpt-6.2-sol-v1` keeps Sol and its prices through Pacific midnight. The model switch needs no database changes. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
 
@@ -127,7 +127,7 @@ Airtight keeps [counts and no record of players](docs/adr/0007-counts-without-pl
 
 Anyone with the site’s address can play, without an account. The page asks search engines to leave it out.
 
-1. In the main checkout, run `npm run apply:schema` and then `npm run save:puzzle`. A host has no private files, so each new day opens with the puzzle that was saved last. A day that’s already open keeps its own. A changed puzzle needs a new ID.
+1. In the main checkout, run `npm run apply:schema` and then `npm run save:puzzles`. A host has no private files, so its days open with puzzles saved in the database. The second command saves every private puzzle that has a [seal](puzzles/seals.json), or none if one isn’t ready. A fresh puzzle goes first. With none left, the one that has rested longest comes back. A day that’s already open keeps its own puzzle, and a changed puzzle needs a new ID.
 2. Create a Vercel project with a name nobody can guess. Don’t connect it to this repository, because GitHub would show its address here.
 3. Give its production environment `DATABASE_URL`, `OPENAI_API_KEY` and a random [`CRON_SECRET`](#daily-cleanup).
 4. Deploy a copy without Git’s history, because a free Vercel account [only takes commits by its owner](https://vercel.com/docs/deployments/troubleshoot-project-collaboration). Delete the copy afterwards. The first command never replaces old files.

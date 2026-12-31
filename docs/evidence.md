@@ -227,7 +227,7 @@ The rest needed the real site:
 
 Preparing for Vercel turned up three faults that local play had hidden:
 
-- **No puzzle.** A host has no private files, so the first visit would have failed. Each day now [opens with a puzzle saved in the database](../src/server/saved-puzzle.test.ts).
+- **No puzzle.** A host has no private files, so the first visit would have failed. Each day now [opens with a puzzle saved in the database](../src/server/rotation.test.ts).
 - **Lost connections.** Neon closes its connections when it goes to sleep. [Losing one](../src/server/postgres.test.ts) used to stop the whole server.
 - **Distance.** This computer is far from the database, and a new rule took 14 to 19 seconds to score. The site [runs next to its database](../vercel.json).
 
