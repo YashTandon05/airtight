@@ -33,6 +33,20 @@ test("sharing starts with scores alone and offers only the two best tries", asyn
   }
 });
 
+test("feedback on a yellow tied best stays in dark ink when the player switches to dark mode", async () => {
+  const page = await finishWithTie();
+  const tied = page.getByRole("list", { name: "Your tries" }).getByRole("listitem").filter({ hasText: "Try 3 · Best" });
+  await tied.getByText("What went wrong").click();
+  await disagree(tied).waitFor();
+  const ink = () => tied.locator("summary, article h3, article p, button").evaluateAll(
+    (parts) => parts.map((part) => getComputedStyle(part).color),
+  );
+  await page.emulateMedia({ colorScheme: "light" });
+  const light = await ink();
+  await page.emulateMedia({ colorScheme: "dark" });
+  expect(await ink()).toEqual(light);
+});
+
 test("a link counts as copied once someone copies it, with the button or by hand", async () => {
   const alex = await finishWithTie();
   await alex.context().grantPermissions(["clipboard-write"], { origin: site.origin });
