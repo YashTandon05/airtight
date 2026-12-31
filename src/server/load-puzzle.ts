@@ -1,9 +1,11 @@
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join, resolve } from "node:path";
+import { z } from "zod";
 import { checkPuzzle, puzzleSchema, type Puzzle } from "../game/puzzle.ts";
 
 export const PRIVATE_FOLDER = join(mainCheckout(), "private");
-export const PRIVATE_PUZZLE = join(PRIVATE_FOLDER, "puzzles/office-fridge.json");
+export const PRIVATE_PUZZLES = join(PRIVATE_FOLDER, "puzzles");
+export const PRIVATE_PUZZLE = join(PRIVATE_PUZZLES, "office-fridge.json");
 export const PRACTICE_PUZZLE = "puzzles/practice-umbrellas.json";
 
 /** A clone without the private puzzle gets the practice one. */
@@ -24,7 +26,8 @@ export function readJson(file: string): unknown {
 /** Reads a playable puzzle from disk at request time, so its cases never enter a bundle. */
 export function loadPuzzle(file = puzzleFile()): Puzzle {
   if (!existsSync(file)) throw new Error(`${file} is missing.`);
-  const puzzle = puzzleSchema.parse(readJson(file));
+  const { data: puzzle, error } = puzzleSchema.safeParse(readJson(file));
+  if (error) throw new Error(`${file} isn't a valid puzzle: ${z.prettifyError(error)}`);
   const problems = checkPuzzle(puzzle);
   if (problems.length > 0) throw new Error(`${file} is not playable: ${problems.join("; ")}`);
   return puzzle;

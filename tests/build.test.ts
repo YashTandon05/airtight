@@ -2,8 +2,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { findSecrets } from "../scripts/puzzle-secrets.ts";
-import { puzzleSchema } from "../src/game/puzzle.ts";
-import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
+import { loadPuzzle, PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
 import { privatePuzzleFiles } from "./puzzles.ts";
 import { startSite } from "./site.ts";
 
@@ -17,7 +16,7 @@ test("the files for a host include nothing private and no puzzle, not even the p
 });
 
 describe.concurrent.each(files)("the production build serving $name", ({ file }) => {
-  const puzzle = puzzleSchema.parse(JSON.parse(readFileSync(file, "utf8")));
+  const puzzle = loadPuzzle(file);
 
   let origin: string;
   let stop: () => void;

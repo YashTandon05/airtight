@@ -1,9 +1,10 @@
 import { expect, test } from "vitest";
+import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import type { MeasuredDay } from "../src/server/measurements.ts";
 import { measurementSummary } from "./measurement-summary.ts";
 
 const quiet: MeasuredDay = {
-  day: "2027-01-04", open: false, rehearsal: false, judge_version: "gpt-6.2-sol-v1", puzzle_id: "umbrellas",
+  day: "2027-01-04", open: false, rehearsal: false, judge_version: "gpt-6.2-sol-v1", puzzle_id: practice.id,
   players: 0, returning_players: 0, players_with_a_miss: 0, players_who_revised: 0, finishes: 0, perfect_scores: 0,
   submissions: 0, failed_submissions: 0, budget_refusals: 0, network_refusals: 0, turned_away: 0,
   tries: 0, revisions: 0, fresh_tries: 0, waited_tries: 0, retried_tries: 0,
