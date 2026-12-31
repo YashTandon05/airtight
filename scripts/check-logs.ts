@@ -24,7 +24,7 @@ try {
 }
 
 async function savedText(db: Connection): Promise<LabeledText[]> {
-  const { rows: puzzles } = await db.query<{ pack: Puzzle }>("select pack from puzzles where id in (select puzzle_id from daily_games)");
+  const { rows: puzzles } = await db.query<{ pack: Puzzle }>("select pack from puzzles where exists (select 1 from daily_games)");
   if (!puzzles.length) throw new Error("The database has no game, so there is nothing to look for. Check logs on the day they're from.");
   const { rows: judgments } = await db.query<{ rule: string; answer: { verdicts: { reason: string }[] } }>("select rule, answer from judgments");
   const { rows: guests } = await db.query<{ id: string }>("select distinct guest_id::text as id from submissions");
