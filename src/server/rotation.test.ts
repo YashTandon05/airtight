@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { Puzzle } from "../game/puzzle.ts";
 import { holdQueries } from "../../tests/hold-queries.ts";
-import { standIns } from "../../tests/puzzles.ts";
+import { letter, standIns } from "../../tests/puzzles.ts";
 import { openGame } from "./game.ts";
 import { PRACTICE_PUZZLE } from "./load-puzzle.ts";
 import { transaction } from "./postgres.ts";
@@ -19,13 +19,13 @@ afterEach(() => {
   vi.useRealTimers();
 });
 
-/** Which stand-in someone gets at noon on each of these days. Anything else could be a private puzzle, so a failure mustn't print it. */
+/** Which stand-in someone gets at noon on each of these days, by letter. A failure could print the title of a private puzzle otherwise. */
 async function openOn(...days: string[]) {
   const opened = [];
   for (const day of days) {
     vi.setSystemTime(new Date(`${day}T19:00:00Z`));
     const { title } = await openGame();
-    opened.push("abcde"[standIns.findIndex((puzzle) => puzzle.title === title)]);
+    opened.push(letter(standIns.findIndex((puzzle) => puzzle.title === title)));
   }
   return opened.join("");
 }
@@ -64,7 +64,7 @@ test("a saved puzzle can't change without a new ID, and a refused save leaves th
 test("AIRTIGHT_PUZZLE_FILE still picks a puzzle to practice, whatever is saved", async () => {
   await save(a, b);
   vi.stubEnv("AIRTIGHT_PUZZLE_FILE", PRACTICE_PUZZLE);
-  expect(await openOn("2026-07-04")).toBe("e");
+  expect(await openOn("2026-07-04")).toBe("e"); // The last stand-in has the practice puzzle's title.
 });
 
 test.runIf(process.env.TEST_DATABASE_URL)("everyone gets one puzzle, even if a day opens while another visitor is choosing its puzzle", async () => {

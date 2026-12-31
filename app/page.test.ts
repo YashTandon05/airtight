@@ -1,9 +1,10 @@
 import { randomUUID } from "node:crypto";
+import { isDeepStrictEqual } from "node:util";
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import type { Puzzle } from "../src/game/puzzle.ts";
-import { answerSchema, type Miss } from "../src/game/score.ts";
+import { answerSchema, type ScoreFeedback } from "../src/game/score.ts";
 import { openGame } from "../src/server/game.ts";
 import { guestCookie } from "../src/server/guest.ts";
 import { loadPuzzle } from "../src/server/load-puzzle.ts";
@@ -11,7 +12,7 @@ import { transaction } from "../src/server/postgres.ts";
 import { savePuzzles } from "../src/server/rotation.ts";
 import { budgetLeft } from "../src/server/spending.ts";
 import { pick, play, submit } from "../tests/play.ts";
-import { privatePuzzleFiles, standIns } from "../tests/puzzles.ts";
+import { letter, privatePuzzleFiles, standIns } from "../tests/puzzles.ts";
 import { openPaidGame, runOut, simulateJudge } from "../tests/simulated-judge.ts";
 import Page from "./page.tsx";
 
@@ -38,30 +39,25 @@ afterEach(() => {
 });
 
 test.runIf(process.env.TEST_DATABASE_URL)("the notice before submission follows the day's judge, even after a key change", async () => {
-  try {
-    vi.setSystemTime(new Date("2026-07-05T06:59:59Z"));
-    const guest = randomUUID();
-    expect((await openPage(guest)).text).toContain("fixed readings");
-    vi.stubEnv("OPENAI_API_KEY", "only-on-the-server");
-    expect((await openPage(guest)).text).toContain("fixed readings");
+  vi.setSystemTime(new Date("2026-07-05T06:59:59Z"));
+  const guest = randomUUID();
+  expect((await openPage(guest)).text).toContain("fixed readings");
+  vi.stubEnv("OPENAI_API_KEY", "only-on-the-server");
+  expect((await openPage(guest)).text).toContain("fixed readings");
 
-    vi.setSystemTime(new Date("2026-07-05T07:00:00Z"));
-    const { html, text } = await openPage(guest);
-    expect(text).toContain("OpenAI reads your rule");
-    expect(text).toContain("Leave out personal details");
-    expect(text).toContain("only if you send an “I disagree” report");
-    expect(html).toContain('href="https://developers.openai.com/api/docs/guides/your-data"');
-    expect(text.indexOf("OpenAI")).toBeLessThan(text.indexOf("Submit rule"));
-    expect(html).not.toContain("only-on-the-server");
-    expect(text).not.toContain("fixed readings");
-    for (const { situation } of practice.cases) expect(text).not.toContain(situation);
+  vi.setSystemTime(new Date("2026-07-05T07:00:00Z"));
+  const { html, text } = await openPage(guest);
+  expect(text).toContain("OpenAI reads your rule");
+  expect(text).toContain("Leave out personal details");
+  expect(text).toContain("only if you send an “I disagree” report");
+  expect(html).toContain('href="https://developers.openai.com/api/docs/guides/your-data"');
+  expect(text.indexOf("OpenAI")).toBeLessThan(text.indexOf("Submit rule"));
+  expect(html).not.toContain("only-on-the-server");
+  expect(text).not.toContain("fixed readings");
+  for (const { situation } of practice.cases) expect(text).not.toContain(situation);
 
-    vi.stubEnv("OPENAI_API_KEY", "");
-    expect((await openPage(guest)).text).toContain("OpenAI reads your rule");
-  } finally {
-    vi.useRealTimers();
-    vi.unstubAllEnvs();
-  }
+  vi.stubEnv("OPENAI_API_KEY", "");
+  expect((await openPage(guest)).text).toContain("OpenAI reads your rule");
 });
 
 test("while a reading is affordable, a new visitor gets the editor and the demo", async () => {
@@ -105,44 +101,54 @@ test("once a reading is unaffordable, a player keeps their score and tries and c
   expect(finished.text).not.toContain("spent its budget");
 });
 
-const daily = privatePuzzleFiles.map((file) => loadPuzzle(file)).sort((a, b) => (a.id < b.id ? -1 : 1));
+const privatePuzzles = privatePuzzleFiles.map((file) => loadPuzzle(file)).sort((a, b) => (a.id < b.id ? -1 : 1));
+const rotations = [{ kind: "public stand-in", puzzles: standIns }, { kind: "private puzzle", puzzles: privatePuzzles }];
 
-test.each([["public stand-in", standIns], ["private puzzle", daily]] as const)("every %s has a day of its own, and comes back as a new game", async (_, puzzles) => {
+test.each(rotations.filter(({ puzzles }) => puzzles.length))("every $kind has a day of its own, and comes back as a new game", async ({ puzzles }) => {
   await rotate(...puzzles);
   const guest = randomUUID();
-  const played: { gameId: string; viewResult: string }[] = [];
+  const played: { gameId: string; link: string }[] = [];
   for (let day = 0; day < 2 * puzzles.length; day++) {
     vi.setSystemTime(Date.UTC(2026, 6, 4 + day, 19));
     const index = day % puzzles.length;
     const { cases, examples, winning } = puzzles[index];
-    const letter = "abcde"[index];
-    const todays = { title: letter, setting: letter, goal: letter, bannedForms: letter, demo: letter };
-    const shows = async () => shown(puzzles, await openPage(guest));
+    const its = letter(index);
+    const todays = { title: its, setting: its, goal: its, bannedForms: its, demo: its };
     const fromToday = (count: number) => puzzles.map((_, i) => (i === index ? count : 0));
 
     // Nothing is left of the day this puzzle had before.
-    expect(await shows()).toEqual({ ...todays, triesLeft: "3 tries left", best: undefined, cases: fromToday(0) });
+    expect(shown(puzzles, await openPage(guest))).toEqual({ ...todays, triesLeft: "3 tries left", best: undefined, cases: fromToday(0) });
     const { gameId } = await openGame(guest);
+    const view = (link: string) => play(gameId, guest, { viewResult: link });
     const before = played[day - puzzles.length];
     if (before) {
       expect((await submit(before.gameId, winning.rule, guest)).status).toBe(409);
       expect((await pick(before.gameId, { exampleId: examples[0].id })).status).toBe(409);
-      expect((await play(gameId, guest, { viewResult: before.viewResult })).status).toBe(404);
+      expect((await view(before.link)).status).toBe(404);
     }
+    // Finishing it that day doesn't unlock the rule a friend shares today either.
+    const friend = randomUUID();
+    await submit(gameId, winning.rule, friend);
+    const { resultId: link } = await (await play(gameId, friend, { share: 1 })).json();
+    const friendsRule = async () => (await (await view(link)).json()).rule === winning.rule;
+    expect(await friendsRule()).toBe(false);
+    played.push({ gameId, link });
 
     for (const { id, judgment } of examples) {
-      const { score, allowedInError, bannedInError } = await (await pick(gameId, { exampleId: id })).json();
-      expect({ id, score, feedback: labels(cases, [allowedInError, bannedInError]) }).toEqual({ id, ...earned(cases, judgment) });
+      const score = await (await pick(gameId, { exampleId: id })).json();
+      expect({ its, id, scored: isDeepStrictEqual(score, earned(cases, judgment)) }).toEqual({ its, id, scored: true });
     }
 
-    const example = examples.find(({ judgment }) => earned(cases, judgment).feedback.every(Boolean))!;
+    const example = examples.find(({ judgment }) => Object.keys(earned(cases, judgment)).length === 3)!; // It has a miss of each kind.
     expect((await submit(gameId, example.rule, guest)).status).toBe(200);
-    expect(await shows()).toEqual({ ...todays, triesLeft: "2 tries left", best: undefined, cases: fromToday(2) });
+    const revising = await openPage(guest);
+    expect(shown(puzzles, revising)).toEqual({ ...todays, triesLeft: "2 tries left", best: undefined, cases: fromToday(2) });
+    expect(reasonsOn(revising, example.judgment)).toBe(2);
     expect((await submit(gameId, winning.rule, guest)).status).toBe(200);
-    expect(await shows()).toEqual({ ...todays, triesLeft: undefined, best: "Best score 10/10", cases: fromToday(10) });
-    const { resultId } = await (await play(gameId, guest, { share: 2 })).json();
-    expect((await play(gameId, randomUUID(), { viewResult: resultId })).status).toBe(200);
-    played.push({ gameId, viewResult: resultId });
+    const finished = await openPage(guest);
+    expect(shown(puzzles, finished)).toEqual({ ...todays, triesLeft: undefined, best: "Best score 10/10", cases: fromToday(10) });
+    expect(reasonsOn(finished, winning.judgment)).toBe(10);
+    expect(await friendsRule()).toBe(true);
   }
 });
 
@@ -180,7 +186,7 @@ test("when a puzzle returns after the money ran out, its own demo still works an
   expect(await budgetLeft("play")).toBe(49_999);
 });
 
-/** Saves these puzzles for the coming days, as a host would. */
+/** Saves these puzzles for the coming days, as `npm run save:puzzles` does. */
 async function rotate(...puzzles: Puzzle[]) {
   vi.stubEnv("AIRTIGHT_PUZZLE_FILE", undefined);
   await transaction(async (db) => {
@@ -189,10 +195,12 @@ async function rotate(...puzzles: Puzzle[]) {
   });
 }
 
+type OpenedPage = Awaited<ReturnType<typeof openPage>>;
+
 /** Whose text is on a page, by letter, and how many cases of each puzzle. It repeats none of it, because some puzzles are private. */
-function shown(puzzles: readonly Puzzle[], { html, text }: Awaited<ReturnType<typeof openPage>>) {
+function shown(puzzles: Puzzle[], { html, text }: OpenedPage) {
   const whose = (parts: (puzzle: Puzzle) => string[]) =>
-    puzzles.map((puzzle, i) => (parts(puzzle).every((part) => html.includes(part)) ? "abcde"[i] : "")).join("");
+    puzzles.map((puzzle, i) => (parts(puzzle).every((part) => html.includes(part)) ? letter(i) : "")).join("");
   return {
     title: whose(({ title }) => [`<h1>${title}</h1>`]),
     setting: whose(({ setting }) => [setting]),
@@ -205,15 +213,17 @@ function shown(puzzles: readonly Puzzle[], { html, text }: Awaited<ReturnType<ty
   };
 }
 
-/** The score and feedback a fixed judgment should earn, worked out from the puzzle's file. */
-function earned(cases: Puzzle["cases"], judgment: unknown) {
-  const { verdicts } = answerSchema.parse(judgment);
-  const missed = cases.filter(({ id, target }) => verdicts.find(({ caseId }) => caseId === id)!.verdict !== target);
-  const feedback = (["banned", "allowed"] as const).map((target) => missed.find((sealed) => sealed.target === target)?.id);
-  return { score: 10 - missed.length, feedback };
-}
+/** How many of a fixed judgment's ten reasons are on a page. */
+const reasonsOn = ({ html }: OpenedPage, judgment: unknown) =>
+  answerSchema.parse(judgment).verdicts.filter(({ reason }) => html.includes(reason)).length;
 
-/** The IDs of the cases that these misses are about. */
-function labels(cases: Puzzle["cases"], misses: (Miss | null | undefined)[]) {
-  return misses.map((miss) => miss && (cases.find(({ situation }) => situation === miss.situation)?.id ?? "another puzzle's case"));
+/** The score and the first miss of each kind that a fixed judgment should earn, worked out from the puzzle's file. */
+function earned(cases: Puzzle["cases"], judgment: unknown): ScoreFeedback {
+  const { verdicts } = answerSchema.parse(judgment);
+  const misses = cases.flatMap(({ id, situation, target }) => {
+    const { verdict, reason } = verdicts.find(({ caseId }) => caseId === id)!;
+    return verdict === target ? [] : [{ verdict, miss: { situation, reason } }];
+  });
+  const [allowed, banned] = ["allowed", "banned"].map((kind) => misses.find(({ verdict }) => verdict === kind)?.miss);
+  return { score: 10 - misses.length, ...(allowed && { allowedInError: allowed }), ...(banned && { bannedInError: banned }) };
 }
