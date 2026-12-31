@@ -7,7 +7,7 @@ import { findLeaks } from "./find-leaks.ts";
 
 const problems = findLeaks({ repository: process.cwd(), privateFolder: PRIVATE_FOLDER, seals, pushed: process.argv.slice(2) });
 const clean = existsSync(PRIVATE_FOLDER)
-  ? "Sealed cases unchanged. The winning rule scores 10. Found no private text in public files or Git history."
+  ? `${Object.keys(seals).length} sealed puzzles, with their cases unchanged and a winning rule that scores 10. Found no private text in public files or Git history.`
   : "No private folder on this machine, so there is no text to search for.";
 console.log(problems.join("\n") || clean);
 process.exitCode = problems.length > 0 ? 1 : 0;

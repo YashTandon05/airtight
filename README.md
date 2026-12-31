@@ -12,7 +12,7 @@ In [live play](#live-judging), OpenAI reads new wording. Leave out personal deta
 
 If a reply gets lost, choose **Retry submission** that day to recover it without spending another try. Deliberately submitting the same words again uses another try. Refreshing during a reading checks for the score without submitting again. A different browser starts fresh.
 
-Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when the puzzle repeats. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
+Puzzles take turns, one a day. Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when a puzzle comes back. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
 
 Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Share your scores with a friend and optionally include a best rule for them to read after they finish. If a rule was misread, choose **I disagree** to have a person check it. Your score stays the same.
 
@@ -25,7 +25,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. A public clone shows the practice puzzle about café umbrellas. The office fridge puzzle stays private. Pick any rule under **Demo** to see its score without spending a try.
+Open http://localhost:3000. A public clone shows the practice puzzle about café umbrellas. The daily puzzles stay private. Pick any rule under **Demo** to see its score without spending a try.
 
 To practice in a checkout that also has a private puzzle, start a separate session with `AIRTIGHT_PUZZLE_FILE=puzzles/practice-umbrellas.json`, `AIRTIGHT_PGDATA=memory://` and no `DATABASE_URL`. This keeps practice separate from the puzzle already saved for today.
 
@@ -127,7 +127,7 @@ Airtight keeps [counts and no record of players](docs/adr/0007-counts-without-pl
 
 Anyone with the site’s address can play, without an account. The page asks search engines to leave it out.
 
-1. In the main checkout, run `npm run apply:schema` and then `npm run save:puzzles`. A host has no private files, so its days open with puzzles saved in the database. The second command saves every private puzzle that has a [seal](puzzles/seals.json), or none if one isn’t ready. A fresh puzzle goes first. With none left, the one that has rested longest comes back. A day that’s already open keeps its own puzzle, and a changed puzzle needs a new ID.
+1. In the main checkout, run `npm run apply:schema` and then `npm run save:puzzles`. A host has no private files, so its days open with puzzles saved in the database. The second command saves every private puzzle that has a [seal](puzzles/seals.json), or none if one isn’t ready. A fresh puzzle goes first. With none left, the one that has rested longest [comes back](docs/evidence.md#rotating-puzzles). A day that’s already open keeps its own puzzle, and a changed puzzle needs a new ID.
 2. Create a Vercel project with a name nobody can guess. Don’t connect it to this repository, because GitHub would show its address here.
 3. Give its production environment `DATABASE_URL`, `OPENAI_API_KEY` and a random [`CRON_SECRET`](#daily-cleanup).
 4. Deploy a copy without Git’s history, because a free Vercel account [only takes commits by its owner](https://vercel.com/docs/deployments/troubleshoot-project-collaboration). Delete the copy afterwards. The first command never replaces old files.

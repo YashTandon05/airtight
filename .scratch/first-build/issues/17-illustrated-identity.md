@@ -17,3 +17,4 @@
 ## Comments
 
 - **From ticket 15.** Vercel gets only the files that [`.vercelignore`](../../../.vercelignore) lists. If the illustrations need a new folder such as `public/`, add it there. A local build won't notice that it's missing.
+- **From ticket 16.** The daily subjects are an office fridge, a bakery line, a mystery series, a hotel pool and a night train. Only their [IDs](../../../puzzles/seals.json) are public. Choose a picture by the puzzle’s ID, in code. `npm run save:puzzles` refuses a saved puzzle whose content has changed, so a picture field in its file would mean a new ID for each one.

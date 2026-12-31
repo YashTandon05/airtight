@@ -134,6 +134,24 @@ The [cleanup tests](../src/server/cleanup.test.ts) use different words for a sha
 
 The [production check](../tests/build.test.ts) looks for distinctive wording in server output and [OpenTelemetry traces](../tests/record-traces.cjs) using the public practice puzzle. [Provider](../src/server/spending.test.ts) and [database](../src/server/postgres.test.ts) failures exercise errors that quote input. These are local checks. [The pilot](#where-players-words-could-end-up) also covers the services we use.
 
+## Rotating puzzles
+
+The first visit of a new day picks a puzzle from the ones saved in the database. A fresh puzzle goes first. With none left, the one that has rested longest comes back. The [rotation tests](../src/server/rotation.test.ts) check that order through a week without visitors, after a cleanup and while two visitors open the same day. A cleanup deletes the day’s game, so the day’s totals now keep the puzzle’s ID.
+
+| When a puzzle comes back | What the [page tests](../app/page.test.ts) confirm |
+| --- | --- |
+| Anyone opens the page | Its own setting, goal, banned words and demo, with none of its cases |
+| Someone picks each demo example | The score and cases from that puzzle’s file |
+| The same player returns | Three tries and no earlier score. The old game takes no rule and the old link has expired. |
+| They submit an example and then a winning rule | Two of its cases with reasons, then 10/10 and all ten |
+| The money has run out | Its own demo and 10/10 example. A rule that was read on its first day still needs a paid reading. |
+
+These tests rotate five public copies of the practice puzzle, each about another object. On a machine with the private puzzles, the first four rows run on those too, and the [production check](../tests/build.test.ts) serves each one from the built site. A failure prints letters, scores and case IDs, never a puzzle’s words.
+
+`npm run save:puzzles` saves every sealed puzzle or none. The [tests](../scripts/save-puzzles.test.ts) give it a changed case, a winning rule that scores 7, a broken file and a missing one. Each time it names the file, quotes nothing from it and saves none of the puzzles.
+
+An agent wrote the four newest puzzles. Their cases were [sealed](../puzzles/seals.json) in `b319cd8`, before any rule or reading was written down. **Nobody has played them yet, and OpenAI hasn’t read their rules.** The scores of their demos and winning rules are the agent’s own readings.
+
 ## Measuring play
 
 On 2026-12-28, two Chrome browsers shared one game on the production build, with local Postgres and [simulated OpenAI replies](../tests/simulate-openai.cjs). [Play it yourself](../README.md#measure-play). **This is a rehearsal.** Its times and charges are simulated, and no money was spent.
@@ -182,7 +200,7 @@ Three judgments and one incomplete reading account for all four calls at $0.0044
 | Time to feedback | The time from **Submit rule** until the score is on the page, through any reload. After a retry it includes how long the player took to press the button. | How long a score took if its page closed first. The number timed shows the gap. |
 | Cost | Every play call that day, including failed readings. Unconfirmed bills show the most they could cost. | What testing cost. It has its own allowance. |
 
-After the cleanup, a day is one row of numbers. The [cleanup test](../src/server/cleanup.test.ts) plays a day with a shared rule, a report, a failed reading and a returning player, then reads every row left in every table. The rules, reasons, link and IDs are gone, apart from the verdict the player chose to report. The judge’s version is the only text left in the day’s row. Airtight [keeps no record of players](adr/0007-counts-without-players.md).
+After the cleanup, a day is one row of numbers. The [cleanup test](../src/server/cleanup.test.ts) plays a day with a shared rule, a report, a failed reading and a returning player, then reads every row left in every table. The rules, reasons, link and IDs are gone, apart from the verdict the player chose to report. The judge’s version and the puzzle’s ID are the only text left in the day’s row. Airtight [keeps no record of players](adr/0007-counts-without-players.md).
 
 [Three mistakes](../src/server/measurements.test.ts) came up while building this. Reading the counts during a cleanup crashed, because the day moved between two tables halfway through. Each summary now reads a single snapshot. A count that couldn’t be saved hid a score that already was. Now the count is lost and the player still gets their reply. A review found the third. The server noted returning players after its last check for midnight, so a slow database could have let a finished result out late. It now settles that before it saves the score.
 

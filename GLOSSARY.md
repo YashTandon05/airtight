@@ -14,6 +14,14 @@ _Avoid_: Level, prompt
 The single puzzle available to everyone between two consecutive midnights in Pacific time. A returning puzzle counts as a new day's game.
 _Avoid_: Daily level, daily pack
 
+**Rotation**:
+The saved puzzles that take turns as the daily puzzle. A fresh puzzle goes first. With none left, the one that has rested longest comes back.
+_Avoid_: Archive, queue
+
+**Fresh puzzle**:
+A puzzle in the rotation that hasn't been a daily puzzle yet.
+_Avoid_: New puzzle, unused puzzle
+
 **Daily reset**:
 Midnight Pacific time, when everyone gets a new game and all links to the previous day's results expire.
 _Avoid_: Rolling 24-hour window, local midnight
