@@ -21,7 +21,8 @@ async function connect() {
 
   const { Pool } = await import("pg");
   const { attachDatabasePool } = await import("@vercel/functions/db-connections");
-  const pool = new Pool({ connectionString });
+  // Neon's address asks for `require`. From version 9, `pg` would no longer check the certificate for that.
+  const pool = new Pool({ connectionString: connectionString.replace("sslmode=require", "sslmode=verify-full") });
   // The pool replaces a lost connection by itself. Without a listener, losing one would stop the program.
   pool.on("error", () => {}).on("connect", (client) => client.on("error", () => {}));
   // Vercel pauses an idle program, timers included. This closes idle connections first, so no request gets a dead one later.

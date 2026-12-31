@@ -5,5 +5,17 @@
   "rules": {
     "typescript/no-floating-promises": "error",
     "typescript/no-misused-promises": ["error", { "checksVoidReturn": { "attributes": false } }]
-  }
+  },
+  "overrides": [
+    {
+      "files": ["scripts/**", "src/readings/**"],
+      "excludeFiles": ["**/*.test.ts"],
+      "rules": {
+        "no-restricted-properties": ["error", {
+          "object": "JSON", "property": "parse",
+          "message": "Its errors can quote a private file. `readJson` names only the file."
+        }]
+      }
+    }
+  ]
 }

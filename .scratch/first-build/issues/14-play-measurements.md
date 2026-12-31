@@ -23,7 +23,7 @@
 
 ### Local verification on 2026-12-28
 
-Implemented on `ticket-14`. The [rehearsal](../../../docs/portfolio.md#measuring-play) plays the controlled game in two Chrome browsers on the production build, with local Postgres and simulated OpenAI replies. One player misses, revises and finishes. A friend opens their link, plays and gives up. `npm run measurements` counts the link, the copy and the resulting game apart. Its four paid calls match three judgments and one incomplete reading. The portfolio also says [what each number can’t show](../../../docs/portfolio.md#measuring-play), such as whether a copied link was ever sent.
+Implemented on `ticket-14`. The [rehearsal](../../../docs/evidence.md#measuring-play) plays the controlled game in two Chrome browsers on the production build, with local Postgres and simulated OpenAI replies. One player misses, revises and finishes. A friend opens their link, plays and gives up. `npm run measurements` counts the link, the copy and the resulting game apart. Its four paid calls match three judgments and one incomplete reading. The portfolio also says [what each number can’t show](../../../docs/evidence.md#measuring-play), such as whether a copied link was ever sent.
 
 [Random games](../../../app/api/tries/random-games.test.ts) compare the counts with every reply, every request the judge received and the ledger, after timeouts, collisions and an empty allowance. The [cleanup test](../../../src/server/cleanup.test.ts) reads every row left in every table once a day has been cleaned up. Only numbers, the judge’s version and the verdict a player chose to report remain.
 

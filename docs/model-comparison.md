@@ -75,7 +75,7 @@ We compared like-numbered readings of each of the two equivalent pairs. No pair 
 | `gpt-6-luna` | 16,833 | 11,699 | 4,403 ms | 6,697 ms | $0.0075328 | $0.007548 |
 | `gpt-6.2-sol` | 17,823 | 9,784 | 6,496 ms | 7,074 ms | $0.1334860 | $0.133486 |
 
-Timing covers dispatch through settlement, including the network and database. The median and 95th percentile use the 15th and 29th fastest of 30 requests. Luna ran first. Play measures [time to visible feedback](portfolio.md#measuring-play) separately. No real player has been timed yet.
+Timing covers dispatch through settlement, including the network and database. The median and 95th percentile use the 15th and 29th fastest of 30 requests. Luna ran first. Play measures [time to visible feedback](evidence.md#measuring-play) separately. No real player has been timed yet.
 
 Reported tokens cost **$0.1410188**. Rounding each call up to a millionth of a dollar gave **$0.141034** against the $1.16 limit. The shared ledger confirmed all 60 charges with no retries or outstanding reservations. Immediately afterwards, $4.858966 remained for testing and $15 for play.
 

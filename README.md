@@ -92,12 +92,12 @@ With the private development data, `npm run compare:judges` prints the original 
 
 ## Live judging
 
-To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They use the public practice puzzle, a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
+To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They use the public practice puzzle, a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser-play.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
 
 ```sh
 npm run test:postgres -- app/api/tries/live.test.ts app/api/tries/judging.test.ts app/page.test.ts
 npm run build
-npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts
+npm run test:postgres -- --config vitest.build.config.ts tests/browser-play.test.ts
 ```
 
 **Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls. Run `npm run apply:schema` before starting a version that changed [the schema](src/server/schema.sql).
@@ -110,13 +110,13 @@ Every new rule uses one request for ten cases. Identical wording reuses the firs
 
 ## Measure play
 
-`npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, or the live one if you have [`.env.live`](#live-judging). Stop a local game first. [See a rehearsal and what each number means](docs/portfolio.md#measuring-play).
+`npm run measurements` prints what players did, how long their scores took to appear and what it cost. It changes nothing. It reads the same database as `npm run dev`, or the live one if you have [`.env.live`](#live-judging). Stop a local game first. [See a rehearsal and what each number means](docs/evidence.md#measuring-play).
 
 To play that rehearsal **without paying**, use PostgreSQL and Chrome. Two browsers share one game with simulated OpenAI replies, and the test prints the summary. Without the last flag, Vitest hides it from coding agents.
 
 ```sh
 npm run build
-npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow" --reporter=default
+npm run test:postgres -- --config vitest.build.config.ts tests/browser-play.test.ts -t "measurements follow" --reporter=default
 ```
 
 **Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server when real players get the link. It has to be running before anyone submits a rule that Pacific day, because a day keeps its label after that. On Vercel, deploy again after setting it. [A running site keeps its old settings](https://vercel.com/docs/environment-variables). The summary never adds rehearsals to days with real players.
@@ -148,23 +148,34 @@ npm run build
 npm run test:postgres -- --config vitest.build.config.ts tests/pilot.test.ts
 ```
 
-[See what both found](docs/portfolio.md#checking-the-pilot).
+[See what both found](docs/evidence.md#checking-the-pilot).
+
+`npm run status` shows what the live database holds: the saved puzzle, any open day, the last day cleaned up, the money spent and the reports to review. It changes nothing.
+
+To check that nobody’s words reached Vercel’s logs, save them soon after a game. A free account keeps them for an hour. `check:logs` names anything private it finds without printing it. Delete the files afterwards.
+
+```sh
+npx vercel logs runtime --environment production --since 55m --limit 10000 --json --scope <account> --project <name> > runtime.jsonl
+npx vercel logs requests --environment production --since 55m --limit 10000 --json --scope <account> --project <name> > requests.jsonl
+npx vercel traces search --environment production --since 55m --limit 1000 --json --scope <account> --project <name> > traces.jsonl
+npm run check:logs -- runtime.jsonl requests.jsonl traces.jsonl
+```
 
 ## Storage and checks
 
-By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. Two programs using it at once would lose saved rows, so the second one refuses to open it. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, put its connection string in `DATABASE_URL` in `.env.local` and run `npm run apply:schema` before starting Next.js. Run it again when you upgrade. It applies everything or nothing and keeps what’s saved. [A test](src/server/schema.test.ts) upgrades every version `main` has had since we set up the live database. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/portfolio.md#saving-a-try).
+By default a single Next.js process runs embedded Postgres with PGlite in the ignored `.airtight/` directory. Two programs using it at once would lose saved rows, so the second one refuses to open it. PGlite applies [the schema](src/server/schema.sql) on startup. For a separate Postgres server, put its connection string in `DATABASE_URL` in `.env.local` and run `npm run apply:schema` before starting Next.js. Run it again when you upgrade. It applies everything or nothing and keeps what’s saved. [A test](src/server/schema.test.ts) upgrades every version `main` has had since we set up the live database. The first visit pins the puzzle and judge version for that Pacific date. See [how a try is saved](docs/evidence.md#saving-a-try).
 
 ### Daily cleanup
 
-An open page can still send a report while its try is saved. After the first hour of the new Pacific day, the next visit [clears expired games](src/server/cleanup.ts). This removes rules, explanations, links and the record of who reported a verdict. Reports, daily totals and the spending ledger survive. [See what the tests verify](docs/portfolio.md#crossing-pacific-midnight).
+An open page can still send a report while its try is saved. After the first hour of the new Pacific day, the next visit [clears expired games](src/server/cleanup.ts). This removes rules, explanations, links and the record of who reported a verdict. Reports, daily totals and the spending ledger survive. [See what the tests verify](docs/evidence.md#crossing-pacific-midnight).
 
 On Vercel, the [daily schedule](vercel.json) calls [the cleanup route](app/api/cleanup/route.ts) at 09:00 UTC so it also runs on quiet days. The route requires [Vercel’s authorization header](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#securing-cron-jobs). The [actual start time can vary](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing#hobby-scheduling-limits). Link expiry is independent of that schedule.
 
 ### Checks
 
-`npm run check` runs everything below, and CI runs the same command on every push. It takes about three minutes and needs Google Chrome and PostgreSQL. A failure doesn't stop the rest, so one run shows every problem.
+`npm run check` runs everything below, and CI runs the same command on every push. It takes about three minutes and needs Google Chrome and PostgreSQL. It already runs two suites at a time where it can. A third saves little and slows the others down. A failure doesn't stop the rest, so one run shows every problem.
 
-- `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
+- `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program. It also stops scripts from reading a JSON file in a way that could print a private one.
 - `npm run typecheck` checks TypeScript.
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings, spending and measurements.
 - `npm run test:build` builds the site and runs it from only the files a host would get. It checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play](#live-judging), [measurement](#measure-play) and [pilot](#host-it-on-vercel) rehearsals.
@@ -176,11 +187,11 @@ PGlite handles one transaction at a time, so the last two test concurrent reques
 
 ### The $20 cap
 
-The paid comparison draws from $5 for testing and live judging draws from $15 for play. The [spending guard](src/server/spending.ts) reserves each attempt against the shared ledger. [Its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/portfolio.md#holding-the-20-cap).
+The paid comparison draws from $5 for testing and live judging draws from $15 for play. The [spending guard](src/server/spending.ts) reserves each attempt against the shared ledger. [Its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/evidence.md#holding-the-20-cap).
 
 One network can cause 60 paid readings per Pacific day, however many browsers it opens. That is 20 full games. Submitting wording that was already read that day costs nothing and doesn't count.
 
-Once the money can't cover another reading, a new visitor gets only the demo. A player keeps their scores and tries and can still give up. The $15 for play never refills by itself. Fixed readings spend nothing. See [what happens when judging fails](docs/portfolio.md#when-judging-fails).
+Once the money can't cover another reading, a new visitor gets only the demo. A player keeps their scores and tries and can still give up. The $15 for play never refills by itself. Fixed readings spend nothing. See [what happens when judging fails](docs/evidence.md#when-judging-fails).
 
 A new database has no ledger, and without one every paid call is refused. Before the first paid call, run `insert into ledger default values;` on the database that testing and play will share. Do this once for the whole project, because a ledger in a second database would allow another $20.
 

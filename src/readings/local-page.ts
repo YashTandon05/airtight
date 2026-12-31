@@ -32,6 +32,7 @@ export function localPage(page: URL): Reply {
 /** What one of those pages sent, or undefined if it isn't JSON. */
 export function parseJson(body: string): unknown {
   try {
+    // oxlint-disable-next-line no-restricted-properties -- A request, not a file.
     return JSON.parse(body);
   } catch {
     return undefined;

@@ -24,4 +24,4 @@ Implemented on 2026-12-25.
 - The three-cent race and the double bill each repeat 20 times. On PostgreSQL 17 both fail when their row lock is removed. CI also runs `npm test` against a Postgres server and [passed on the merged commit](https://github.com/YashTandon05/airtight/actions/runs/51842280429).
 - A new database refuses every paid call until someone opens [its ledger](../../../README.md#the-20-cap) by hand. Testing and play must share that database, or each one would get its own $20.
 - Provider adapters must turn off automatic retries and report usage for failed calls. Tickets 12 and 13 add the first real one.
-- [Portfolio evidence](../../../docs/portfolio.md#holding-the-20-cap) covers the cap and uncertain billing. The [combined checks for tickets 08–10](../../../docs/portfolio.md#try-it-without-credentials) passed on the ticket 10 merge.
+- [Portfolio evidence](../../../docs/evidence.md#holding-the-20-cap) covers the cap and uncertain billing. The [combined checks for tickets 08–10](../../../docs/portfolio.md#try-it-without-credentials) passed on the ticket 10 merge.

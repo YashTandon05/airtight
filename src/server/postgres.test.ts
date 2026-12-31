@@ -1,4 +1,4 @@
-import { spawn, type ChildProcess } from "node:child_process";
+import { spawn, spawnSync, type ChildProcess } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -42,6 +42,18 @@ test.runIf(process.env.TEST_DATABASE_URL)("on Vercel, a request keeps the server
   onTestFinished(() => void vi.unstubAllGlobals().unstubAllEnvs());
   await transaction((db) => db.query("select 1"));
   expect(waitUntil).toHaveBeenCalledOnce();
+});
+
+test("an address like Neon's, which asks for SSL, gives the driver nothing to warn about", () => {
+  const program = `
+    import { transaction } from "./src/server/postgres.ts";
+    await transaction(async () => {}).catch(({ code }) => console.log(code));
+    process.exit();
+  `;
+  const { stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "--eval", program], {
+    encoding: "utf8", env: { ...process.env, DATABASE_URL: "postgres://nobody@127.0.0.1:1/nowhere?sslmode=require" },
+  });
+  expect({ stdout, stderr }).toEqual({ stdout: "ECONNREFUSED\n", stderr: "" });
 });
 
 test("a second program is refused the local database until the first one stops, then finds everything it saved", async () => {

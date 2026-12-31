@@ -7,3 +7,5 @@ export function percentiles(ms: number[]) {
   const percentile = (p: number) => Math.round(times[Math.ceil(times.length * p) - 1]);
   return `p50 ${percentile(0.5)} ms, p95 ${percentile(0.95)} ms`;
 }
+
+export const plural = (n: number, thing: string) => `${n} ${thing}${n === 1 ? "" : "s"}`;
