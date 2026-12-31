@@ -2,6 +2,7 @@
 // what's saved.
 import { readFileSync } from "node:fs";
 import { transaction } from "../src/server/postgres.ts";
+import { fail, finish } from "./command.ts";
 
 try {
   if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL first. The local database applies the schema by itself.");
@@ -9,10 +10,7 @@ try {
     await db.query("set local lock_timeout = '5s'"); // Give up instead of holding players back behind a busy table.
     await db.query(readFileSync("src/server/schema.sql", "utf8"));
   });
-  // An idle database connection would keep the program open for ten more seconds.
-  process.stdout.write("The database has this version's tables.\n", () => process.exit());
+  finish("The database has this version's tables.");
 } catch (error) {
-  const { message, code } = error as NodeJS.ErrnoException;
-  console.error(message || code);
-  process.exit(1);
+  fail(error);
 }

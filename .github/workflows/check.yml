@@ -22,7 +22,7 @@ jobs:
           fetch-depth: 0 # The upgrade test reads older versions of the schema.
       - uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: 26 # What Vercel runs.
           cache: npm
       - run: npm ci
       - run: mkdir private && echo "Made up" > private/notes.md # Stands in for the real folder, which a build has to leave out.

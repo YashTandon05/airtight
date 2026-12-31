@@ -4,6 +4,7 @@ import { once } from "node:events";
 import type { AddressInfo } from "node:net";
 import { waitingReports } from "../src/reports/reports.ts";
 import { createReviewServer } from "../src/reports/server.ts";
+import { fail } from "./command.ts";
 
 process.on("SIGINT", () => process.exit()); // Leave the local database free for the game.
 try {
@@ -12,7 +13,5 @@ try {
   await once(server, "listening");
   console.log(`Reports to review: ${length}\nhttp://127.0.0.1:${(server.address() as AddressInfo).port}\nPress Ctrl+C to stop. Every answer is already saved.`);
 } catch (error) {
-  const { message, code } = error as NodeJS.ErrnoException;
-  console.error(message || code);
-  process.exit(1);
+  fail(error);
 }

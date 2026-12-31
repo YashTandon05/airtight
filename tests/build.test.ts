@@ -11,8 +11,8 @@ import { startSite } from "./site.ts";
 // labels and never raw text, so a failure can't print private wording.
 const files = [PRACTICE_PUZZLE, PRIVATE_PUZZLE].filter((file) => existsSync(file));
 
-test("the files for a host include nothing private", () => {
-  expect(existsSync(".next/standalone/private")).toBe(false);
+test("the files for a host include nothing private and no puzzle, not even the public one", () => {
+  expect(["private", "puzzles"].filter((folder) => existsSync(join(".next/standalone", folder)))).toEqual([]);
 });
 
 describe.concurrent.each(files)("the production build serving %s", (file) => {
@@ -25,7 +25,7 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
 
   beforeAll(async () => {
     const capture = (text: string) => { diagnostics += text; };
-    ({ origin, stop } = await startSite(file, file === PRACTICE_PUZZLE ? capture : undefined));
+    ({ origin, stop } = await startSite({ puzzleFile: file, captureDiagnostics: file === PRACTICE_PUZZLE ? capture : undefined }));
     page = await (await fetch(origin)).text();
   }, 30_000);
   afterAll(() => stop?.());
@@ -51,6 +51,22 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     expect(page.includes("3 tries left")).toBe(true);
     expect(page.includes("fixed readings")).toBe(true);
     expect(page.includes("Give up")).toBe(false);
+  });
+
+  test("asks search engines not to list the site before it's promoted", () => {
+    expect(page.includes('<meta name="robots" content="noindex, nofollow"/>')).toBe(true);
+  });
+
+  test("behind a host that handles HTTPS, the guest cookie is secure and only the page's own address can submit", async () => {
+    const proxied = { "x-forwarded-proto": "https" };
+    const { headers } = await fetch(origin, { headers: proxied });
+    expect(headers.get("set-cookie")).toMatch(/; Secure/i);
+    const submit = (from: string) => fetch(`${origin}/api/tries`, {
+      method: "POST", body: "{}",
+      headers: { ...proxied, origin: from, cookie: headers.get("set-cookie")!.split(";")[0], "Content-Type": "application/json" },
+    });
+    expect((await submit(origin.replace("http:", "https:"))).status).toBe(400); // It got as far as reading the empty submission.
+    expect((await submit(origin)).status).toBe(403);
   });
 
   async function newBrowser() {

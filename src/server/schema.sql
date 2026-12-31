@@ -3,6 +3,9 @@ create table if not exists puzzles (
   pack jsonb not null
 );
 
+-- When this puzzle was saved for new days to open with. Null if a day brought it here from a file.
+alter table puzzles add column if not exists saved_at timestamptz;
+
 create table if not exists daily_games (
   id uuid primary key default gen_random_uuid(),
   day date not null unique,

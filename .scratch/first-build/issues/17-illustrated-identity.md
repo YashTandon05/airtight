@@ -13,3 +13,7 @@
 - [ ] Verify the same game behavior and privacy boundaries with the illustrated experience. No dedicated design work is part of the initial fixed replay.
 
 **Decisions** · Q34–35
+
+## Comments
+
+- **From ticket 15.** Vercel gets only the files that [`.vercelignore`](../../../.vercelignore) lists. If the illustrations need a new folder such as `public/`, add it there. A local build won't notice that it's missing.

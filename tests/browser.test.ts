@@ -2,13 +2,15 @@ import { execFileSync } from "node:child_process";
 import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll, expect, onTestFinished, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
+import { choice, disagree, editor, link, open, press, report, reported, see, submit } from "../scripts/player.ts";
 import { pacificDay } from "../src/server/daily.ts";
 import { PRACTICE_PUZZLE } from "../src/server/load-puzzle.ts";
-import { measurements } from "../src/server/measurements.ts";
+import { feedbackTimes, measurements } from "../src/server/measurements.ts";
 import { transaction } from "../src/server/postgres.ts";
 import { budgetLeft } from "../src/server/spending.ts";
 import "./database.ts";
 import { holdQueries } from "./hold-queries.ts";
+import { savePractice, startLiveSite } from "./live-site.ts";
 import { leaveInPlay } from "./simulated-judge.ts";
 import { startSite } from "./site.ts";
 
@@ -24,7 +26,7 @@ let chrome: Browser;
 let site: Awaited<ReturnType<typeof startSite>>;
 beforeAll(async () => {
   chrome = await chromium.launch({ channel: "chrome", timeout: 60_000 }); // Its first start on a fresh CI machine took up to 13 seconds.
-  site = await startSite(PRACTICE_PUZZLE);
+  site = await startSite({ puzzleFile: PRACTICE_PUZZLE });
 }, 90_000);
 afterEach(async () => {
   // Release every guest's tabs while the site is still running, including tabs with a simulated clock.
@@ -36,26 +38,12 @@ afterAll(async () => {
 }, 30_000);
 
 /** Opens the page as a new guest, or in another tab of one who is already here. */
-async function visit(guest?: BrowserContext, url = site.origin) {
-  const page = await (guest ?? await chrome.newContext()).newPage();
-  await page.goto(url, { waitUntil: "networkidle" }); // By then React answers clicks and typing.
-  return page;
-}
-
-const editor = (page: Page) => page.getByRole("textbox", { name: "Your rule" });
-const press = (page: Page, name: string) => page.getByRole("button", { name, exact: true }).click();
-const see = (page: Page, text: string) => page.getByText(text, { exact: true }).waitFor();
-
-async function submit(page: Page, rule: string) {
-  await editor(page).fill(rule);
-  await press(page, "Submit rule");
-}
+const visit = async (guest?: BrowserContext, url = site.origin) => open(guest ?? await chrome.newContext(), url);
 
 /** The page says when a score appeared without making anyone wait, so its last message can take a moment. */
 const timed = (tries: number) => vi.waitFor(async () => {
   const { days: [today] } = await measurements();
-  const times = [today.fresh_feedback_ms, today.waited_feedback_ms, today.reused_feedback_ms, today.retried_feedback_ms];
-  expect(times.flat()).toHaveLength(tries);
+  expect(feedbackTimes(today)).toHaveLength(tries);
   return today;
 }, { timeout: 5000 });
 const MINUTE = 60_000;
@@ -87,17 +75,13 @@ test("a score whose reply got lost comes back without spending another try, time
   expect(recorded.request().postDataJSON().feedbackMs).toBeGreaterThan(MINUTE);
 });
 
-/** Opens today's puzzle for the first time, with OpenAI's replies simulated and everything else as in live play. */
-async function startLiveSite() {
-  await transaction(async (db) => {
-    await db.query("truncate daily_games, ledger, paid_calls, daily_calls cascade");
-    await db.query("insert into ledger default values");
-  });
-  let diagnostics = "";
-  const { origin, stop } = await startSite(PRACTICE_PUZZLE, (text) => { diagnostics += text; }, process.env.DATABASE_URL);
-  onTestFinished(stop);
-  return { origin, wasLogged: (text: string) => diagnostics.includes(text) };
-}
+test.runIf(process.env.TEST_DATABASE_URL)("a host without a saved puzzle says which command saves one, then opens the day with it", async () => {
+  const live = await startLiveSite({ puzzleSaved: false });
+  expect((await fetch(live.origin)).status).toBe(500);
+  await expect.poll(() => live.wasLogged("npm run save:puzzle")).toBe(true);
+  await savePractice();
+  await see(await visit(undefined, live.origin), practice.title);
+});
 
 test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers the score without another submission", async () => {
   const live = await startLiveSite();
@@ -284,9 +268,6 @@ async function finishWithTie() {
   await see(page, "Best score 9/10");
   return page;
 }
-
-const choice = (page: Page) => page.getByRole("combobox", { name: "What to share" });
-const link = (page: Page) => page.getByRole("textbox", { name: "Result link" });
 
 test("sharing starts with scores alone and offers only the two best tries", async () => {
   const alex = await finishWithTie();
@@ -522,14 +503,6 @@ function requests(page: Page) {
     if (request.method() === "POST" && !request.url().endsWith("/api/measurements")) sent.push(request.postDataJSON());
   });
   return sent;
-}
-
-const reported = (part: Locator) => part.getByText("Reported", { exact: true }).waitFor();
-const disagree = (part: Locator) => part.getByRole("button", { name: /^I disagree/ });
-async function report(page: Page, part: Locator) {
-  await disagree(part).click();
-  await press(page, "Send report");
-  await reported(part);
 }
 
 test("only Send report sends a verdict, and the score, tries and draft stay as they were", async () => {

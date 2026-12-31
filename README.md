@@ -102,7 +102,7 @@ npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts
 
 **Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls. Run `npm run apply:schema` before starting a version that changed [the schema](src/server/schema.sql).
 
-On your computer, keep both variables in `.env.live` in the main checkout. The review, measurement, schema and comparison commands read them there. Next.js reads `.env.local` by itself, so in that file they would make `npm run dev` open the live game and pay for each new rule.
+On your computer, keep both variables in `.env.live` in the main checkout. The commands for reviewing reports, reading measurements, updating the schema, saving a puzzle, comparing judges and [checking the hosted site](#host-it-on-vercel) read them there. Next.js reads `.env.local` by itself, so in that file they would make `npm run dev` open the live game and pay for each new rule.
 
 The first visit of each Pacific day chooses `gpt-6.1-terra-v1` when both variables are present, otherwise `fixed-v1`. A day already opened with `gpt-6.2-sol-v1` keeps Sol and its prices through Pacific midnight. The model switch needs no database changes. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
 
@@ -119,9 +119,36 @@ npm run build
 npm run test:postgres -- --config vitest.build.config.ts tests/browser.test.ts -t "measurements follow" --reporter=default
 ```
 
-**Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server when real players get the link. It has to be running before anyone submits a rule that Pacific day, because a day keeps its label after that. The summary never adds rehearsals to days with real players.
+**Every day is a rehearsal until you say otherwise.** Set `AIRTIGHT_REAL_PLAYERS=1` on the server when real players get the link. It has to be running before anyone submits a rule that Pacific day, because a day keeps its label after that. On Vercel, deploy again after setting it. [A running site keeps its old settings](https://vercel.com/docs/environment-variables). The summary never adds rehearsals to days with real players.
 
 Airtight keeps [counts and no record of players](docs/adr/0007-counts-without-players.md). To notice someone coming back, their browser remembers the date of its last score for 30 days.
+
+## Host it on Vercel
+
+Anyone with the site’s address can play, without an account. The page asks search engines to leave it out.
+
+1. In the main checkout, run `npm run apply:schema` and then `npm run save:puzzle`. A host has no private files, so each new day opens with the puzzle that was saved last. A day that’s already open keeps its own. A changed puzzle needs a new ID.
+2. Create a Vercel project with a name nobody can guess. Don’t connect it to this repository, because GitHub would show its address here.
+3. Give its production environment `DATABASE_URL`, `OPENAI_API_KEY` and a random [`CRON_SECRET`](#daily-cleanup).
+4. Deploy a copy without Git’s history, because a free Vercel account [only takes commits by its owner](https://vercel.com/docs/deployments/troubleshoot-project-collaboration). Delete the copy afterwards. The first command never replaces old files.
+
+   ```sh
+   git checkout-index --all --prefix=../airtight-site/
+   cd ../airtight-site
+   npx vercel deploy --prod --project <name>
+   ```
+
+   Vercel gets only [what the site is built from](.vercelignore). [Its settings](vercel.json) run it in Ohio, next to our database. If yours is elsewhere, change the region, because each score takes dozens of trips to the database.
+5. Add the address to `.env.live` as `PILOT_URL`. `npm run check:pilot` prints what a check can cost. `npm run check:pilot -- --paid` plays today’s game there as two guests in your copy of Chrome and stops at the first thing that’s wrong. It pays for three readings and refuses to play on a day with real players.
+
+To rehearse that check **without paying**, use PostgreSQL and Chrome. A second rehearsal plays a night when OpenAI fails, the money runs out and midnight passes before a score arrives.
+
+```sh
+npm run build
+npm run test:postgres -- --config vitest.build.config.ts tests/pilot.test.ts
+```
+
+[See what both found](docs/portfolio.md#checking-the-pilot).
 
 ## Storage and checks
 
@@ -131,16 +158,16 @@ By default a single Next.js process runs embedded Postgres with PGlite in the ig
 
 An open page can still send a report while its try is saved. After the first hour of the new Pacific day, the next visit [clears expired games](src/server/cleanup.ts). This removes rules, explanations, links and the record of who reported a verdict. Reports, daily totals and the spending ledger survive. [See what the tests verify](docs/portfolio.md#crossing-pacific-midnight).
 
-On Vercel, set a random `CRON_SECRET` in production before deploying. The [daily schedule](vercel.json) calls [the cleanup route](app/api/cleanup/route.ts) at 09:00 UTC so it also runs on quiet days. The route requires [Vercel’s authorization header](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#securing-cron-jobs). The [actual start time can vary](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing#hobby-scheduling-limits). Link expiry is independent of that schedule.
+On Vercel, the [daily schedule](vercel.json) calls [the cleanup route](app/api/cleanup/route.ts) at 09:00 UTC so it also runs on quiet days. The route requires [Vercel’s authorization header](https://vercel.com/docs/schedules/cron-jobs/manage-cron-jobs#securing-cron-jobs). The [actual start time can vary](https://vercel.com/docs/schedules/cron-jobs/usage-and-pricing#hobby-scheduling-limits). Link expiry is independent of that schedule.
 
 ### Checks
 
-`npm run check` runs everything below, and CI runs the same command on every push. It takes two to three minutes and needs Google Chrome and PostgreSQL. A failure doesn't stop the rest, so one run shows every problem.
+`npm run check` runs everything below, and CI runs the same command on every push. It takes about three minutes and needs Google Chrome and PostgreSQL. A failure doesn't stop the rest, so one run shows every problem.
 
 - `npm run lint` finds promises that nobody waits for. When one of those fails, it can stop the whole program.
 - `npm run typecheck` checks TypeScript.
 - `npm test` checks the shared rule limits, scoring, puzzle authoring, demo, submissions, finishes, sharing, reports, failed readings, spending and measurements.
-- `npm run test:build` builds the site and runs it from only the files a host would get. It checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play](#live-judging) and [measurement](#measure-play) rehearsals.
+- `npm run test:build` builds the site and runs it from only the files a host would get. It checks what reaches the browser and verifies a guest can resume before and after finishing. Then it plays the game, records readings and reviews reports in your copy of Chrome. The full check runs this suite with a temporary Postgres server to include the [live play](#live-judging), [measurement](#measure-play) and [pilot](#host-it-on-vercel) rehearsals.
 
 PGlite handles one transaction at a time, so the last two test concurrent requests on PostgreSQL. They start a temporary server. To use one you already have, set `TEST_DATABASE_URL`. Each test file works in a temporary schema of its own.
 

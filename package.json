@@ -15,6 +15,7 @@
     "test:postgres": "node scripts/with-postgres.ts node_modules/vitest/vitest.mjs run",
     "test:locks": "node scripts/with-postgres.ts scripts/test-locks.ts",
     "apply:schema": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.live scripts/apply-schema.ts",
+    "save:puzzle": "node --env-file-if-exists=.env.local --env-file-if-exists=.env.live scripts/save-puzzle.ts",
     "check:private": "node scripts/check-private.ts",
     "test:build": "next build && vitest run --config vitest.build.config.ts",
     "read": "node scripts/read.ts",
@@ -23,11 +24,13 @@
     "check:readings": "node scripts/check-readings.ts",
     "check:judge": "node scripts/check-judge.ts",
     "compare:judges": "node scripts/compare-judges.ts",
+    "check:pilot": "node --env-file-if-exists=.env.live scripts/check-pilot.ts",
     "check": "node scripts/check.ts",
     "prepare": "git config core.hooksPath .githooks || exit 0"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "@vercel/functions": "^4.0.8",
     "next": "^16.5.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",

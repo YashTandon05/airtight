@@ -1,5 +1,5 @@
 import type { Puzzle } from "../game/puzzle.ts";
-import { loadPuzzle } from "./load-puzzle.ts";
+import { nextPuzzle } from "./load-puzzle.ts";
 import { transaction, type Connection } from "./postgres.ts";
 
 export type DailyGame = {
@@ -68,7 +68,7 @@ export async function openToday(db: Connection, judgeVersion: string): Promise<D
     return game;
   }
 
-  const puzzle = loadPuzzle();
+  const puzzle = await nextPuzzle(db);
   await db.query("insert into puzzles (id, pack) values ($1, $2) on conflict do nothing", [puzzle.id, puzzle]);
   await db.query(
     "insert into daily_games (day, puzzle_id, judge_version, rehearsal) values ($1, $2, $3, $4) on conflict do nothing",

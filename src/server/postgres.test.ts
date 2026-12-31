@@ -5,8 +5,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
 import { inspect } from "node:util";
-import { expect, onTestFinished, test } from "vitest";
-import { transaction } from "./postgres.ts";
+import { Client } from "pg";
+import { expect, onTestFinished, test, vi } from "vitest";
+import { transaction, type Connection } from "./postgres.ts";
 
 test("a transaction inside another fails at once instead of waiting forever", async () => {
   await expect(transaction(() => transaction(async () => "inner"))).rejects.toThrow("Already in a transaction");
@@ -17,6 +18,30 @@ test("a database error that quotes a parameter exposes only the code in its trac
   const error = await transaction((db) => db.query("select $1::int", ["A cobalt umbrella."])).catch((error) => error);
   expect(error).toMatchObject({ code: "22P02" });
   expect(inspect(error, { depth: Infinity, showHidden: true })).not.toContain("cobalt");
+});
+
+test.runIf(process.env.TEST_DATABASE_URL).each(["idle", "in use"])("losing a connection that's %s doesn't stop the program", async (when) => {
+  const database = new Client({ connectionString: process.env.DATABASE_URL });
+  await database.connect();
+  onTestFinished(() => database.end());
+  const drop = (pid: number) => database.query("select pg_terminate_backend($1)", [pid]);
+  const connection = (use = async (_: Connection, __: number) => {}) => transaction(async (db) => {
+    const { rows: [{ pid }] } = await db.query<{ pid: number }>("select pg_backend_pid() as pid");
+    await use(db, pid);
+    return pid;
+  });
+  if (when === "idle") await drop(await connection());
+  else await expect(connection(async (db, pid) => void (await drop(pid), await db.query("select pg_sleep(5)")))).rejects.toThrow();
+  await vi.waitFor(() => connection()); // The next request gets another one.
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("on Vercel, a request keeps the server awake until its idle connection has closed", async () => {
+  const waitUntil = vi.fn<(closed: Promise<unknown>) => void>();
+  vi.stubEnv("VERCEL_URL", "airtight.example").stubEnv("VERCEL_REGION", "cle1");
+  vi.stubGlobal(Symbol.for("@vercel/request-context"), { get: () => ({ waitUntil }) });
+  onTestFinished(() => void vi.unstubAllGlobals().unstubAllEnvs());
+  await transaction((db) => db.query("select 1"));
+  expect(waitUntil).toHaveBeenCalledOnce();
 });
 
 test("a second program is refused the local database until the first one stops, then finds everything it saved", async () => {
