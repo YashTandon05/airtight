@@ -237,7 +237,7 @@ test("a tab suspended before hydration does not restart the server’s midnight 
     performance.now = () => elapsed() + 26 * 60 * 60 * 1000;
   });
   await page.goto(site.origin, { waitUntil: "networkidle" });
-  expect(await page.getByText("Today’s links have expired. Refresh for the new puzzle.").count()).toBe(1);
+  expect(await page.getByText("Today’s links have expired. Refresh for the new game.").count()).toBe(1);
 });
 
 test("a full score reply replayed into a new session cannot restore yesterday’s history", async () => {
