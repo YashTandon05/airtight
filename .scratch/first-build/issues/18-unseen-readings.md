@@ -16,4 +16,4 @@
 
 ## Comments
 
-- **From ticket 16.** `npm run read` and `check:readings` only know [the fridge](../../../scripts/readings-files.ts), so extend them before labeling rules for the other four puzzles. Nobody has read those puzzles’ cases yet. Pick readers who haven’t played them, because the game shows players what the judge made of the same cases.
+- **From ticket 16.** `npm run read` and `check:readings` only know [the fridge](../../../scripts/readings-files.ts), so extend them before labeling rules for the other four puzzles. No person has read those puzzles’ cases yet. Pick readers who haven’t played them, because the game shows players what the judge made of the same cases.

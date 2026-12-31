@@ -142,15 +142,17 @@ The first visit of a new day picks a puzzle from the ones saved in the database.
 | --- | --- |
 | Anyone opens the page | Its own setting, goal, banned words and demo, with none of its cases |
 | Someone picks each demo example | The score and cases from that puzzle’s file |
-| The same player returns | Three tries and no earlier score. The old game takes no rule and the old link has expired. |
-| They submit an example and then a winning rule | Two of its cases with reasons, then 10/10 and all ten |
+| The same player returns | Three tries and no earlier score. The old game takes no rule and the old link has expired. A rule that a friend shares today stays hidden until they finish again. |
+| They submit an example and then a winning rule | Two of its cases with their reasons, then 10/10 and all ten with theirs |
 | The money has run out | Its own demo and 10/10 example. A rule that was read on its first day still needs a paid reading. |
 
 These tests rotate five public copies of the practice puzzle, each about another object. On a machine with the private puzzles, the first four rows run on those too, and the [production check](../tests/build.test.ts) serves each one from the built site. A failure prints letters, scores and case IDs, never a puzzle’s words.
 
-`npm run save:puzzles` saves every sealed puzzle or none. The [tests](../scripts/save-puzzles.test.ts) give it a changed case, a winning rule that scores 7, a broken file and a missing one. Each time it names the file, quotes nothing from it and saves none of the puzzles.
+`npm run save:puzzles` puts the [reviewed puzzles](../puzzles/reviewed.json) in rotation, or changes nothing if one isn’t ready. The [tests](../scripts/save-puzzles.test.ts) give it a changed case, a missing seal, an unfinished puzzle, a winning rule that scores 7, a broken file and a missing one. Each time it names the file, quotes nothing from it and saves none of the puzzles. A checkout without the private files can’t replace them with the practice puzzle.
 
-An agent wrote the four newest puzzles. Their cases were [sealed](../puzzles/seals.json) in `b319cd8`, before any rule or reading was written down. **Nobody has played them yet, and OpenAI hasn’t read their rules.** The scores of their demos and winning rules are the agent’s own readings.
+An agent wrote the four newest puzzles. Their cases were [sealed](../puzzles/seals.json) in `b319cd8`, before any rule or reading was written down. A second agent then read them without the targets, verdicts or scores. It agreed with all 40 targets and gave each winning rule 10/10, with no verdict marked unsure. It was unsure of some demo verdicts, so three vague demo rules were replaced. Only their author has read the new ones.
+
+**Nobody has played these four puzzles yet, and OpenAI hasn’t read their rules.** They stay out of rotation until a person has reviewed them.
 
 ## Measuring play
 

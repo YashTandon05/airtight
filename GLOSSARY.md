@@ -15,8 +15,12 @@ The single puzzle available to everyone between two consecutive midnights in Pac
 _Avoid_: Daily level, daily pack
 
 **Rotation**:
-The saved puzzles that take turns as the daily puzzle. A fresh puzzle goes first. With none left, the one that has rested longest comes back.
+The reviewed puzzles that take turns as the daily puzzle. A fresh puzzle goes first. With none left, the one that has rested longest comes back.
 _Avoid_: Archive, queue
+
+**Reviewed puzzle**:
+A puzzle whose targets a person agrees with, after playing or judging it without seeing the answers.
+_Avoid_: Sealed puzzle, finished puzzle
 
 **Fresh puzzle**:
 A puzzle in the rotation that hasn't been a daily puzzle yet.

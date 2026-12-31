@@ -25,7 +25,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. A public clone shows the practice puzzle about café umbrellas. The daily puzzles stay private. Pick any rule under **Demo** to see its score without spending a try.
+Open http://localhost:3000. A public clone shows the practice puzzle about café umbrellas. The puzzles that take turns online stay private. Pick any rule under **Demo** to see its score without spending a try.
 
 To practice in a checkout that also has a private puzzle, start a separate session with `AIRTIGHT_PUZZLE_FILE=puzzles/practice-umbrellas.json`, `AIRTIGHT_PGDATA=memory://` and no `DATABASE_URL`. This keeps practice separate from the puzzle already saved for today.
 
@@ -92,7 +92,7 @@ With the private development data, `npm run compare:judges` prints the original 
 
 ## Live judging
 
-To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They use the public practice puzzle, a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser-play.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
+To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They need no private puzzle, and use a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser-play.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
 
 ```sh
 npm run test:postgres -- app/api/tries/live.test.ts app/api/tries/judging.test.ts app/page.test.ts
@@ -127,7 +127,7 @@ Airtight keeps [counts and no record of players](docs/adr/0007-counts-without-pl
 
 Anyone with the site’s address can play, without an account. The page asks search engines to leave it out.
 
-1. In the main checkout, run `npm run apply:schema` and then `npm run save:puzzles`. A host has no private files, so its days open with puzzles saved in the database. The second command saves every private puzzle that has a [seal](puzzles/seals.json), or none if one isn’t ready. A fresh puzzle goes first. With none left, the one that has rested longest [comes back](docs/evidence.md#rotating-puzzles). A day that’s already open keeps its own puzzle, and a changed puzzle needs a new ID.
+1. In the main checkout, run `npm run apply:schema`.
 2. Create a Vercel project with a name nobody can guess. Don’t connect it to this repository, because GitHub would show its address here.
 3. Give its production environment `DATABASE_URL`, `OPENAI_API_KEY` and a random [`CRON_SECRET`](#daily-cleanup).
 4. Deploy a copy without Git’s history, because a free Vercel account [only takes commits by its owner](https://vercel.com/docs/deployments/troubleshoot-project-collaboration). Delete the copy afterwards. The first command never replaces old files.
@@ -139,9 +139,14 @@ Anyone with the site’s address can play, without an account. The page asks sea
    ```
 
    Vercel gets only [what the site is built from](.vercelignore). [Its settings](vercel.json) run it in Ohio, next to our database. If yours is elsewhere, change the region, because each score takes dozens of trips to the database.
-5. Add the address to `.env.live` as `PILOT_URL`. `npm run check:pilot` prints what a check can cost. `npm run check:pilot -- --paid` plays today’s game there as two guests in your copy of Chrome and stops at the first thing that’s wrong. It pays for three readings and refuses to play on a day with real players.
+5. In the main checkout, run `npm run save:puzzles`. A host has no private files, so its days open with puzzles saved in the database. This command puts the puzzles named in [`reviewed.json`](puzzles/reviewed.json) in rotation and takes any others out. If one of them isn’t ready, it changes nothing.
+6. Add the address to `.env.live` as `PILOT_URL`. `npm run check:pilot` prints what a check can cost. `npm run check:pilot -- --paid` plays today’s game there as two guests in your copy of Chrome and stops at the first thing that’s wrong. It pays for three readings and refuses to play on a day with real players.
 
-To rehearse that check **without paying**, use PostgreSQL and Chrome. A second rehearsal plays a night when OpenAI fails, the money runs out and midnight passes before a score arrives.
+To update the site, repeat steps 1, 4 and 5 in that order.
+
+Before you add a puzzle to `reviewed.json`, have someone play it without seeing its file and agree with its targets. A fresh puzzle goes first. With none left, the one that has rested longest [comes back](docs/evidence.md#rotating-puzzles). A day that’s already open keeps its own puzzle, and a changed puzzle needs a new ID.
+
+To rehearse the pilot check **without paying**, use PostgreSQL and Chrome. A second rehearsal plays a night when OpenAI fails, the money runs out and midnight passes before a score arrives.
 
 ```sh
 npm run build
