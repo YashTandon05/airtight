@@ -1,0 +1,281 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-31T11:44:09.322Z",
+  "title": "Design System: Airtight",
+  "extensions": {
+    "colorMeta": {
+      "paper": {
+        "role": "neutral",
+        "displayName": "Powder blue paper",
+        "canonical": "light-dark(#edf7ff, #11243c)",
+        "tonalRamp": ["oklch(15% 0.0046 230.44)", "oklch(26% 0.0105 230.44)", "oklch(38% 0.0165 230.44)", "oklch(49% 0.0211 230.44)", "oklch(61% 0.0243 230.44)", "oklch(72% 0.0209 230.44)", "oklch(84% 0.0136 230.44)", "oklch(95% 0.0036 230.44)"]
+      },
+      "field": {
+        "role": "neutral",
+        "displayName": "Writing surface",
+        "canonical": "light-dark(#fffefa, #192f49)",
+        "tonalRamp": ["oklch(15% 0.0072 194.54)", "oklch(26% 0.0164 194.54)", "oklch(38% 0.0259 194.54)", "oklch(49% 0.0331 194.54)", "oklch(61% 0.0380 194.54)", "oklch(72% 0.0327 194.54)", "oklch(84% 0.0213 194.54)", "oklch(95% 0.0057 194.54)"]
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "light-dark(#112947, #f1f7ff)",
+        "tonalRamp": ["oklch(15% 0.0423 24.65)", "oklch(26% 0.0956 24.65)", "oklch(38% 0.1513 24.65)", "oklch(49% 0.1935 24.65)", "oklch(61% 0.2224 24.65)", "oklch(72% 0.1913 24.65)", "oklch(84% 0.1246 24.65)", "oklch(95% 0.0334 24.65)"]
+      },
+      "quiet": {
+        "role": "neutral",
+        "displayName": "Quiet ink",
+        "canonical": "light-dark(#365573, #bfd4e8)",
+        "tonalRamp": ["oklch(15% 0.0378 15.50)", "oklch(26% 0.0856 15.50)", "oklch(38% 0.1353 15.50)", "oklch(49% 0.1731 15.50)", "oklch(61% 0.1990 15.50)", "oklch(72% 0.1711 15.50)", "oklch(84% 0.1114 15.50)", "oklch(95% 0.0298 15.50)"]
+      },
+      "line": {
+        "role": "neutral",
+        "displayName": "Dividing line",
+        "canonical": "light-dark(#9abbd3, #54718f)",
+        "tonalRamp": ["oklch(15% 0.0166 347.10)", "oklch(26% 0.0375 347.10)", "oklch(38% 0.0593 347.10)", "oklch(49% 0.0759 347.10)", "oklch(61% 0.0872 347.10)", "oklch(72% 0.0750 347.10)", "oklch(84% 0.0488 347.10)", "oklch(95% 0.0131 347.10)"]
+      },
+      "tint": {
+        "role": "neutral",
+        "displayName": "Selection tint",
+        "canonical": "light-dark(#d8efff, #214463)",
+        "tonalRamp": ["oklch(15% 0.0060 289.74)", "oklch(26% 0.0135 289.74)", "oklch(38% 0.0213 289.74)", "oklch(49% 0.0273 289.74)", "oklch(61% 0.0314 289.74)", "oklch(72% 0.0270 289.74)", "oklch(84% 0.0176 289.74)", "oklch(95% 0.0047 289.74)"]
+      },
+      "focus": {
+        "role": "secondary",
+        "displayName": "Focus blue",
+        "canonical": "light-dark(#195dac, #8acbff)",
+        "tonalRamp": ["oklch(15% 0.0418 9.14)", "oklch(26% 0.0945 9.14)", "oklch(38% 0.1495 9.14)", "oklch(49% 0.1913 9.14)", "oklch(61% 0.2198 9.14)", "oklch(72% 0.1891 9.14)", "oklch(84% 0.1231 9.14)", "oklch(95% 0.0330 9.14)"]
+      },
+      "sun": {
+        "role": "primary",
+        "displayName": "Sun yellow",
+        "canonical": "#ffda48",
+        "tonalRamp": ["oklch(15% 0.0306 94.37)", "oklch(26% 0.0693 94.37)", "oklch(38% 0.1096 94.37)", "oklch(49% 0.1403 94.37)", "oklch(61% 0.1612 94.37)", "oklch(72% 0.1387 94.37)", "oklch(84% 0.0903 94.37)", "oklch(95% 0.0242 94.37)"]
+      },
+      "red": {
+        "role": "secondary",
+        "displayName": "Lettering red",
+        "canonical": "#f55238",
+        "tonalRamp": ["oklch(15% 0.0387 31.73)", "oklch(26% 0.0875 31.73)", "oklch(38% 0.1384 31.73)", "oklch(49% 0.1770 31.73)", "oklch(61% 0.2035 31.73)", "oklch(72% 0.1750 31.73)", "oklch(84% 0.1140 31.73)", "oklch(95% 0.0305 31.73)"]
+      },
+      "warning": {
+        "role": "secondary",
+        "displayName": "Warning",
+        "canonical": "light-dark(#ad3020, #ffab98)",
+        "tonalRamp": ["oklch(15% 0.0272 87.58)", "oklch(26% 0.0615 87.58)", "oklch(38% 0.0972 87.58)", "oklch(49% 0.1244 87.58)", "oklch(61% 0.1430 87.58)", "oklch(72% 0.1230 87.58)", "oklch(84% 0.0801 87.58)", "oklch(95% 0.0214 87.58)"]
+      },
+      "mark": {
+        "role": "secondary",
+        "displayName": "Banned form",
+        "canonical": "light-dark(#ffd5bd, #673740)",
+        "tonalRamp": ["oklch(15% 0.0128 141.80)", "oklch(26% 0.0290 141.80)", "oklch(38% 0.0459 141.80)", "oklch(49% 0.0587 141.80)", "oklch(61% 0.0674 141.80)", "oklch(72% 0.0580 141.80)", "oklch(84% 0.0378 141.80)", "oklch(95% 0.0101 141.80)"]
+      },
+      "good": {
+        "role": "secondary",
+        "displayName": "Match",
+        "canonical": "light-dark(#066650, #78e2be)",
+        "tonalRamp": ["oklch(15% 0.0433 5.00)", "oklch(26% 0.0981 5.00)", "oklch(38% 0.1551 5.00)", "oklch(49% 0.1984 5.00)", "oklch(61% 0.2281 5.00)", "oklch(72% 0.1962 5.00)", "oklch(84% 0.1277 5.00)", "oklch(95% 0.0342 5.00)"]
+      },
+      "navy": {
+        "role": "primary",
+        "displayName": "Fixed navy",
+        "canonical": "#112947",
+        "tonalRamp": ["oklch(15% 0.0120 255.18)", "oklch(26% 0.0272 255.18)", "oklch(38% 0.0430 255.18)", "oklch(49% 0.0551 255.18)", "oklch(61% 0.0633 255.18)", "oklch(72% 0.0544 255.18)", "oklch(84% 0.0354 255.18)", "oklch(95% 0.0095 255.18)"]
+      },
+      "sun-hover": {
+        "role": "primary",
+        "displayName": "Sun on hover",
+        "canonical": "#ffca18",
+        "tonalRamp": ["oklch(15% 0.0328 88.96)", "oklch(26% 0.0742 88.96)", "oklch(38% 0.1173 88.96)", "oklch(49% 0.1501 88.96)", "oklch(61% 0.1726 88.96)", "oklch(72% 0.1484 88.96)", "oklch(84% 0.0966 88.96)", "oklch(95% 0.0259 88.96)"]
+      },
+      "sun-active": {
+        "role": "primary",
+        "displayName": "Sun on press",
+        "canonical": "#ffb533",
+        "tonalRamp": ["oklch(15% 0.0301 76.11)", "oklch(26% 0.0682 76.11)", "oklch(38% 0.1078 76.11)", "oklch(49% 0.1380 76.11)", "oklch(61% 0.1586 76.11)", "oklch(72% 0.1364 76.11)", "oklch(84% 0.0888 76.11)", "oklch(95% 0.0238 76.11)"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Story title",
+        "purpose": "Titles on the opening screen."
+      },
+      "headline": {
+        "displayName": "Section heading",
+        "purpose": "Your rule and results."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Banned words and sharing."
+      },
+      "goal": {
+        "displayName": "Story goal",
+        "purpose": "Text in the speech bubble."
+      },
+      "action": {
+        "displayName": "Action",
+        "purpose": "Submit, finish and share."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Rules and explanations."
+      },
+      "label": {
+        "displayName": "Banned form",
+        "purpose": "Each listed form."
+      },
+      "count": {
+        "displayName": "Count",
+        "purpose": "Word and character counts."
+      }
+    },
+    "shadows": [],
+    "motion": [
+      {
+        "name": "tries",
+        "value": "background-color 180ms",
+        "purpose": "Update the fill when a try scores."
+      },
+      {
+        "name": "score-in",
+        "value": "240ms cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Settle scores from translateY(0.375rem) rotate(-5deg) scale(0.9). Both effects require no motion preference."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "stack-actions-max",
+        "value": "22rem"
+      },
+      {
+        "name": "stack-sharing-max",
+        "value": "29rem"
+      },
+      {
+        "name": "frame-scene-min",
+        "value": "42rem"
+      },
+      {
+        "name": "play-columns-min",
+        "value": "56rem"
+      },
+      {
+        "name": "sticky-puzzle-min-height",
+        "value": "44rem"
+      }
+    ],
+    "focus": {
+      "outline": "3px solid var(--focus)",
+      "outlineOffset": "3px"
+    },
+    "backdrop": "rgb(6 20 38 / 58%)"
+  },
+  "components": [
+    {
+      "name": "Masthead",
+      "kind": "nav",
+      "refersTo": "masthead",
+      "description": "Pair the full lettering with a How to play disclosure.",
+      "html": "<header class=\"ds-masthead\"><svg class=\"ds-brand\" role=\"img\" aria-label=\"Airtight\" viewBox=\"-3 -2 162 55\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"6.7\" stroke-linecap=\"round\" stroke-linejoin=\"round\" > <g transform=\"translate(7 0) skewX(-8)\"> <path d=\"M4 35 16 9Q17 7 18 9L28 35M9 25H24M37 18V35M47 18V35M47 26Q48 17 56 18M67 10V30Q67 36 73 34M61 19H73M82 18V35\" /> <path d=\"M105 18V35Q105 48 91 42M105 26.5a8.8 8.8 0 1 1-17.6 0 8.8 8.8 0 1 1 17.6 0M115 8V35M115 26Q115 18 122 18Q129 18 129 26V35\" /> <path d=\"M139 10V30Q139 36 145 34M134 19H145\" /> <path d=\"M37 8.5h.01M82 8.5h.01\" stroke=\"var(--red,#f55238)\" stroke-width=\"8\" /> </g> </svg><details><summary><svg aria-hidden=\"true\" width=\"20\" height=\"20\" viewBox=\"0 0 20 20\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\"> <circle cx=\"10\" cy=\"10\" r=\"8.6\" /> <path d=\"M7.6 7.5a2.45 2.45 0 1 1 3.8 2.1Q10 10.4 10 11.6M10 14.3v.1\" /> </svg>How to play</summary><ol><li><strong>Write one rule.</strong> Aim for the goal in 15 words or fewer. Leave out all the banned words.</li><li><strong>Test it.</strong> A judge applies your rule to ten hidden cases. You get a point each time the outcome matches the goal.</li><li><strong>Revise it.</strong> See what slipped through or got blocked. You have three tries. <strong>Your best score counts.</strong></li></ol></details></header>",
+      "css": ".ds-masthead{position:relative;color:var(--ink,light-dark(#112947, #f1f7ff));font:450 1rem/1.45 \"DM Sans Variable\",sans-serif}.ds-brand{position:absolute;top:.375rem;left:-.375rem;width:min(10rem,47%);height:3.375rem}.ds-masthead summary{display:flex;align-items:center;gap:.375rem;width:fit-content;max-width:52%;min-height:4.125rem;margin-left:auto;cursor:pointer;font:725 .9375rem/1.45 \"DM Sans Variable\",sans-serif}.ds-masthead summary::-webkit-details-marker{display:none}.ds-masthead summary:hover,.ds-masthead summary:active{color:var(--focus,light-dark(#195dac, #8acbff))}.ds-masthead summary:focus-visible{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-masthead details[open] summary{text-decoration:underline;text-underline-offset:.25em}.ds-masthead ol{display:grid;gap:.75rem 2.5rem;border-top:1px solid var(--line,light-dark(#9abbd3, #54718f));margin:0;padding:1rem 0 1.5rem 1.375rem}"
+    },
+    {
+      "name": "Story goal",
+      "kind": "custom",
+      "refersTo": "story-goal",
+      "description": "Give the goal its own speech bubble below the drawing.",
+      "html": "<section class=\"ds-goal\" aria-label=\"Goal\"><svg aria-hidden=\"true\" width=\"34\" height=\"24\" viewBox=\"0 0 34 24\"><path d=\"M2 23 5 3 31 23\" stroke=\"currentColor\" fill=\"var(--field,light-dark(#fffefa, #192f49))\" stroke-width=\"2\" stroke-linejoin=\"round\"/></svg>Keep people dry today without running out of umbrellas tomorrow.</section>",
+      "css": ".ds-goal{position:relative;margin:1.625rem .25rem 0;padding:1.25rem 1rem;background:var(--field,light-dark(#fffefa, #192f49));color:var(--ink,light-dark(#112947, #f1f7ff));border:2px solid var(--ink,light-dark(#112947, #f1f7ff));border-radius:1.75rem;text-align:center;text-wrap:balance;font:950 1.375rem/1.23 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);letter-spacing:-.02em}.ds-goal svg{position:absolute;left:17%;bottom:calc(100% - 1px)}"
+    },
+    {
+      "name": "Write a rule",
+      "kind": "button",
+      "refersTo": "button-begin",
+      "description": "Move from the story to the editor.",
+      "html": "<button type=\"button\" class=\"ds-begin\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 24 24\" aria-hidden=\"true\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linejoin=\"round\" fill=\"#fffefa\"> <path d=\"M3 15 15.5 2.5q1.7-1.7 3.6.2l2.1 2.1q1.9 1.9.2 3.6L9 21l-7 1Z\" /> <path d=\"m3 15 6 6M13.4 4.6l6 6M4 20l-1 1\" /> </svg>Write a rule</button>",
+      "css": ".ds-begin{box-sizing:border-box;max-width:100%;min-height:3.625rem;padding:.625rem .875rem;border:2px solid #112947;border-radius:1rem;background:var(--sun,#ffda48);color:#112947;font:950 1.3125rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);cursor:pointer;touch-action:manipulation;display:flex;align-items:center;justify-content:center;width:calc(100% - .5rem);gap:.625rem}.ds-begin:enabled:hover{background:#ffca18}.ds-begin:focus-visible{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-begin:enabled:active{background:#ffb533}.ds-begin:disabled{cursor:default;color:var(--quiet,light-dark(#365573, #bfd4e8));border-color:var(--line,light-dark(#9abbd3, #54718f))}"
+    },
+    {
+      "name": "Main action",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Use for submitting a rule or creating a link.",
+      "html": "<button type=\"button\" class=\"ds-primary\">Submit rule</button>",
+      "css": ".ds-primary{box-sizing:border-box;max-width:100%;min-height:3.125rem;padding:.625rem .875rem;border:2px solid #112947;border-radius:.75rem;background:var(--sun,#ffda48);color:#112947;font:950 1.125rem/1.2 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);cursor:pointer;touch-action:manipulation;}.ds-primary:enabled:hover{background:#ffca18}.ds-primary:focus-visible{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-primary:enabled:active{background:#ffb533}.ds-primary:disabled{cursor:default;color:#4a5563;background:#ffe992;border-color:#647187}"
+    },
+    {
+      "name": "Cancel",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Keep the dialog’s exit as an outlined action.",
+      "html": "<button type=\"button\" class=\"ds-secondary\">Cancel</button>",
+      "css": ".ds-secondary{box-sizing:border-box;max-width:100%;min-height:3.125rem;padding:.625rem .875rem;border:2px solid var(--ink,light-dark(#112947, #f1f7ff));border-radius:.75rem;background:transparent;color:var(--ink,light-dark(#112947, #f1f7ff));font:950 1.125rem/1.2 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);cursor:pointer;touch-action:manipulation;}.ds-secondary:enabled:hover{background:var(--tint,light-dark(#d8efff, #214463))}.ds-secondary:focus-visible{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-secondary:enabled:active{background:#ffb533}.ds-secondary:disabled{cursor:default;color:#4a5563;background:#ffe992;border-color:#647187}"
+    },
+    {
+      "name": "Reveal",
+      "kind": "button",
+      "refersTo": "button-reveal",
+      "description": "Leave the verified rule behind an explicit choice.",
+      "html": "<button type=\"button\" class=\"ds-reveal\">Reveal a verified 10/10 rule</button>",
+      "css": ".ds-reveal{box-sizing:border-box;max-width:100%;min-height:2.875rem;padding:.625rem .875rem;border:1.5px solid var(--ink,light-dark(#112947, #f1f7ff));border-radius:.75rem;background:var(--field,light-dark(#fffefa, #192f49));color:var(--ink,light-dark(#112947, #f1f7ff));font:675 1rem/1.45 \"DM Sans Variable\",sans-serif;cursor:pointer;touch-action:manipulation;width:100%}.ds-reveal:enabled:hover{background:var(--tint,light-dark(#d8efff, #214463))}.ds-reveal:focus-visible{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-reveal:enabled:active{background:var(--line,light-dark(#9abbd3, #54718f))}.ds-reveal:disabled{cursor:default;color:var(--quiet,light-dark(#365573, #bfd4e8));border-color:var(--line,light-dark(#9abbd3, #54718f))}"
+    },
+    {
+      "name": "Banned forms",
+      "kind": "chip",
+      "refersTo": "banned-form",
+      "description": "Show the exact listed forms as a wrapping list.",
+      "html": "<ul class=\"ds-banned\" aria-label=\"Banned words\"><li>borrow</li><li>borrows</li><li>borrowed</li><li>borrowing</li></ul>",
+      "css": ".ds-banned{display:flex;flex-wrap:wrap;gap:.375rem;margin:0;padding:0;list-style:none;color:var(--ink,light-dark(#112947, #f1f7ff));font:600 .9375rem/1.45 \"DM Sans Variable\",sans-serif}.ds-banned li{padding:.1rem .5rem;border-radius:.375rem;background:var(--mark,light-dark(#ffd5bd, #673740))}"
+    },
+    {
+      "name": "Rule editor",
+      "kind": "input",
+      "refersTo": "rule-field",
+      "description": "Show tries above the field and both counters inside.",
+      "html": "<div class=\"ds-writing\"><div class=\"ds-row\"><label for=\"ds-rule\">Your rule</label><strong><span aria-hidden=\"true\"><i></i><i></i><i></i></span>3 tries left</strong></div><div class=\"ds-field\"><textarea id=\"ds-rule\" aria-describedby=\"ds-counts\" placeholder=\"Write a rule in 15 words or fewer\" rows=\"2\"></textarea><div id=\"ds-counts\" class=\"ds-row\"><span>0/15 words</span><span>0/120 characters</span></div></div></div>",
+      "css": ".ds-writing{font:450 1rem/1.45 \"DM Sans Variable\",sans-serif;color:var(--ink,light-dark(#112947, #f1f7ff))}.ds-row{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:.375rem}.ds-writing label{font:1000 1.375rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);letter-spacing:-.025em}.ds-writing strong,.ds-writing strong span{display:flex;align-items:center;gap:.5rem;font-size:.9375rem;font-weight:750}.ds-writing strong span{gap:.1875rem}.ds-writing i{box-sizing:border-box;width:.75rem;height:.75rem;border-radius:50%;border:2px solid var(--ink,light-dark(#112947, #f1f7ff));background:var(--sun,#ffda48)}.ds-field{margin-top:.75rem;background:var(--field,light-dark(#fffefa, #192f49));border:2px solid var(--ink,light-dark(#112947, #f1f7ff));border-radius:.875rem}.ds-field:focus-within{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-field textarea{display:block;box-sizing:border-box;margin:0;width:100%;border:0;padding:.75rem .875rem .375rem;resize:none;background:transparent;font:450 1.0625rem/1.45 \"DM Sans Variable\",sans-serif;color:inherit;caret-color:var(--focus,light-dark(#195dac, #8acbff))}.ds-field textarea:is(:hover,:active,:focus-visible){background:transparent;outline:none}.ds-field textarea::placeholder{opacity:1;color:var(--quiet,light-dark(#365573, #bfd4e8))}.ds-field .ds-row{padding:.25rem .875rem .625rem;font-size:.875rem;font-weight:520;font-variant-numeric:tabular-nums;color:var(--quiet,light-dark(#365573, #bfd4e8))}"
+    },
+    {
+      "name": "Best score",
+      "kind": "card",
+      "refersTo": "best-score",
+      "description": "Combine the Best label with yellow on every tied best score.",
+      "html": "<div class=\"ds-best\"><strong>Try 1 · Best</strong><strong class=\"ds-points\">7/10</strong><p>Take only one umbrella. Never give or sell it to anyone.</p></div>",
+      "css": ".ds-best{background:var(--sun,#ffda48);color:#112947;border:1px solid #112947;border-radius:.875rem;padding:1rem;font:450 1rem/1.45 \"DM Sans Variable\",sans-serif;overflow-wrap:anywhere}.ds-best strong{font-weight:750}.ds-best .ds-points{float:right;margin-left:.75rem;font:1000 1.375rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);font-variant-numeric:tabular-nums}.ds-best p{margin:.375rem 0 0;white-space:pre-wrap}"
+    },
+    {
+      "name": "Demo choice",
+      "kind": "button",
+      "refersTo": "demo-example",
+      "description": "Keep an open example visually distinct and label its score.",
+      "html": "<button type=\"button\" class=\"ds-example\" aria-pressed=\"true\">Take only one umbrella. Never give or sell it to anyone.<svg width=\"22\" height=\"22\" viewBox=\"0 0 22 22\" stroke=\"currentColor\" stroke-width=\"1.8\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"10\"/><path d=\"m7 9 4 4 4-4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><div class=\"ds-result\">Demo score 7/10</div>",
+      "css": ".ds-example{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;text-align:left;min-height:2.875rem;padding:.875rem .25rem;cursor:pointer;color:var(--ink,light-dark(#112947, #f1f7ff));font:600 1rem/1.45 \"DM Sans Variable\",sans-serif;background:transparent;border:0;border-top:1px solid var(--line,light-dark(#9abbd3, #54718f));border-radius:0}.ds-example svg{flex-shrink:0}.ds-example:hover,.ds-example[aria-pressed=true]{background:var(--tint,light-dark(#d8efff, #214463))}.ds-example[aria-pressed=true]{font-weight:800}.ds-example:focus-visible{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-example:active{background:var(--line,light-dark(#9abbd3, #54718f))}.ds-result{margin:.75rem 0;padding:1rem;background:var(--field,light-dark(#fffefa, #192f49));color:var(--ink,light-dark(#112947, #f1f7ff));border-radius:.875rem;font:1000 1.375rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Sunday comic",
+    "overview": "Airtight opens with one familiar scene. A yellow umbrella hangs in the rain outside a café. A speech bubble below the drawing gives the player a problem to solve.\n\nEach day can change the subject. Keep the full lettering, rounded ink strokes and paper background. When writing begins, give the space to the goal, every banned form and the player’s own words.",
+    "keyCharacteristics": [
+      "One illustrated setting per puzzle.",
+      "A speech bubble in the same color as the writing surface.",
+      "Yellow actions, remaining tries and best scores."
+    ],
+    "rules": [
+      {
+        "name": "The Yellow Rule",
+        "section": "colors",
+        "body": "Pair yellow with fixed navy in both themes. The scene can pick up that yellow in its focal object. Keep the speech bubble on field."
+      }
+    ],
+    "dos": [
+      "Do keep the entire Airtight wordmark visible beside How to play.",
+      "Do use a 390 × 164 SVG with rounded strokes and alt text drawn from the public setting.",
+      "Do pair color with words such as Best, Miss and Demo score."
+    ],
+    "donts": [
+      "Don't illustrate sealed cases, player wording or a solution.",
+      "Don't tuck banned forms or counters inside a disclosure while the player writes.",
+      "Don't spend a try in the demo or show an included rule to a friend before they finish."
+    ]
+  }
+}

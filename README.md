@@ -6,6 +6,13 @@ The office fridge is full of other people's lunches. You write *Only eat what yo
 
 Airtight is a daily puzzle game about finding gaps like that one. You have three tries to write a rule in 15 words or fewer, avoiding the day's banned words. Each try faces the same ten hidden cases. Your best score counts.
 
+In the café practice puzzle, Mia can keep an umbrella forever on the first try. Adding “Bring it back by the next evening” raises the score from **7/10 to 9/10**. The rule still stops Ana from taking a second umbrella for a friend.
+
+<p>
+  <a href="docs/images/umbrellas-first-try.png"><img width="49%" src="docs/images/umbrellas-first-try.png" alt="Try 1 scores 7/10. Mia can keep an umbrella and Ana cannot help a friend."></a>
+  <a href="docs/images/umbrellas-revision.png"><img width="49%" src="docs/images/umbrellas-revision.png" alt="Try 2 scores 9/10. The deadline closes Mia’s loophole, but Ana still needs two umbrellas."></a>
+</p>
+
 Play without an account. This browser remembers your progress. While you can still revise, you see up to two examples with reasons. One shows what slipped through and the other shows what your rule blocked by mistake.
 
 In [live play](#live-judging), OpenAI reads new wording. Leave out personal details. A clone without credentials uses fixed readings, so only exact matches score. The editor tells you which game you’re playing.
@@ -30,6 +37,8 @@ Open http://localhost:3000. A public clone shows the practice puzzle about café
 To practice in a checkout that also has a private puzzle, start a separate session with `AIRTIGHT_PUZZLE_FILE=puzzles/practice-umbrellas.json`, `AIRTIGHT_PGDATA=memory://` and no `DATABASE_URL`. This keeps practice separate from the puzzle already saved for today.
 
 ## Submit and resume a try
+
+Each new day starts with an illustrated story. Choose **Write a rule** to see all the banned words and the editor. After a score, reopening the game takes you straight to your progress.
 
 1. In **Your rule**, type `Borrow one umbrella.` on the practice puzzle. The editor highlights the banned word and counts three words.
 2. Choose the second rule under **Load an example**, then **Submit rule**. It scores 7/10. Read one reason for each kind of miss.

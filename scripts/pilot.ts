@@ -43,6 +43,8 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
       const texts: Promise<string>[] = [];
       replies.set(guest, texts);
       guest.setDefaultTimeout(ANYTHING_ELSE_MS);
+      // Routing disables Chrome's cache. A cached font on reload has no response body to check.
+      await guest.route("**/*.woff2*", (route) => route.continue());
       guest.on("response", (response) => {
         const text = response.text();
         text.catch(() => {}); // An unreadable reply only matters once it's searched.

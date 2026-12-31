@@ -9,6 +9,7 @@ import { guestCookie } from "../src/server/guest.ts";
 import { budgetLeft } from "../src/server/spending.ts";
 import { pick, play, submit } from "../tests/play.ts";
 import { openPaidGame, runOut, simulateJudge } from "../tests/simulated-judge.ts";
+import { usePracticeSubject } from "../tests/practice-subject.ts";
 import Page from "./page.tsx";
 
 const browser = vi.hoisted(() => ({ guest: "" }));
@@ -54,6 +55,12 @@ test.runIf(process.env.TEST_DATABASE_URL)("the notice before submission follows 
     vi.useRealTimers();
     vi.unstubAllEnvs();
   }
+});
+
+test("a new puzzle with a familiar title gets the neutral illustration until its own is ready", async () => {
+  usePracticeSubject(practice.title);
+  const { html } = await openPage(randomUUID());
+  expect(html.match(/<img [^>]*alt="([^"]*)"/)?.[1]).toContain("sealed envelope");
 });
 
 test("while a reading is affordable, a new visitor gets the editor and the demo", async () => {

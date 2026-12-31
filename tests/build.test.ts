@@ -42,6 +42,26 @@ describe.concurrent.each(files)("the production build serving %s", (file) => {
     }).toEqual({ demoLabel: true, setting: true, goal: true, missingBannedForms: 0, missingExamples: [] });
   });
 
+  test("the host serves an illustration of today's subject", async () => {
+    const image = page.split("<script>")[0].match(/<img\b[^>]*>/)?.[0];
+    const subject = file === PRACTICE_PUZZLE ? "umbrella" : new Map([
+      ["office-fridge", "fridge"],
+      ["bakery-line", "bakery"],
+      ["mystery-series", "magnifying glass"],
+      ["hotel-pool", "pool"],
+      ["night-train", "train"],
+    ]).get(puzzle.id);
+    expect(subject && image?.match(/alt="([^"]*)"/)?.[1].includes(subject)).toBe(true);
+    const source = image?.match(/\bsrc="([^"]+)"/)?.[1];
+    if (!source) throw new Error("Missing illustration for this puzzle");
+    const url = new URL(source.replaceAll("&amp;", "&"), origin);
+    expect(url.origin).toBe(origin);
+    const response = await fetch(url);
+    expect(response.ok).toBe(true);
+    expect(response.headers.get("content-type")).toMatch(/^image\//);
+    expect(findSecrets(puzzle, await response.text())).toEqual([]);
+  });
+
   test("keeps cases, reasons and the winning rule out of the page and client assets", () => {
     expect(clientText().flatMap((text) => findSecrets(puzzle, text))).toEqual([]);
   });

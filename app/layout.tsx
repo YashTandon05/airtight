@@ -1,3 +1,5 @@
+import "@fontsource-variable/dm-sans";
+import "@fontsource-variable/nunito";
 import "./globals.css";
 import type { Metadata } from "next";
 import type { ReactNode } from "react";

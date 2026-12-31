@@ -21,45 +21,46 @@ export function Demo({ gameId, examples, offerPerfect }: Props) {
     if (latest.current === next) setOutcome(reply);
   }
 
+  function example(rule: string, next: DemoRequest) {
+    const selected = !!choice && ("perfect" in next
+      ? "perfect" in choice
+      : "exampleId" in choice && choice.exampleId === next.exampleId);
+    return (
+      <>
+        <button type="button" aria-pressed={selected} onClick={() => choose(next)}>
+          {rule}
+          <svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true">
+            <circle cx="11" cy="11" r="10" />
+            <path d={selected ? "m7 9 4 4 4-4" : "m9 7 4 4-4 4"} strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+        </button>
+        <div className="result" aria-live="polite">
+          {selected && outcome?.status === "loading" && <p>Getting the score…</p>}
+          {selected && outcome?.status === "failed" && <p>{outcome.error}</p>}
+          {selected && outcome?.status === "scored" && (
+            <>
+              <p className="score">Demo score {outcome.result.score}/10</p>
+              {outcome.result.rule && <p>{outcome.result.rule}</p>}
+              <Feedback {...outcome.result} />
+            </>
+          )}
+        </div>
+      </>
+    );
+  }
+
   return (
     <section className="demo" aria-labelledby="demo">
-      <h2 id="demo">Demo</h2>
-      <p>Pick an example rule to see how it scores. These were scored in advance, so picking one won’t use a try.</p>
-      <ul className="examples">
-        {examples.map(({ id, rule }) => (
-          <li key={id}>
-            <button
-              type="button"
-              aria-pressed={!!choice && "exampleId" in choice && choice.exampleId === id}
-              onClick={() => choose({ gameId, exampleId: id })}
-            >
-              {rule}
-            </button>
-          </li>
-        ))}
-        {offerPerfect && (
-          <li>
-            <button
-              type="button"
-              aria-pressed={!!choice && "perfect" in choice}
-              onClick={() => choose({ gameId, perfect: true })}
-            >
-              Reveal a 10/10 example
-            </button>
-          </li>
-        )}
-      </ul>
-      <div className="result" aria-live="polite">
-        {outcome?.status === "loading" && <p>Getting the score…</p>}
-        {outcome?.status === "failed" && <p>{outcome.error}</p>}
-        {outcome?.status === "scored" && (
-          <>
-            <p className="score">{outcome.result.score}/10</p>
-            {outcome.result.rule && <p>{outcome.result.rule}</p>}
-            <Feedback {...outcome.result} />
-          </>
-        )}
-      </div>
+      <details open={offerPerfect}>
+        <summary><h2 id="demo">Demo</h2></summary>
+        <div className="demo-body">
+          <p>Pick a pre-scored rule to see how it did. You won’t use a try.</p>
+          <ul className="examples">
+            {examples.map(({ id, rule }) => <li key={id}>{example(rule, { gameId, exampleId: id })}</li>)}
+            {offerPerfect && <li>{example("Reveal a 10/10 example", { gameId, perfect: true })}</li>}
+          </ul>
+        </div>
+      </details>
     </section>
   );
 }

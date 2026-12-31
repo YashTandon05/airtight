@@ -271,10 +271,17 @@ test("a report whose reply got lost can be sent again", async () => {
   expect(replies).toBe(2);
 });
 
-test("the demo has no try to report", async () => {
-  const page = await visit();
-  await press(page, seven);
+test("demo feedback stays with the selected example and leaves the draft and tries alone", async () => {
+  const page = await visit(await chrome.newContext({ viewport: { width: 360, height: 800 } }));
+  await editor(page).fill("Take an umbrella.");
   const demo = page.getByRole("region", { name: "Demo" });
+  expect(await demo.getByRole("button", { name: seven }).isVisible()).toBe(false);
+  await demo.getByText("Demo", { exact: true }).click();
+  await press(page, seven);
   await demo.getByText(mia).waitFor();
+  const selected = demo.getByRole("listitem").filter({ has: page.getByRole("button", { pressed: true }) });
+  expect(await selected.getByText("Demo score 7/10").isVisible()).toBe(true);
   expect(await disagree(demo).count()).toBe(0);
+  await see(page, "3 tries left");
+  expect(await editor(page).inputValue()).toBe("Take an umbrella.");
 });
