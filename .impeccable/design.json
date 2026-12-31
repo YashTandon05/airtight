@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-12-31T11:44:09.322Z",
+  "generatedAt": "2026-12-31T12:00:07.448Z",
   "title": "Design System: Airtight",
   "extensions": {
     "colorMeta": {
@@ -8,43 +8,43 @@
         "role": "neutral",
         "displayName": "Powder blue paper",
         "canonical": "light-dark(#edf7ff, #11243c)",
-        "tonalRamp": ["oklch(15% 0.0046 230.44)", "oklch(26% 0.0105 230.44)", "oklch(38% 0.0165 230.44)", "oklch(49% 0.0211 230.44)", "oklch(61% 0.0243 230.44)", "oklch(72% 0.0209 230.44)", "oklch(84% 0.0136 230.44)", "oklch(95% 0.0036 230.44)"]
+        "tonalRamp": ["oklch(15% 0.0029 241.77)", "oklch(26% 0.0065 241.77)", "oklch(38% 0.0103 241.77)", "oklch(49% 0.0131 241.77)", "oklch(61% 0.0151 241.77)", "oklch(72% 0.0130 241.77)", "oklch(84% 0.0085 241.77)", "oklch(95% 0.0023 241.77)"]
       },
       "field": {
         "role": "neutral",
         "displayName": "Writing surface",
         "canonical": "light-dark(#fffefa, #192f49)",
-        "tonalRamp": ["oklch(15% 0.0072 194.54)", "oklch(26% 0.0164 194.54)", "oklch(38% 0.0259 194.54)", "oklch(49% 0.0331 194.54)", "oklch(61% 0.0380 194.54)", "oklch(72% 0.0327 194.54)", "oklch(84% 0.0213 194.54)", "oklch(95% 0.0057 194.54)"]
+        "tonalRamp": ["oklch(15% 0.0010 95.10)", "oklch(26% 0.0023 95.10)", "oklch(38% 0.0037 95.10)", "oklch(49% 0.0047 95.10)", "oklch(61% 0.0054 95.10)", "oklch(72% 0.0046 95.10)", "oklch(84% 0.0030 95.10)", "oklch(95% 0.0008 95.10)"]
       },
       "ink": {
         "role": "neutral",
         "displayName": "Ink",
         "canonical": "light-dark(#112947, #f1f7ff)",
-        "tonalRamp": ["oklch(15% 0.0423 24.65)", "oklch(26% 0.0956 24.65)", "oklch(38% 0.1513 24.65)", "oklch(49% 0.1935 24.65)", "oklch(61% 0.2224 24.65)", "oklch(72% 0.1913 24.65)", "oklch(84% 0.1246 24.65)", "oklch(95% 0.0334 24.65)"]
+        "tonalRamp": ["oklch(15% 0.0120 255.18)", "oklch(26% 0.0272 255.18)", "oklch(38% 0.0430 255.18)", "oklch(49% 0.0551 255.18)", "oklch(61% 0.0633 255.18)", "oklch(72% 0.0544 255.18)", "oklch(84% 0.0354 255.18)", "oklch(95% 0.0095 255.18)"]
       },
       "quiet": {
         "role": "neutral",
         "displayName": "Quiet ink",
         "canonical": "light-dark(#365573, #bfd4e8)",
-        "tonalRamp": ["oklch(15% 0.0378 15.50)", "oklch(26% 0.0856 15.50)", "oklch(38% 0.1353 15.50)", "oklch(49% 0.1731 15.50)", "oklch(61% 0.1990 15.50)", "oklch(72% 0.1711 15.50)", "oklch(84% 0.1114 15.50)", "oklch(95% 0.0298 15.50)"]
+        "tonalRamp": ["oklch(15% 0.0118 248.62)", "oklch(26% 0.0266 248.62)", "oklch(38% 0.0421 248.62)", "oklch(49% 0.0539 248.62)", "oklch(61% 0.0619 248.62)", "oklch(72% 0.0533 248.62)", "oklch(84% 0.0347 248.62)", "oklch(95% 0.0093 248.62)"]
       },
       "line": {
         "role": "neutral",
         "displayName": "Dividing line",
         "canonical": "light-dark(#9abbd3, #54718f)",
-        "tonalRamp": ["oklch(15% 0.0166 347.10)", "oklch(26% 0.0375 347.10)", "oklch(38% 0.0593 347.10)", "oklch(49% 0.0759 347.10)", "oklch(61% 0.0872 347.10)", "oklch(72% 0.0750 347.10)", "oklch(84% 0.0488 347.10)", "oklch(95% 0.0131 347.10)"]
+        "tonalRamp": ["oklch(15% 0.0094 239.85)", "oklch(26% 0.0213 239.85)", "oklch(38% 0.0337 239.85)", "oklch(49% 0.0432 239.85)", "oklch(61% 0.0496 239.85)", "oklch(72% 0.0427 239.85)", "oklch(84% 0.0278 239.85)", "oklch(95% 0.0074 239.85)"]
       },
       "tint": {
         "role": "neutral",
         "displayName": "Selection tint",
         "canonical": "light-dark(#d8efff, #214463)",
-        "tonalRamp": ["oklch(15% 0.0060 289.74)", "oklch(26% 0.0135 289.74)", "oklch(38% 0.0213 289.74)", "oklch(49% 0.0273 289.74)", "oklch(61% 0.0314 289.74)", "oklch(72% 0.0270 289.74)", "oklch(84% 0.0176 289.74)", "oklch(95% 0.0047 289.74)"]
+        "tonalRamp": ["oklch(15% 0.0062 238.14)", "oklch(26% 0.0140 238.14)", "oklch(38% 0.0222 238.14)", "oklch(49% 0.0284 238.14)", "oklch(61% 0.0326 238.14)", "oklch(72% 0.0280 238.14)", "oklch(84% 0.0183 238.14)", "oklch(95% 0.0049 238.14)"]
       },
       "focus": {
         "role": "secondary",
         "displayName": "Focus blue",
         "canonical": "light-dark(#195dac, #8acbff)",
-        "tonalRamp": ["oklch(15% 0.0418 9.14)", "oklch(26% 0.0945 9.14)", "oklch(38% 0.1495 9.14)", "oklch(49% 0.1913 9.14)", "oklch(61% 0.2198 9.14)", "oklch(72% 0.1891 9.14)", "oklch(84% 0.1231 9.14)", "oklch(95% 0.0330 9.14)"]
+        "tonalRamp": ["oklch(15% 0.0271 255.39)", "oklch(26% 0.0613 255.39)", "oklch(38% 0.0969 255.39)", "oklch(49% 0.1240 255.39)", "oklch(61% 0.1425 255.39)", "oklch(72% 0.1225 255.39)", "oklch(84% 0.0798 255.39)", "oklch(95% 0.0214 255.39)"]
       },
       "sun": {
         "role": "primary",
@@ -62,19 +62,19 @@
         "role": "secondary",
         "displayName": "Warning",
         "canonical": "light-dark(#ad3020, #ffab98)",
-        "tonalRamp": ["oklch(15% 0.0272 87.58)", "oklch(26% 0.0615 87.58)", "oklch(38% 0.0972 87.58)", "oklch(49% 0.1244 87.58)", "oklch(61% 0.1430 87.58)", "oklch(72% 0.1230 87.58)", "oklch(84% 0.0801 87.58)", "oklch(95% 0.0214 87.58)"]
+        "tonalRamp": ["oklch(15% 0.0312 30.74)", "oklch(26% 0.0706 30.74)", "oklch(38% 0.1116 30.74)", "oklch(49% 0.1428 30.74)", "oklch(61% 0.1641 30.74)", "oklch(72% 0.1412 30.74)", "oklch(84% 0.0919 30.74)", "oklch(95% 0.0246 30.74)"]
       },
       "mark": {
         "role": "secondary",
         "displayName": "Banned form",
         "canonical": "light-dark(#ffd5bd, #673740)",
-        "tonalRamp": ["oklch(15% 0.0128 141.80)", "oklch(26% 0.0290 141.80)", "oklch(38% 0.0459 141.80)", "oklch(49% 0.0587 141.80)", "oklch(61% 0.0674 141.80)", "oklch(72% 0.0580 141.80)", "oklch(84% 0.0378 141.80)", "oklch(95% 0.0101 141.80)"]
+        "tonalRamp": ["oklch(15% 0.0109 51.43)", "oklch(26% 0.0246 51.43)", "oklch(38% 0.0389 51.43)", "oklch(49% 0.0498 51.43)", "oklch(61% 0.0572 51.43)", "oklch(72% 0.0492 51.43)", "oklch(84% 0.0320 51.43)", "oklch(95% 0.0086 51.43)"]
       },
       "good": {
         "role": "secondary",
         "displayName": "Match",
         "canonical": "light-dark(#066650, #78e2be)",
-        "tonalRamp": ["oklch(15% 0.0433 5.00)", "oklch(26% 0.0981 5.00)", "oklch(38% 0.1551 5.00)", "oklch(49% 0.1984 5.00)", "oklch(61% 0.2281 5.00)", "oklch(72% 0.1962 5.00)", "oklch(84% 0.1277 5.00)", "oklch(95% 0.0342 5.00)"]
+        "tonalRamp": ["oklch(15% 0.0166 170.94)", "oklch(26% 0.0376 170.94)", "oklch(38% 0.0594 170.94)", "oklch(49% 0.0760 170.94)", "oklch(61% 0.0874 170.94)", "oklch(72% 0.0751 170.94)", "oklch(84% 0.0489 170.94)", "oklch(95% 0.0131 170.94)"]
       },
       "navy": {
         "role": "primary",
@@ -233,15 +233,15 @@
       "refersTo": "rule-field",
       "description": "Show tries above the field and both counters inside.",
       "html": "<div class=\"ds-writing\"><div class=\"ds-row\"><label for=\"ds-rule\">Your rule</label><strong><span aria-hidden=\"true\"><i></i><i></i><i></i></span>3 tries left</strong></div><div class=\"ds-field\"><textarea id=\"ds-rule\" aria-describedby=\"ds-counts\" placeholder=\"Write a rule in 15 words or fewer\" rows=\"2\"></textarea><div id=\"ds-counts\" class=\"ds-row\"><span>0/15 words</span><span>0/120 characters</span></div></div></div>",
-      "css": ".ds-writing{font:450 1rem/1.45 \"DM Sans Variable\",sans-serif;color:var(--ink,light-dark(#112947, #f1f7ff))}.ds-row{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:.375rem}.ds-writing label{font:1000 1.375rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);letter-spacing:-.025em}.ds-writing strong,.ds-writing strong span{display:flex;align-items:center;gap:.5rem;font-size:.9375rem;font-weight:750}.ds-writing strong span{gap:.1875rem}.ds-writing i{box-sizing:border-box;width:.75rem;height:.75rem;border-radius:50%;border:2px solid var(--ink,light-dark(#112947, #f1f7ff));background:var(--sun,#ffda48)}.ds-field{margin-top:.75rem;background:var(--field,light-dark(#fffefa, #192f49));border:2px solid var(--ink,light-dark(#112947, #f1f7ff));border-radius:.875rem}.ds-field:focus-within{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-field textarea{display:block;box-sizing:border-box;margin:0;width:100%;border:0;padding:.75rem .875rem .375rem;resize:none;background:transparent;font:450 1.0625rem/1.45 \"DM Sans Variable\",sans-serif;color:inherit;caret-color:var(--focus,light-dark(#195dac, #8acbff))}.ds-field textarea:is(:hover,:active,:focus-visible){background:transparent;outline:none}.ds-field textarea::placeholder{opacity:1;color:var(--quiet,light-dark(#365573, #bfd4e8))}.ds-field .ds-row{padding:.25rem .875rem .625rem;font-size:.875rem;font-weight:520;font-variant-numeric:tabular-nums;color:var(--quiet,light-dark(#365573, #bfd4e8))}"
+      "css": ".ds-writing{font:450 1rem/1.45 \"DM Sans Variable\",sans-serif;color:var(--ink,light-dark(#112947, #f1f7ff))}.ds-row{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:.375rem}.ds-writing label{font:1000 1.375rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);letter-spacing:-.025em}.ds-writing strong,.ds-writing strong span{display:flex;align-items:center;gap:.5rem;font-size:.9375rem;font-weight:750}.ds-writing strong{font-variant-numeric:tabular-nums}.ds-writing strong span{gap:.1875rem}.ds-writing i{box-sizing:border-box;width:.75rem;height:.75rem;border-radius:50%;border:2px solid var(--ink,light-dark(#112947, #f1f7ff));background:var(--sun,#ffda48)}.ds-field{margin-top:.75rem;background:var(--field,light-dark(#fffefa, #192f49));border:2px solid var(--ink,light-dark(#112947, #f1f7ff));border-radius:.875rem}.ds-field:focus-within{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-field textarea{display:block;box-sizing:border-box;margin:0;width:100%;border:0;padding:.75rem .875rem .375rem;resize:none;background:transparent;font:450 1.0625rem/1.45 \"DM Sans Variable\",sans-serif;color:inherit;caret-color:var(--focus,light-dark(#195dac, #8acbff))}.ds-field textarea:is(:hover,:active,:focus-visible){background:transparent;outline:none}.ds-field textarea::placeholder{opacity:1;color:var(--quiet,light-dark(#365573, #bfd4e8))}.ds-field .ds-row{padding:.25rem .875rem .625rem;font-size:.875rem;font-weight:520;font-variant-numeric:tabular-nums;color:var(--quiet,light-dark(#365573, #bfd4e8))}"
     },
     {
       "name": "Best score",
       "kind": "card",
       "refersTo": "best-score",
       "description": "Combine the Best label with yellow on every tied best score.",
-      "html": "<div class=\"ds-best\"><strong>Try 1 · Best</strong><strong class=\"ds-points\">7/10</strong><p>Take only one umbrella. Never give or sell it to anyone.</p></div>",
-      "css": ".ds-best{background:var(--sun,#ffda48);color:#112947;border:1px solid #112947;border-radius:.875rem;padding:1rem;font:450 1rem/1.45 \"DM Sans Variable\",sans-serif;overflow-wrap:anywhere}.ds-best strong{font-weight:750}.ds-best .ds-points{float:right;margin-left:.75rem;font:1000 1.375rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);font-variant-numeric:tabular-nums}.ds-best p{margin:.375rem 0 0;white-space:pre-wrap}"
+      "html": "<div class=\"ds-best\"><strong class=\"ds-points\">7/10</strong><strong>Try 1 · Best</strong><p>Take only one umbrella. Never give or sell it to anyone.</p></div>",
+      "css": ".ds-best{color-scheme:light;--ink:light-dark(#112947, #f1f7ff);background:var(--sun,#ffda48);color:var(--ink);border:1px solid var(--ink);border-radius:.875rem;padding:1rem;font:450 1rem/1.45 \"DM Sans Variable\",sans-serif;overflow-wrap:anywhere}.ds-best strong{font-weight:750}.ds-best .ds-points{float:right;margin-left:.75rem;font:1000 1.375rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);font-variant-numeric:tabular-nums}.ds-best p{margin:.375rem 0 0;white-space:pre-wrap}"
     },
     {
       "name": "Demo choice",
@@ -249,7 +249,7 @@
       "refersTo": "demo-example",
       "description": "Keep an open example visually distinct and label its score.",
       "html": "<button type=\"button\" class=\"ds-example\" aria-pressed=\"true\">Take only one umbrella. Never give or sell it to anyone.<svg width=\"22\" height=\"22\" viewBox=\"0 0 22 22\" stroke=\"currentColor\" stroke-width=\"1.8\" fill=\"none\" aria-hidden=\"true\"><circle cx=\"11\" cy=\"11\" r=\"10\"/><path d=\"m7 9 4 4 4-4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg></button><div class=\"ds-result\">Demo score 7/10</div>",
-      "css": ".ds-example{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;text-align:left;min-height:2.875rem;padding:.875rem .25rem;cursor:pointer;color:var(--ink,light-dark(#112947, #f1f7ff));font:600 1rem/1.45 \"DM Sans Variable\",sans-serif;background:transparent;border:0;border-top:1px solid var(--line,light-dark(#9abbd3, #54718f));border-radius:0}.ds-example svg{flex-shrink:0}.ds-example:hover,.ds-example[aria-pressed=true]{background:var(--tint,light-dark(#d8efff, #214463))}.ds-example[aria-pressed=true]{font-weight:800}.ds-example:focus-visible{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-example:active{background:var(--line,light-dark(#9abbd3, #54718f))}.ds-result{margin:.75rem 0;padding:1rem;background:var(--field,light-dark(#fffefa, #192f49));color:var(--ink,light-dark(#112947, #f1f7ff));border-radius:.875rem;font:1000 1.375rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif)}"
+      "css": ".ds-example{display:flex;align-items:center;justify-content:space-between;gap:1rem;width:100%;text-align:left;min-height:2.875rem;padding:.875rem .25rem;cursor:pointer;color:var(--ink,light-dark(#112947, #f1f7ff));font:600 1rem/1.45 \"DM Sans Variable\",sans-serif;background:transparent;border:0;border-top:1px solid var(--line,light-dark(#9abbd3, #54718f));border-radius:0}.ds-example svg{flex-shrink:0}.ds-example:hover,.ds-example[aria-pressed=true]{background:var(--tint,light-dark(#d8efff, #214463))}.ds-example[aria-pressed=true]{font-weight:800}.ds-example:focus-visible{outline:3px solid var(--focus,light-dark(#195dac, #8acbff));outline-offset:3px}.ds-example:active{background:var(--line,light-dark(#9abbd3, #54718f))}.ds-result{margin:.75rem 0;padding:1rem;background:var(--field,light-dark(#fffefa, #192f49));color:var(--ink,light-dark(#112947, #f1f7ff));border-radius:.875rem;font:1000 1.375rem/1.15 var(--round,\"Nunito Variable\",\"Trebuchet MS\",sans-serif);font-variant-numeric:tabular-nums}"
     }
   ],
   "narrative": {
@@ -277,5 +277,10 @@
       "Don't tuck banned forms or counters inside a disclosure while the player writes.",
       "Don't spend a try in the demo or show an included rule to a friend before they finish."
     ]
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "4c8733180e67a8a771773a547e02d045ddb7cf21700aa56e9988bd12e196cbf3"
   }
 }
