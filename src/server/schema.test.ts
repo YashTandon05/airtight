@@ -67,7 +67,8 @@ test.each(versions)("a database at %s keeps its rows and ends up with the tables
 
   await db.exec(current);
   await db.exec(current); // Nobody has to remember whether it's been applied.
-  expect(await rows()).toMatchObject(before);
+  // Older totals didn't name their puzzle. While the database holds only one, it must have been that one.
+  expect(await rows()).toMatchObject({ ...before, daily_totals: [{ ...before.daily_totals[0] as object, puzzle_id: "practice" }] });
 
   const upgraded = await structure();
   await startWith(current);
