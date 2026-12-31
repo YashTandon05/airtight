@@ -119,14 +119,14 @@ test.runIf(process.env.TEST_DATABASE_URL)("OpenAI fails, the last affordable rea
 
   await live.control({ now: "2026-07-16T00:00:05-07:00" });
   for (const tab of [alex, friend]) await tab.clock.fastForward("11:00");
-  await see(friend, "Today’s links have expired. Refresh for the new puzzle.");
+  await see(friend, "Today’s links have expired. Refresh for the new game.");
   await live.control({ openAI: "answer" });
   await see(alex, "Yesterday’s score was 7/10.");
   const ids = await savedIds();
   expect(ids).toHaveLength(4); // Three guests and a link.
   expect(await budgetLeft("play")).toBe(oneReading - 4400); // It was charged once, after midnight.
 
-  // A new day brings a new puzzle but no new money.
+  // A new day brings a new game but no new money.
   await alex.getByRole("link", { name: "Play today’s puzzle" }).click();
   await alex.getByText("You can still explore today’s puzzle in the demo.").waitFor();
   expect(await editor(alex).count()).toBe(0);

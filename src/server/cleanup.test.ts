@@ -83,7 +83,7 @@ test("cleanup keeps counts, times and bills, but no wording, link or player beyo
   expect(reports).toMatchObject([{ rule: reported, reason: `Quoting “${reported}”` }]);
   for (const id of ids) expect(JSON.stringify([reports, kept])).not.toContain(id);
   expect(kept.daily_totals).toEqual([expect.objectContaining({ day: "2026-03-07", players: 0 }), {
-    day: "2026-03-08", rehearsal: true, judge_version: "simulated-v1",
+    day: "2026-03-08", rehearsal: true, judge_version: "simulated-v1", puzzle_id: practice.id,
     players: 2, returning_players: 1, players_with_a_miss: 2, players_who_revised: 1, finishes: 1, perfect_scores: 0,
     submissions: 4, failed_submissions: 1, budget_refusals: 0, network_refusals: 0, turned_away: 1,
     tries: 3, revisions: 1, fresh_tries: 2, waited_tries: 0, retried_tries: 0,
@@ -91,12 +91,13 @@ test("cleanup keeps counts, times and bills, but no wording, link or player beyo
     links: 1, copied_links: 1, arrivals: 1, resulting_games: 1,
     judgments: 2, unused_readings: 1, timed_judgments: 2, reading_ms: 2500,
   }]);
-  // Apart from the judge's version, a saved day has nowhere to put a word.
+  // Apart from the judge's version and the puzzle's ID, a saved day has nowhere to put a word.
   const { rows: columns } = await transaction((db) => db.query(
     `select column_name from information_schema.columns
-      where table_schema = current_schema() and table_name = 'daily_totals' and udt_name not in ('date', 'bool', 'int4', 'int8', '_int4')`,
+      where table_schema = current_schema() and table_name = 'daily_totals' and udt_name not in ('date', 'bool', 'int4', 'int8', '_int4')
+      order by column_name`,
   ));
-  expect(columns).toEqual([{ column_name: "judge_version" }]);
+  expect(columns).toEqual([{ column_name: "judge_version" }, { column_name: "puzzle_id" }]);
 
   expect(await budgetLeft("play")).toBe(14_920_000);
   expect(await settle(bill.id, usage)).toBe(true);

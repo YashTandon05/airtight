@@ -141,7 +141,7 @@ test("a shared rule stays out of previews and the whole result disappears at res
   await bea.reload({ waitUntil: "networkidle" });
   await see(bea, practice.winning.rule);
   await bea.clock.fastForward(26 * 60 * 60 * 1000); // Even the longest Pacific day has ended.
-  await see(bea, "Today’s links have expired. Refresh for the new puzzle.");
+  await see(bea, "Today’s links have expired. Refresh for the new game.");
   expect(await bea.getByRole("region", { name: "Friend’s result" }).count()).toBe(0);
   expect((await bea.content()).includes(practice.winning.rule)).toBe(false);
 });

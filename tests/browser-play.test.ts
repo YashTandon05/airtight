@@ -50,7 +50,7 @@ test("a score whose reply got lost comes back without spending another try, time
 test.runIf(process.env.TEST_DATABASE_URL)("a host without a saved puzzle says which command saves one, then opens the day with it", async () => {
   const live = await startLiveSite({ puzzleSaved: false });
   expect((await fetch(live.origin)).status).toBe(500);
-  await expect.poll(() => live.wasLogged("npm run save:puzzle")).toBe(true);
+  await expect.poll(() => live.wasLogged("npm run save:puzzles")).toBe(true);
   await savePractice();
   await see(await visit(undefined, live.origin), practice.title);
 });
@@ -237,7 +237,7 @@ test("a tab suspended before hydration does not restart the server’s midnight 
     performance.now = () => elapsed() + 26 * 60 * 60 * 1000;
   });
   await page.goto(site.origin, { waitUntil: "networkidle" });
-  expect(await page.getByText("Today’s links have expired. Refresh for the new puzzle.").count()).toBe(1);
+  expect(await page.getByText("Today’s links have expired. Refresh for the new game.").count()).toBe(1);
 });
 
 test("a full score reply replayed into a new session cannot restore yesterday’s history", async () => {

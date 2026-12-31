@@ -1,6 +1,6 @@
 import type { Puzzle } from "../game/puzzle.ts";
-import { nextPuzzle } from "./load-puzzle.ts";
 import { transaction, type Connection } from "./postgres.ts";
+import { nextPuzzle } from "./rotation.ts";
 
 export type DailyGame = {
   id: string; day: string; judgeVersion: string; pack: Puzzle; perfectExampleShown: boolean; rehearsal: boolean | null; resetAt: number;

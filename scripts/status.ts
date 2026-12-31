@@ -1,6 +1,7 @@
 // Prints what the database holds: `npm run status`. It names puzzles and judges but no player's words, and it changes nothing.
 // With `.env.live` it reads the live database, and otherwise the one `npm run dev` uses.
 import { transaction, type Connection } from "../src/server/postgres.ts";
+import { rotation } from "../src/server/rotation.ts";
 import { budgetLeft, type Allowance } from "../src/server/spending.ts";
 import { fail, finish } from "./command.ts";
 import { dollars, plural } from "./format.ts";
@@ -18,10 +19,7 @@ try {
 }
 
 async function games(db: Connection) {
-  const { rows: [saved] } = await db.query<{ id: string; at: string }>(
-    `select id, to_char(saved_at at time zone 'America/Los_Angeles', 'YYYY-MM-DD HH24:MI') as at
-       from puzzles where saved_at is not null order by saved_at desc limit 1`,
-  );
+  const next = (await rotation(db)).map(({ pack, lastDay }) => `${pack.id}, ${lastDay ? `last played ${lastDay}` : "fresh"}`);
   const { rows: open } = await db.query<{ day: string; puzzle: string; judge: string; rehearsal: boolean | null; tries: number }>(
     `select day::text, puzzle_id as puzzle, judge_version as judge, rehearsal, (
        select count(*)::int from scored_tries join submissions s on s.id = submission_id where s.game_id = g.id
@@ -31,7 +29,7 @@ async function games(db: Connection) {
   const days = open.map(({ day, puzzle, judge, rehearsal, tries }) =>
     `${day} with ${puzzle}, judged by ${judge}: ${tries} ${tries === 1 ? "try" : "tries"} ${rehearsal === false ? "by real players" : "in a rehearsal"}`);
   return [
-    ["Saved puzzle", saved ? `${saved.id}, for new days since ${saved.at} Pacific` : "none"],
+    ...(next.length ? next : ["none saved"]).map((puzzle, i) => [i ? "After that" : "Next puzzle", puzzle]),
     ...(days.length ? days : ["none"]).map((day) => ["Open day", day]),
     ["Last cleaned up", cleaned ?? "none yet"],
   ];

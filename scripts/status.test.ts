@@ -4,9 +4,10 @@ import { expect, onTestFinished, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { puzzleSchema } from "../src/game/puzzle.ts";
 import { clearExpiredGames } from "../src/server/cleanup.ts";
-import { savePuzzle } from "../src/server/load-puzzle.ts";
 import { transaction } from "../src/server/postgres.ts";
+import { savePuzzles } from "../src/server/rotation.ts";
 import { play, submit } from "../tests/play.ts";
+import { standIns } from "../tests/puzzles.ts";
 import { openPaidGame, simulateJudge, timeOut } from "../tests/simulated-judge.ts";
 
 const status = () => spawnSync(process.execPath, ["scripts/status.ts"], { encoding: "utf8" });
@@ -21,7 +22,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("the status sums up what's saved, spen
   await transaction((db) => db.query("truncate puzzles cascade"));
   const nothing = { status: 0, stderr: "", stdout: `\
 Database           the server in DATABASE_URL
-Saved puzzle       none
+Next puzzle        none saved
 Open day           none
 Last cleaned up    none yet
 Testing money      $0.000000 for 0 calls, $5.000000 left
@@ -42,13 +43,12 @@ Reports to review  0
   await play(gameId, alex, { disagree: 1, situation: practice.cases[0].situation });
   judge.reply = timeOut; // The provider may still bill this one, so all it reserved stays spoken for.
   await submit(gameId, "Carry a turquoise umbrella.");
-  await transaction(async (db) => {
-    await savePuzzle(db, puzzleSchema.parse(practice));
-    await db.query("update puzzles set saved_at = '2026-03-08T18:42:00Z'");
-  });
+  const [baskets] = standIns;
+  await transaction((db) => savePuzzles(db, [puzzleSchema.parse(practice), baskets]));
   expect(status()).toMatchObject({ status: 0, stderr: "", stdout: `\
 Database           the server in DATABASE_URL
-Saved puzzle       ${practice.id}, for new days since 2026-03-08 11:42 Pacific
+Next puzzle        ${baskets.id}, fresh
+After that         ${practice.id}, last played 2026-03-09
 Open day           2026-03-09 with ${practice.id}, judged by simulated-v1: 1 try in a rehearsal
 Last cleaned up    2026-03-07
 Testing money      $0.000000 for 0 calls, $5.000000 left

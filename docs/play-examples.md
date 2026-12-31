@@ -113,7 +113,7 @@ A link preview must also respect the reveal condition. If Alex shares only a sco
 
 ## Daily reset and review
 
-- **Late score.** At 11:59:59 p.m. Pacific the server accepts Alex's submission. The score arrives at 12:00:02 a.m. Alex sees that score once, with no new sharing link. The new puzzle still has three tries. Reopening yesterday's game or replaying the response cannot reveal it again.
+- **Late score.** At 11:59:59 p.m. Pacific the server accepts Alex's submission. The score arrives at 12:00:02 a.m. Alex sees that score once, with no new sharing link. The new game still has three tries. Reopening yesterday's game or replaying the response cannot reveal it again.
 - **Late link.** Alex shares at 11:59 p.m. Pacific. Bea finishes before midnight and opens the link after midnight. Neither Alex's scores nor the rule are available through that link.
 - **Returning puzzle.** The same puzzle appears again next week. The original link stays expired. Having finished an earlier appearance cannot unlock a new shared rule.
 - **Separate permissions.** Alex shares one 9-point rule and reports a different try through “I disagree.” Only the reported example may enter the review collection. If Alex merely opens the report form and cancels, no example is kept for review.
@@ -122,6 +122,6 @@ A link preview must also respect the reveal condition. If Alex shares only a sco
 
 ## Keeping the daily puzzle available
 
-- **No new puzzle.** Bring back one reviewed puzzle as today's game. Players still see a single daily puzzle.
+- **No fresh puzzle.** Bring back one reviewed puzzle as today's game. Players still see a single daily puzzle.
 - **Too little money for a new judgment.** A new visitor sees a clearly labeled demo and can explore examples already scored for today's puzzle. Exploring those examples requires no paid calls.
 - **Both happen together.** The examples must belong to the returning puzzle. The visitor should never see a rule judged against a different day's cases.

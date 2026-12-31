@@ -149,7 +149,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   }
 
   const friend = linksExpired
-    ? <p className="notice">Today’s links have expired. Refresh for the new puzzle.</p>
+    ? <p className="notice">Today’s links have expired. Refresh for the new game.</p>
     : <FriendResult gameId={gameId} finished={!!finish} />;
   if (finish) {
     return (

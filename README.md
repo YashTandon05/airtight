@@ -12,7 +12,7 @@ In [live play](#live-judging), OpenAI reads new wording. Leave out personal deta
 
 If a reply gets lost, choose **Retry submission** that day to recover it without spending another try. Deliberately submitting the same words again uses another try. Refreshing during a reading checks for the score without submitting again. A different browser starts fresh.
 
-Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when the puzzle repeats. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
+Puzzles take turns, one a day. Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when a puzzle comes back. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
 
 Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Share your scores with a friend and optionally include a best rule for them to read after they finish. If a rule was misread, choose **I disagree** to have a person check it. Your score stays the same.
 
@@ -25,7 +25,7 @@ npm install
 npm run dev
 ```
 
-Open http://localhost:3000. A public clone shows the practice puzzle about café umbrellas. The office fridge puzzle stays private. Pick any rule under **Demo** to see its score without spending a try.
+Open http://localhost:3000. A public clone shows the practice puzzle about café umbrellas. The puzzles that take turns online stay private. Pick any rule under **Demo** to see its score without spending a try.
 
 To practice in a checkout that also has a private puzzle, start a separate session with `AIRTIGHT_PUZZLE_FILE=puzzles/practice-umbrellas.json`, `AIRTIGHT_PGDATA=memory://` and no `DATABASE_URL`. This keeps practice separate from the puzzle already saved for today.
 
@@ -92,7 +92,7 @@ With the private development data, `npm run compare:judges` prints the original 
 
 ## Live judging
 
-To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They use the public practice puzzle, a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser-play.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
+To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They need no private puzzle, and use a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser-play.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
 
 ```sh
 npm run test:postgres -- app/api/tries/live.test.ts app/api/tries/judging.test.ts app/page.test.ts
@@ -102,7 +102,7 @@ npm run test:postgres -- --config vitest.build.config.ts tests/browser-play.test
 
 **Configuring both server variables enables paid play.** Set `DATABASE_URL` to the same Postgres database used for the [comparison](docs/model-comparison.md) and `OPENAI_API_KEY` on the server only. Keep the existing [ledger](#the-20-cap). Check the [model and prices](docs/model-comparison.md#what-the-run-can-cost) before enabling calls. Run `npm run apply:schema` before starting a version that changed [the schema](src/server/schema.sql).
 
-On your computer, keep both variables in `.env.live` in the main checkout. The commands for reviewing reports, reading measurements, updating the schema, saving a puzzle, comparing judges and [checking the hosted site](#host-it-on-vercel) read them there. Next.js reads `.env.local` by itself, so in that file they would make `npm run dev` open the live game and pay for each new rule.
+On your computer, keep both variables in `.env.live` in the main checkout. The commands for reviewing reports, reading measurements, updating the schema, saving puzzles, comparing judges and [checking the hosted site](#host-it-on-vercel) read them there. Next.js reads `.env.local` by itself, so in that file they would make `npm run dev` open the live game and pay for each new rule.
 
 The first visit of each Pacific day chooses `gpt-6.1-terra-v1` when both variables are present, otherwise `fixed-v1`. A day already opened with `gpt-6.2-sol-v1` keeps Sol and its prices through Pacific midnight. The model switch needs no database changes. Adding a key partway through a fixed game leaves that game fixed. Losing the key during a live game makes new readings unavailable. The demo and saved scores still work.
 
@@ -127,7 +127,7 @@ Airtight keeps [counts and no record of players](docs/adr/0007-counts-without-pl
 
 Anyone with the site’s address can play, without an account. The page asks search engines to leave it out.
 
-1. In the main checkout, run `npm run apply:schema` and then `npm run save:puzzle`. A host has no private files, so each new day opens with the puzzle that was saved last. A day that’s already open keeps its own. A changed puzzle needs a new ID.
+1. In the main checkout, run `npm run apply:schema`.
 2. Create a Vercel project with a name nobody can guess. Don’t connect it to this repository, because GitHub would show its address here.
 3. Give its production environment `DATABASE_URL`, `OPENAI_API_KEY` and a random [`CRON_SECRET`](#daily-cleanup).
 4. Deploy a copy without Git’s history, because a free Vercel account [only takes commits by its owner](https://vercel.com/docs/deployments/troubleshoot-project-collaboration). Delete the copy afterwards. The first command never replaces old files.
@@ -139,9 +139,14 @@ Anyone with the site’s address can play, without an account. The page asks sea
    ```
 
    Vercel gets only [what the site is built from](.vercelignore). [Its settings](vercel.json) run it in Ohio, next to our database. If yours is elsewhere, change the region, because each score takes dozens of trips to the database.
-5. Add the address to `.env.live` as `PILOT_URL`. `npm run check:pilot` prints what a check can cost. `npm run check:pilot -- --paid` plays today’s game there as two guests in your copy of Chrome and stops at the first thing that’s wrong. It pays for three readings and refuses to play on a day with real players.
+5. In the main checkout, run `npm run save:puzzles`. A host has no private files, so its days open with puzzles saved in the database. This command puts the puzzles named in [`reviewed.json`](puzzles/reviewed.json) in rotation and takes any others out. If one of them isn’t ready, it changes nothing.
+6. Add the address to `.env.live` as `PILOT_URL`. `npm run check:pilot` prints what a check can cost. `npm run check:pilot -- --paid` plays today’s game there as two guests in your copy of Chrome and stops at the first thing that’s wrong. It pays for three readings and refuses to play on a day with real players.
 
-To rehearse that check **without paying**, use PostgreSQL and Chrome. A second rehearsal plays a night when OpenAI fails, the money runs out and midnight passes before a score arrives.
+To update the site, repeat steps 1, 4 and 5 in that order.
+
+Before you add a puzzle to `reviewed.json`, have someone play it without seeing its file and agree with its targets. A fresh puzzle goes first. With none left, the one that has rested longest [comes back](docs/evidence.md#rotating-puzzles). A day that’s already open keeps its own puzzle, and a changed puzzle needs a new ID.
+
+To rehearse the pilot check **without paying**, use PostgreSQL and Chrome. A second rehearsal plays a night when OpenAI fails, the money runs out and midnight passes before a score arrives.
 
 ```sh
 npm run build
@@ -150,7 +155,7 @@ npm run test:postgres -- --config vitest.build.config.ts tests/pilot.test.ts
 
 [See what both found](docs/evidence.md#checking-the-pilot).
 
-`npm run status` shows what the live database holds: the saved puzzle, any open day, the last day cleaned up, the money spent and the reports to review. It changes nothing.
+`npm run status` shows what the live database holds: the puzzles for the coming days, any open day, the last day cleaned up, the money spent and the reports to review. It changes nothing.
 
 To check that nobody’s words reached Vercel’s logs, save them soon after a game. A free account keeps them for an hour. `check:logs` names anything private it finds without printing it. Delete the files afterwards.
 

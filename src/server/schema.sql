@@ -3,7 +3,7 @@ create table if not exists puzzles (
   pack jsonb not null
 );
 
--- When this puzzle was saved for new days to open with. Null if a day brought it here from a file.
+-- When this puzzle joined the rotation. Null if it isn't in it, because a later save left it out or a day brought it here from a file.
 alter table puzzles add column if not exists saved_at timestamptz;
 
 create table if not exists daily_games (
@@ -169,6 +169,7 @@ create table if not exists daily_totals (
 alter table daily_totals
   add column if not exists rehearsal boolean,
   add column if not exists judge_version text,
+  add column if not exists puzzle_id text,
   add column if not exists returning_players integer,
   add column if not exists players_with_a_miss integer,
   add column if not exists players_who_revised integer,
@@ -189,6 +190,10 @@ alter table daily_totals
   add column if not exists copied_links integer,
   add column if not exists arrivals integer,
   add column if not exists resulting_games integer;
+
+-- Without this, the puzzle of those earlier days would count as fresh. Puzzles are never deleted, so a database that holds
+-- only one has used it every day.
+update daily_totals set puzzle_id = (select min(id) from puzzles having count(*) = 1) where puzzle_id is null;
 
 -- One verdict a player disagreed with, copied so a reviewer can still check it once the day's game is deleted.
 -- After that, nothing may lead back to the player. Don't add a guest, game, submission or judgment ID, or a time of day.
