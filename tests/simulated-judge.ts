@@ -1,9 +1,8 @@
-import { randomUUID } from "node:crypto";
 import { expect, vi } from "vitest";
 import { openGame } from "../src/server/game.ts";
 import { judges, paidJudge } from "../src/server/judge.ts";
 import { transaction } from "../src/server/postgres.ts";
-import { budgetLeft, dispatch, type PaidRequest, type Usage } from "../src/server/spending.ts";
+import { budgetLeft, type PaidRequest, type Usage } from "../src/server/spending.ts";
 import { verdictsFor } from "./openai-response.ts";
 
 type Reply = { answer?: unknown; usage?: Usage };
@@ -83,14 +82,14 @@ export const untilWaiting = (submissions = 1) => vi.waitFor(async () => {
   expect(rows).toHaveLength(submissions);
 }, { timeout: 5000 });
 
-/** Spends the play allowance down to this many millionths of a dollar. */
-export async function leaveInPlay(left: number) {
+/** Seed earlier charges outside the last 24 hours to exercise the cumulative cap. */
+export async function leaveInPlay(left: number, when = new Date(Date.now() - 48 * 60 * 60 * 1000)) {
   const amount = (await budgetLeft("play")) - left;
-  const provider = {
-    prices: { earlier: { input: 1e-6, output: amount } },
-    send: async () => ({ usage: { inputTokens: 0, outputTokens: 1 } }),
-  };
-  await dispatch({ allowance: "play", network: randomUUID() }, provider, { model: "earlier", input: "", maxOutputTokens: 1 });
+  if (amount <= 0) return;
+  await transaction((db) => db.query(
+    `insert into paid_calls (allowance, model, input_price, output_price, reserved, charged, reserved_at)
+     values ('play', 'earlier', 1, 1, $1, $1, $2)`, [amount, when],
+  ));
 }
 
 /** Leaves just too little for another reading. */

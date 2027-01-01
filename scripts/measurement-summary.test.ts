@@ -43,7 +43,7 @@ Real players from 2027-01-04 to 2027-01-05 (2 days), judged by gpt-6.2-sol-v1
   Resulting games    2, from 3 guests who opened a link before playing
   Submissions        19, of which 16 scored
   Failed submissions 1. A retry may have scored.
-  Cap refusals       1 submission for the budget, 0 for the network limit
+  Cap refusals       1 submission for the budget, 0 for request limits
                      3 other guests found the budget spent
   Tries              16. 10 had a fresh judgment, 1 waited for one being read, 4 reused one and 1 took a retry.
   Time to feedback   fresh    p50 6500 ms, p95 9000 ms (9 of 10 timed)
@@ -95,7 +95,7 @@ test("a day without a finish has no cost per game, and nothing is timed until a 
     "Per finished game": "unknown until someone finishes",
   });
   expect(rows({ submissions: 2, budget_refusals: 2 })).toMatchObject({
-    "Submissions": "2, of which 0 scored", "Cap refusals": "2 submissions for the budget, 0 for the network limit",
+    "Submissions": "2, of which 0 scored", "Cap refusals": "2 submissions for the budget, 0 for request limits",
     "Time to feedback": "no score to time", "Paid calls": "0, for 0 judgments and 0 readings that gave none",
   });
   const nobody = (day: Partial<MeasuredDay>) => measurementSummary({ days: [{ ...quiet, ...day }], unmeasured: [] }).split("\n").slice(1);

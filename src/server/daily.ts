@@ -6,7 +6,7 @@ export type DailyGame = {
   id: string; day: string; judgeVersion: string; pack: Puzzle; perfectExampleShown: boolean; rehearsal: boolean | null; resetAt: number;
 };
 /** What the browser is told when the server turns a request down. The reason is only counted. */
-export type Refusal = { error: string; status: number; reason?: "failed" | "over budget" | "too many calls" };
+export type Refusal = { error: string; status: number; reason?: "failed" | "over budget" | "too many calls"; retryAfter?: number };
 
 const pacific = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" });
 export const pacificDay = (time = new Date()) => pacific.format(time);

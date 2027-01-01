@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { isPlainText } from "../game/rule.ts";
 import { answerSchema } from "../game/score.ts";
 import { paidJudge, type JudgeInput } from "./judge.ts";
 import { MAX_INPUT_BYTES, mostItCosts } from "./spending.ts";
@@ -49,6 +50,13 @@ const completed = z.object({
   ])),
 });
 
+// Check the actual reply independently of what we asked for. Only short,
+// plain explanations should reach players or be saved for reuse and review.
+const modelVerdict = answerSchema.shape.verdicts.element.strict().refine(({ reason }) =>
+  reason.length <= 400 && isPlainText(reason) && !/\b(?:https?:\/\/|www\.)/i.test(reason),
+);
+const modelAnswer = z.strictObject({ verdicts: z.array(modelVerdict) });
+
 export function checkOpenAIAccess(key: string | undefined, transport = fetch): asserts key is string {
   if (!key?.trim()) throw new Error("Missing OPENAI_API_KEY");
   if (transport === fetch && !process.env.DATABASE_URL?.trim()) throw new Error("Missing shared DATABASE_URL");
@@ -79,7 +87,8 @@ export function openAIJudge(model: Model, key: string, transport = fetch, holdou
       const messages = result.data.output.filter((item) => item.type === "message");
       if (messages.length !== 1) return { usage };
       try {
-        return { usage, servedModel: data.model, answer: JSON.parse(messages[0].content[0].text) };
+        const answer = modelAnswer.parse(JSON.parse(messages[0].content[0].text));
+        return { usage, servedModel: data.model, answer };
       } catch {
         return { usage };
       }

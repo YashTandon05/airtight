@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { inspect } from "node:util";
 import { beforeEach, expect, test, vi } from "vitest";
+import { leaveInPlay } from "../../tests/simulated-judge.ts";
 import { transaction } from "./postgres.ts";
 import { budgetLeft, dispatch, settle, type Allowance, type Outcome, type PaidRequest, type Price, type Provider, type Usage } from "./spending.ts";
 
@@ -23,7 +24,7 @@ function simulate(respond: () => Reply | Promise<Reply> = () => ({ answer: "ten 
   const price = (model: string) => ({ input: parseFloat(model) * 5, output: parseFloat(model) * 5 });
   return {
     sent,
-    prices: Object.fromEntries(["1¢", "2¢", "3¢", "498¢", "500¢", "1497¢", "1500¢"].map((model) => [model, price(model)])),
+    prices: Object.fromEntries(["1¢", "2¢", "3¢", "47¢", "498¢", "500¢", "1497¢", "1500¢"].map((model) => [model, price(model)])),
     async send(request) {
       sent.push(request);
       return respond();
@@ -63,7 +64,7 @@ beforeEach(async () => {
 const rounds = Array.from({ length: 20 }, (_, round) => round);
 
 test("with 3¢ left, only one of two simultaneous 2¢ requests is sent", async () => {
-  expect(await spend("play", 1497)).toMatchObject({ status: "settled" });
+  await leaveInPlay(30_000);
   for (const _ of rounds) {
     expect(await budgetLeft("play")).toBe(30_000);
     const provider = simulate(timeOut);
@@ -211,6 +212,64 @@ test("the reservation is saved before the call is sent", async () => {
   expect(await spend("play", 2, provider)).toMatchObject({ status: "settled" });
 });
 
+test("only eight networks can hold live readings at once, and settlement frees a place", async () => {
+  const { promise, resolve } = Promise.withResolvers<Reply>();
+  const held = simulate(() => promise);
+  const pending = Array.from({ length: 8 }, () => spend("play", 1, held));
+  const other = simulate();
+  try {
+    await vi.waitFor(() => expect(held.sent).toHaveLength(8));
+    // A ninth network can't tie up more money, but a separate evaluation is unaffected.
+    expect(await spend("play", 1, other)).toEqual({ status: "refused", reason: "slow down" });
+    expect(await budgetLeft("play")).toBe(14_920_000);
+    expect(other.sent).toHaveLength(0);
+    expect(await spend("testing", 1, other)).toMatchObject({ status: "settled" });
+  } finally {
+    resolve({ usage: full });
+    await Promise.all(pending);
+  }
+  expect(await spend("play", 1, other)).toMatchObject({ status: "settled" });
+});
+
+test("rotating networks cannot start more than 24 calls in any minute, even across midnight", async () => {
+  const start = Date.parse("2026-07-06T06:59:30Z");
+  vi.useFakeTimers({ toFake: ["Date"], now: start });
+  const provider = simulate();
+  try {
+    for (let i = 0; i < 23; i++) await spend("play", 1, provider);
+    vi.setSystemTime(start + 59_999);
+    const race = await Promise.all([spend("play", 1, provider), spend("play", 1, provider)]);
+    expect(race).toContainEqual({ status: "refused", reason: "slow down" });
+    expect(provider.sent).toHaveLength(24);
+    vi.setSystemTime(start + 60_000);
+    expect(await spend("play", 1, provider)).toMatchObject({ status: "settled" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("all play shares 50¢ per rolling 24 hours including unknown bills, even when networks race", async () => {
+  const start = Date.parse("2026-07-06T06:59:59Z");
+  vi.useFakeTimers({ toFake: ["Date"], now: start });
+  const provider = simulate(timeOut);
+  try {
+    await spend("play", 47);
+    vi.setSystemTime(start + 2_000);
+    const race = await Promise.all([spend("play", 2, provider), spend("play", 2, provider)]);
+    expect(race).toContainEqual({ status: "refused", reason: "play paused" });
+    expect(provider.sent).toHaveLength(1);
+    expect(await spend("play", 1)).toMatchObject({ status: "settled" });
+    vi.setSystemTime(start + 86_399_999);
+    expect(await spend("play", 1)).toEqual({ status: "refused", reason: "play paused" });
+    expect(await spend("testing", 1)).toMatchObject({ status: "settled" });
+    vi.setSystemTime(start + 86_400_000);
+    expect(await spend("play", 47)).toMatchObject({ status: "settled" });
+    expect(await budgetLeft("play")).toBe(14_030_000);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("changing a request after it was measured can't change what is sent", async () => {
   const provider = simulate();
   const request = costing(2);
@@ -238,7 +297,7 @@ test("a bill that can't be recorded comes back with its call and answer", async 
 });
 
 test("each retry needs a reservation of its own, and nothing retries by itself", async () => {
-  await spend("play", 1497);
+  await leaveInPlay(30_000);
   const provider = simulate(timeOut);
   expect(await spend("play", 2, provider)).toMatchObject({ status: "unconfirmed" });
   expect(provider.sent).toHaveLength(1);
@@ -250,9 +309,10 @@ test("each retry needs a reservation of its own, and nothing retries by itself",
 
 test("testing and play can't borrow from each other, even when both ask at once", async () => {
   const provider = simulate();
+  await leaveInPlay(50_000);
   await spend("testing", 498, provider);
   const outcomes = await Promise.all([
-    spend("testing", 2, provider), spend("play", 1497, provider),
+    spend("testing", 2, provider), spend("play", 2, provider),
     spend("testing", 2, provider), spend("play", 3, provider),
   ]);
   expect(outcomes.map(({ status }) => status).toSorted()).toEqual(["refused", "settled", "settled", "settled"]);
@@ -263,13 +323,15 @@ test("testing and play can't borrow from each other, even when both ask at once"
 });
 
 test("an exhausted testing allowance leaves play alone", async () => {
+  await leaveInPlay(30_000);
   await spend("testing", 500);
   expect(await spend("testing", 1)).toEqual({ status: "refused", reason: "over budget" });
-  expect(await spend("play", 1500)).toMatchObject({ status: "settled" });
+  expect(await spend("play", 3)).toMatchObject({ status: "settled" });
 });
 
 test("a second ledger can't be opened to get the money back", async () => {
-  await spend("play", 1500);
+  await leaveInPlay(30_000);
+  await spend("play", 3);
   await expect(openLedger()).rejects.toThrow("ledger_pkey");
   expect(await budgetLeft("play")).toBe(0);
 });
@@ -281,7 +343,7 @@ test("the balance and an unknown bill survive a restart across Pacific midnight"
   try {
     await restart();
     if (!process.env.DATABASE_URL) await openLedger(); // The folder starts empty. A Postgres server keeps its ledger.
-    await spend("play", 1497);
+    await leaveInPlay(30_000);
     const late = callId(await spend("play", 2, simulate(timeOut)));
     vi.setSystemTime(new Date("2026-12-26T08:00:01Z"));
     await restart();
@@ -297,7 +359,25 @@ test("the balance and an unknown bill survive a restart across Pacific midnight"
   }
 });
 
-test("the first paid call after Pacific midnight deletes the networks kept from the day before", async () => {
+test("the minute limit survives Pacific midnight while the network's daily count resets", async () => {
+  const start = Date.parse("2026-12-26T07:59:59Z");
+  const call = () => dispatch({ allowance: "play", network: "shared" }, simulate(), costing(1));
+  vi.useFakeTimers({ toFake: ["Date"], now: start });
+  try {
+    for (let i = 0; i < 6; i++) await call();
+    vi.setSystemTime(start + 2000);
+    expect(await call()).toEqual({ status: "refused", reason: "slow down" });
+    for (let minute = 1; minute <= 2; minute++) {
+      vi.setSystemTime(start + minute * 60_000);
+      for (let i = 0; i < 6; i++) expect(await call()).toMatchObject({ status: "settled" });
+    }
+    expect(await call()).toEqual({ status: "refused", reason: "too many calls" });
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+test("the first paid call after the minute expires deletes the networks kept from the day before", async () => {
   const call = (network: string) => dispatch({ allowance: "play", network }, simulate(), costing(1));
   // Nothing else shows what is kept, so read the table.
   const kept = () => transaction(async (db) => {
@@ -309,7 +389,7 @@ test("the first paid call after Pacific midnight deletes the networks kept from 
     await call("first");
     await call("second");
     expect(await kept()).toEqual(["first", "second"]);
-    vi.setSystemTime(new Date("2026-12-26T08:00:01Z"));
+    vi.setSystemTime(new Date("2026-12-26T08:01:00Z"));
     await call("third");
     expect(await kept()).toEqual(["third"]);
   } finally {

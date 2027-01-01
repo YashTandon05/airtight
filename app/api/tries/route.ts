@@ -11,7 +11,11 @@ export async function POST(request: NextRequest) {
   const { guest, input } = read;
   const visitor = { guest, network: readNetwork(request.headers), lastPlayed: readLastPlayed(request.cookies) };
   const result = await playGame(visitor, input);
-  if ("error" in result) return refuse(result.status, result.error);
+  if ("error" in result) {
+    const response = refuse(result.status, result.error);
+    if (result.retryAfter) response.headers.set("Retry-After", String(result.retryAfter));
+    return response;
+  }
   const response = NextResponse.json(result.data, { headers: { "Cache-Control": "private, no-store" } });
   if ("submissionId" in input) {
     response.headers.set("X-Submission-Id", input.submissionId);

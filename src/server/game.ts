@@ -1,7 +1,7 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import { z } from "zod";
 import { bestScore, type Progress, type ScoredTry } from "../game/progress.ts";
-import { checkRule } from "../game/rule.ts";
+import { checkSubmissionRule } from "../game/rule.ts";
 import { answerSchema, scoreAnswer } from "../game/score.ts";
 import { shareChoice } from "../game/share.ts";
 import { saveReport } from "../reports/reports.ts";
@@ -250,7 +250,7 @@ function carryOut(
     }
 
     const { rule, submissionId } = action;
-    const { problem } = checkRule(rule, bannedForms);
+    const { problem } = checkSubmissionRule(rule, bannedForms);
     if (problem) return { error: problem, status: 400 };
     if (game.perfectExampleShown && rule === winning.rule) {
       return { error: "The demo has shown this 10/10 rule, so it can't score today. No try used.", status: 409 };

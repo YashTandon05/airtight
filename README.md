@@ -203,7 +203,19 @@ PGlite handles one transaction at a time, so the last two test concurrent reques
 
 The paid comparison draws from $5 for testing and live judging draws from $15 for play. The [spending guard](src/server/spending.ts) reserves each attempt against the shared ledger. [Its tests](src/server/spending.test.ts) use a simulated provider, so they need no key and cost nothing. See [how the cap holds](docs/evidence.md#holding-the-20-cap).
 
-One network can cause 60 paid readings per Pacific day, however many browsers it opens. That is 20 full games. Submitting wording that was already read that day costs nothing and doesn't count.
+The pilot limits new paid readings under the same Postgres lock that protects the money. A fresh browser, a failed reading or a retry cannot reset these limits.
+
+| Scope | Limit |
+| --- | --- |
+| One IPv4 address or IPv6 /64 | 6 starts in a rolling minute and 12 per Pacific day |
+| All players together | 8 readings in flight and 24 starts in a rolling minute |
+| All play charges and outstanding reservations | $0.50 in a rolling 24 hours, within the $15 total |
+
+Matching wording can still use a saved judgment for free. A temporary limit returns HTTP 429 without spending a try. A timeout can occupy a slot for 75 seconds. Its full reservation continues to count against the cumulative budget until the bill is known. Only the daily count resets at Pacific midnight.
+
+Before deploying, run `npm run apply:schema` to add the recent start times. [Network identification](src/server/guest.ts) uses [Vercel's own forwarding header](https://vercel.com/docs/headers/request-headers#x-vercel-forwarded-for). Other hosts and missing or malformed addresses share one limit. For a public deployment, add a [Vercel firewall rule](https://vercel.com/docs/vercel-firewall/vercel-waf/rate-limiting) to rate-limit POST requests to `/api/tries` to 30 per IP per 60 seconds. That separate limit also covers free actions such as sharing.
+
+[Rule checks](src/game/rule.ts) catch common directions to the judge before payment. Filters can miss new wording. The [OpenAI request](src/server/openai.ts) keeps the rule in the input data and gives the model no tools. The model sees no targets, credentials or earlier judgments. The [judge](src/server/judge.ts) checks replies before saving them. See the [simulated tests and their limits](docs/evidence.md#judging-new-wording).
 
 Once the money can't cover another reading, a new visitor gets only the demo. A player keeps their scores and tries and can still give up. The $15 for play never refills by itself. Fixed readings spend nothing. See [what happens when judging fails](docs/evidence.md#when-judging-fails).
 

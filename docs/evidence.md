@@ -56,7 +56,9 @@ The [first visit](../src/server/daily.ts) pins the judge for the date. The [edit
 
 Five guests waiting for the same rule used to risk five charges if the judge timed out. Now the [waiting guests](../app/api/tries/judging.test.ts) share the failure. They keep their tries, and one reservation stays on the ledger. A retry must reserve again. A reload checks the guest’s claim or their submission’s wait time, so finding the score doesn’t depend on anything the browser stored. The tab does keep [a rule without a score](#phones-and-browsers), so that nobody has to type it again. A [second Chrome check](../tests/browser-sharing.test.ts) opens **I disagree** before the last score arrives. The report stays open until the player chooses what to do.
 
-A [controlled reply](../app/api/tries/live.test.ts) put another sealed case in a reason the player would see. The game rejects that reading before saving it. The check catches quotations across changes in punctuation, spacing and capitalization. It cannot rule out a paraphrase. This was a simulated disclosure, with no evidence of one in the comparison.
+In the [simulated live route](../app/api/tries/live.test.ts), direct requests for a perfect score, hidden cases or an instruction override are refused without a call. Quoted JSON inside a rule stays inside the rule. It cannot choose the model, instructions or tools. A player can still word an instruction in a way the filter misses. The model sees the situations, but never the targets. Code awards the score.
+
+One controlled reply put another sealed case in a reason the player would see. Play and evaluation now reject the entire reading for a quotation of another case, or eight consecutive words from one that the player cannot already see in the rule, setting or current case. The check ignores punctuation, spacing and capitalization. Shorter excerpts and paraphrases can slip through. [Adapter checks](../src/server/openai.test.ts) also reject extra fields, markup, hidden controls, web links starting with HTTP or www, and explanations over 400 UTF-16 code units. A rejected answer with a known bill is still charged.
 
 ## Finishing and revealing cases
 
@@ -113,12 +115,14 @@ Only ten valid verdicts spend a try. Each row starts from a player with 8/10 and
 | The judge returns nine verdicts | 8/10 and two tries | The actual cost |
 | The judge doesn't answer within a minute | 8/10 and two tries | The full reservation |
 | The money can't cover another reading | 8/10 and two tries | Nothing, because no call is sent |
-| Their network has caused 60 paid readings today | 8/10 and two tries | Nothing, because no call is sent |
+| Their network has caused 12 paid readings today | 8/10 and two tries | Nothing, because no call is sent |
 | They give up while a reading is running | A finish with 8/10 | The actual cost. The late verdicts add no try. |
 
 The [judging tests](../app/api/tries/judging.test.ts) reproduce these rows through the submission route with a simulated judge. They also cover a retry after a failure, a reading lost in a crash and one that ends after midnight. The [spending tests](../src/server/spending.test.ts) check the one-minute limit.
 
-The daily limit sits inside the [spending guard](../src/server/spending.ts), so a new browser can't get around it. The guard stores a keyed hash of the network's address. The first paid call on a later day or the daily cleanup deletes it, whichever comes first.
+After one reading, 60 browsers on the same network submitted different rules together. The [route test](../app/api/tries/judging.test.ts) saw five more readings and 55 refusals. Retrying a failed submission also counts. Yesterday’s keyed network hash and up to six start times go on the next paid reading after their minute expires, or at daily cleanup. The [address checks](../src/server/guest.test.ts) cover untrusted forwarding headers and IPv6 addresses with a changing suffix.
+
+The [spending tests](../src/server/spending.test.ts) hold eight calls open, race different networks for the 24th start in a minute and race for the last cents of the rolling $0.50 allowance. The minute and 24-hour windows span Pacific midnight. Only the daily allowance of 12 readings per network resets then. A temporary pause keeps the perfect example hidden and preserves saved judgments. The cumulative play allowance never resets.
 
 When the money runs out, [a new visitor](../app/page.tsx) gets a notice and the labeled demo in place of the editor. A player keeps their scores, tries and **Give up**. Both can reveal one 10/10 example. The demo never reads the guest cookie, so it can't change anyone's score or finish their game. The [page tests](../app/page.test.ts) repeat this when a puzzle returns two days later.
 
@@ -201,7 +205,7 @@ Three judgments and one incomplete reading account for all four calls at $0.0044
 | Copied links | Links whose page saw a copy, with the button or by hand | Whether the player sent it, or passed it on some other way |
 | Resulting games | Guests who opened a link before their first submission of the day and then scored | Whether they were a friend. Opening your own link in a second browser looks the same. It misses a friend who plays in another browser, or who comes after midnight when the link has expired. |
 | Failed submissions | Submissions that came back without a score because the reading failed, even if a retry scored | How many readings failed. Several guests can wait for one reading, and they see a failure even if a cap stopped it. **Paid calls** counts the readings. |
-| Cap refusals | Submissions turned down for the budget or the network’s limit, and other guests who found the budget spent | How many rules they would have tried |
+| Cap refusals | Submissions turned down for spending or request limits, and other guests who found the budget spent | How many rules they would have tried |
 | Tries | Whether the judge read the rule for that try, was already reading it or had read it before. A try that took a retry is counted apart. | Whether another reading would agree |
 | Time to feedback | The time from **Submit rule** until the score is on the page, through any reload. After a retry it includes how long the player took to press the button. | How long a score took if its page closed first. The number timed shows the gap. |
 | Cost | Every play call that day, including failed readings. Unconfirmed bills show the most they could cost. | What testing cost. It has its own allowance. |

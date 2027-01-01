@@ -151,6 +151,8 @@ create table if not exists daily_calls (
   calls integer not null,
   primary key (day, network)
 );
+-- Newest first. Keep only the starts needed to limit one burst, and delete them with the daily count.
+alter table daily_calls add column if not exists recent_starts timestamptz[] not null default '{}';
 
 -- One day's counts, with no guest, link, rule, hash or verdict text. Older judgments have no timing.
 create table if not exists daily_totals (

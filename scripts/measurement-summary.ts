@@ -58,7 +58,7 @@ function describe(days: MeasuredDay[]) {
     ["Failed submissions", `${total("failed_submissions")}. A retry may have scored.`],
     [
       "Cap refusals",
-      `${plural(total("budget_refusals"), "submission")} for the budget, ${total("network_refusals")} for the network limit`,
+      `${plural(total("budget_refusals"), "submission")} for the budget, ${total("network_refusals")} for request limits`,
       `${plural(turnedAway, "other guest")} found the budget spent`,
     ],
     ["Tries", `${tries}. ${fresh} had a fresh judgment, ${waited} waited for one being read, ${reused} reused one and ${retried} took a retry.`],

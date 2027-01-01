@@ -19,7 +19,10 @@ const [, seven, nine, , , eight] = practice.examples.map(({ rule }) => rule);
 
 let judge: Awaited<ReturnType<typeof simulateJudge>>;
 beforeEach(async () => void (judge = await simulateJudge()));
-afterEach(() => void vi.useRealTimers());
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllEnvs();
+});
 
 test("a new rule is read once and charged to play, even when it's submitted again with a space after it", async () => {
   const guest = randomUUID();
@@ -162,6 +165,7 @@ test("once the longest rule is unaffordable, a shorter one isn't read either", a
 });
 
 test("guests who submit the same new rule together share one paid reading", async () => {
+  vi.stubEnv("VERCEL_REGION", "cle1");
   const { gameId } = await openPaidGame();
   judge.reply = async (rule) => {
     await sleep(20); // Long enough for everyone to arrive while the first reading is still running.
@@ -170,7 +174,8 @@ test("guests who submit the same new rule together share one paid reading", asyn
   // The first round only opens the connections. Later rounds truly collide.
   for (let round = 1; round <= 10; round++) {
     const rule = `Take umbrella ${round} and bring it back.`;
-    const replies = await Promise.all([submit(gameId, rule), submit(gameId, rule), submit(gameId, rule)]);
+    const network = { address: `192.0.2.${round}` };
+    const replies = await Promise.all(Array.from({ length: 3 }, () => submit(gameId, rule, randomUUID(), network)));
     expect(replies.map(({ status }) => status)).toEqual([200, 200, 200]);
     const [first, ...others] = await Promise.all(replies.map((reply) => reply.json()));
     expect(first).toMatchObject({ triesLeft: 2, history: [{ score: 7, rule }] });
@@ -225,15 +230,17 @@ test.runIf(process.env.TEST_DATABASE_URL)("a failed claim released during the ju
 });
 
 test("a guest with one try left can't pay for two readings at once", async () => {
+  vi.stubEnv("VERCEL_REGION", "cle1");
   const { gameId } = await openPaidGame();
   for (let round = 1; round <= 5; round++) {
     const guest = randomUUID();
-    await submit(gameId, seven, guest);
-    await submit(gameId, eight, guest);
+    const network = { address: `192.0.2.${round}` };
+    await submit(gameId, seven, guest, network);
+    await submit(gameId, eight, guest, network);
     const before = judge.sent.length;
     // With this many tabs, one is always next in line when the first reading ends.
     const rivals = Array.from({ length: 8 }, (_, tab) => `Take umbrella ${round} from stand ${tab}.`);
-    const replies = await Promise.all(rivals.map((rule) => submit(gameId, rule, guest)));
+    const replies = await Promise.all(rivals.map((rule) => submit(gameId, rule, guest, network)));
     expect(replies.filter(({ status }) => status === 200)).toHaveLength(1);
     expect(replies.filter(({ status }) => status === 409)).toHaveLength(7);
     expect(judge.sent).toHaveLength(before + 1);
@@ -321,6 +328,7 @@ test("giving up during a reading finishes the game, and the late verdicts add no
 });
 
 test("a submission ID stays with its guest while the rule is being read", async () => {
+  vi.stubEnv("VERCEL_REGION", "cle1");
   const { gameId } = await openPaidGame();
   judge.reply = async (rule) => {
     await sleep(20);
@@ -328,7 +336,8 @@ test("a submission ID stays with its guest while the rule is being read", async 
   };
   for (let round = 1; round <= 10; round++) {
     const submissionId = randomUUID();
-    const rivals = [1, 2].map((guest) => play(gameId, randomUUID(), { submissionId, rule: `Guest ${guest} takes umbrella ${round}.` }));
+    const network = { address: `192.0.2.${round}` };
+    const rivals = [1, 2].map((guest) => play(gameId, randomUUID(), { submissionId, rule: `Guest ${guest} takes umbrella ${round}.` }, network));
     expect((await Promise.all(rivals)).map(({ status }) => status).toSorted()).toEqual([200, 409]);
     expect(judge.sent).toHaveLength(round);
   }
@@ -514,6 +523,21 @@ test.runIf(process.env.TEST_DATABASE_URL).each([
   expect((await gate.client.query("select 1 from daily_calls")).rowCount).toBe(0);
 });
 
+test.runIf(process.env.TEST_DATABASE_URL)("a stalled reservation cannot start a reading after its slot expires", async () => {
+  vi.setSystemTime(new Date("2026-07-05T20:00:00Z"));
+  const { gameId } = await openPaidGame();
+  const gate = await holdQueries("lock table paid_calls in share mode");
+  const waiting = submit(gameId, eight);
+  await gate.waitFor(1);
+  vi.setSystemTime(new Date("2026-07-05T20:01:16Z"));
+  await gate.release();
+  expect((await waiting).status).toBe(429);
+  expect(judge.sent).toHaveLength(0);
+  expect(await budgetLeft("play")).toBe(15_000_000);
+  expect((await gate.client.query("select 1 from daily_calls")).rowCount).toBe(0);
+  expect((await submit(gameId, eight)).status).toBe(200);
+});
+
 test("an unsafe, stale or finished submission never reaches the provider", async () => {
   const { gameId } = await openPaidGame();
   const finished = randomUUID();
@@ -531,28 +555,68 @@ test("an unsafe, stale or finished submission never reaches the provider", async
   expect(await budgetLeft("play")).toBe(14_985_000);
 });
 
-test("one network can cause 60 paid readings a day, however many browsers it opens", async () => {
+test("continuously retrying the same failed submission hits the network limit without losing a try", async () => {
+  const { gameId } = await openPaidGame();
+  const guest = randomUUID();
+  const action = { submissionId: randomUUID(), rule: eight };
+  judge.reply = timeOut;
+  for (let i = 0; i < 6; i++) expect((await play(gameId, guest, action)).status).toBe(503);
+  for (let i = 0; i < 4; i++) expect((await play(gameId, guest, action)).status).toBe(429);
+  expect(judge.sent).toHaveLength(6);
+  expect(await budgetLeft("play")).toBe(14_700_000);
+  expect((await openGame(guest)).progress).toEqual({ triesLeft: 3, history: [] });
+});
+
+test("a 24-hour pause blocks new readings across networks but saved judgments still score", async () => {
+  vi.stubEnv("VERCEL_REGION", "cle1");
+  const { gameId } = await openPaidGame();
+  const guest = randomUUID();
+  const before = await (await submit(gameId, eight, guest)).json();
+  await leaveInPlay(14_540_000, new Date()); // 4¢ remain in the window. A reading requires 5¢.
+  const refused = await submit(gameId, nine, guest, { address: "198.51.100.7" });
+  expect(refused.status).toBe(429);
+  expect(await refused.json()).toEqual({ error: expect.stringContaining("24-hour") });
+  expect((await openGame(guest)).progress).toEqual(before);
+  expect((await pick(gameId, { perfect: true })).status).toBe(409);
+  expect((await submit(gameId, eight)).status).toBe(200);
+  expect(judge.sent).toHaveLength(1);
+  expect(await budgetLeft("play")).toBe(14_540_000);
+});
+
+test("60 browsers on one network get six new readings per minute and twelve per day", async () => {
+  vi.stubEnv("VERCEL_REGION", "cle1");
   vi.setSystemTime(new Date("2026-07-05T20:00:00Z"));
   const guest = randomUUID();
   const { gameId } = await openPaidGame();
   const before = await (await submit(gameId, eight, guest)).json();
 
-  // Sixty new browsers want the 59 readings that are left.
+  // Even a burst across different browser cookies must share the remaining five slots.
   const rules = Array.from({ length: 60 }, (_, n) => `Take umbrella ${n} and bring it back.`);
   const replies = await Promise.all(rules.map((rule) => submit(gameId, rule)));
-  expect(replies.filter(({ status }) => status === 200)).toHaveLength(59);
-  expect(replies.filter(({ status }) => status === 429)).toHaveLength(1);
+  expect(replies.filter(({ status }) => status === 200)).toHaveLength(5);
+  expect(replies.filter(({ status }) => status === 429)).toHaveLength(55);
+  expect(judge.sent).toHaveLength(6);
+  expect(await budgetLeft("play")).toBe(14_910_000);
+  const limited = await submit(gameId, nine, guest);
+  expect(limited.status).toBe(429);
+  expect(limited.headers.get("retry-after")).toBe("60");
+  expect(await limited.json()).toEqual({ error: expect.stringContaining("No try used.") });
+  expect((await submit(gameId, eight)).status).toBe(200);
+
+  vi.setSystemTime(new Date("2026-07-05T20:01:00Z"));
+  for (let i = 0; i < 6; i++) expect((await submit(gameId, `Take only number ${i}.`)).status).toBe(200);
+  vi.setSystemTime(new Date("2026-07-05T20:02:00Z"));
 
   const refused = await submit(gameId, nine, guest);
   expect(refused.status).toBe(429);
-  expect(await refused.json()).toEqual({ error: expect.stringContaining("No try used.") });
+  expect(await refused.json()).toEqual({ error: expect.stringContaining("today's limit") });
   expect((await openGame(guest)).progress).toEqual(before);
-  expect(judge.sent).toHaveLength(60);
+  expect(judge.sent).toHaveLength(12);
 
   // A rule that was already read costs nothing, and another network has a limit of its own.
   expect((await submit(gameId, eight)).status).toBe(200);
   expect((await submit(gameId, nine, randomUUID(), { address: "198.51.100.7" })).status).toBe(200);
-  expect(judge.sent).toHaveLength(61);
+  expect(judge.sent).toHaveLength(13);
 
   vi.setSystemTime(new Date("2026-07-06T07:00:01Z"));
   const tomorrow = await openPaidGame();

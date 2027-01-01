@@ -20,7 +20,7 @@ type Browser = { address?: string; lastPlayed?: string };
 
 export function play(gameId: string, guest: string, action: object, { address = "203.0.113.1", lastPlayed }: Browser = {}) {
   const cookie = `airtight-guest=${guest}` + (lastPlayed ? `; airtight-last-played=${lastPlayed}` : "");
-  return POST(fromBrowser("/api/tries", guest, { gameId, ...action }, { "x-forwarded-for": address, cookie }));
+  return POST(fromBrowser("/api/tries", guest, { gameId, ...action }, { "x-vercel-forwarded-for": address, cookie }));
 }
 
 /** Tells the server something only the page can see. */

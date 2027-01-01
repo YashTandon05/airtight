@@ -175,7 +175,8 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
 /** Makes up a network address, as someone trying to get around the daily limit would. */
 function changeNetwork(...pages: Page[]) {
   const address = `198.18.${randomInt(256)}.${randomInt(256)}`; // Reserved for tests, so it's nobody's.
-  return Promise.all(pages.map((page) => page.setExtraHTTPHeaders({ "x-forwarded-for": address })));
+  const headers = { "x-forwarded-for": address, "x-vercel-forwarded-for": address };
+  return Promise.all(pages.map((page) => page.setExtraHTTPHeaders(headers)));
 }
 
 const scoresOn = async (page: Page) => (await page.locator(".points").allTextContents()).map((points) => parseInt(points));
