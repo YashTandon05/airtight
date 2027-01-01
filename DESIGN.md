@@ -163,7 +163,7 @@ At 56rem the story title grows to 2.125rem, the puzzle title to 2rem, and sectio
 
 ## Layout
 
-Center the opening story in 34rem. Let the scene reach through the gutters until 42rem, then frame it. Keep How to play, Read the setting and Demo folded on entry.
+Center the opening story in 34rem. Let the scene reach through the gutters until 36.5rem, then frame it. Keep How to play, Read the setting and Demo folded on entry.
 
 Below 56rem, stack the setting, goal and wrapping list of forms above the editor and omit the scene during play. The page caps at 40rem. Stack sharing controls through 29rem and all action rows through 22rem, where gutters shrink to 1rem.
 
@@ -182,10 +182,11 @@ Give the bubble a tail pointing into the scene. Repeat the 2px ink outline on th
 - **Masthead and scene.** Reuse the [lettering](app/masthead.tsx) with both red dots. [Select the scene](app/art/illustration.ts) by the puzzle’s public ID. Use the sealed envelope when no subject matches.
 - **Story.** Begin each new Pacific day with the picture and goal. Write a rule opens the editor and shows the setting above the goal. Resume a pending or scored game directly.
 - **Actions.** The pencil button is the largest action. Submit and share use the smaller yellow button. Pending or unavailable actions fade to pale yellow. Cancel has an ink outline. Reveal uses field. Give keyboard focus a 3px ring with a 3px gap.
-- **Editor.** Pair three circles with the remaining count. Keep both counters inside the field, the correction beneath it and the judging notice above Submit rule. Highlight the exact banned form in place.
+- **Editor.** Pair three circles with the remaining count. Keep both counters inside the field, the correction beneath it and the judging notice above Submit rule. Highlight the exact banned form in place. Keep the rule in the field after it scores. Submit rule stays off until the words change, and the line beneath the field says so.
 - **Feedback.** Open the latest try with its score, wording, misses and reasons. Empty a circle only when a try scores. Allow 180ms for the fill and 240ms for the score to settle. Skip both effects with reduced motion.
 - **Results.** Mark every tied best score. Show who can see the rule and when the link expires beside the sharing choice. Default to Scores only.
-- **Demo.** Keep the selected example tinted and bold. Show its labeled score and reasons directly below it.
+- **Demo.** Keep the selected example tinted and bold. Show its labeled score and reasons directly below it. Picking it again closes it.
+- **Questions.** Open each one at its heading. For the first 0.4 seconds its buttons ignore taps, because one of them can appear under a finger that taps twice.
 
 ## Do's and Don'ts
 

@@ -1,4 +1,4 @@
-import { chromium, type Browser, type BrowserContext, type Page } from "playwright-core";
+import { chromium, type Browser, type BrowserContext, type Locator, type Page } from "playwright-core";
 import { afterAll, afterEach, beforeAll } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { open } from "../scripts/player.ts";
@@ -29,6 +29,14 @@ afterAll(async () => {
 
 /** Opens the page as a new guest, or in another tab of one who is already here. */
 export const visit = async (guest?: BrowserContext, url = site.origin) => open(guest ?? await chrome.newContext(), url);
+
+/** Opens the page on the smallest phone the game supports. */
+export const visitOnSmallPhone = async () => visit(await chrome.newContext({ viewport: { width: 320, height: 568 }, hasTouch: true }));
+
+/** Whether all of something shows without scrolling the page or the question it's in. */
+export const onScreen = (locator: Locator) => locator.evaluate((element) => new Promise<boolean>((resolve) => {
+  new IntersectionObserver(([{ intersectionRatio }]) => resolve(intersectionRatio > 0.99)).observe(element);
+}));
 
 /** Every request that asks the server to do something, from now on. Measurements only tell it something. */
 export function requests(page: Page) {

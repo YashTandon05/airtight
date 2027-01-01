@@ -96,12 +96,12 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
       await route.fetch(); // The server scores it, but the reply never arrives.
       await route.abort();
     }, { times: 1 });
-    await submit(bea, everything);
+    await submit(bea, nothing);
     await press(bea, "Retry submission");
     await see(bea, "1 try left");
-    deepEqual(await scoresOn(bea), [score, score]);
-    await expectPaidCalls(2, "Repeating a rule or retrying a lost reply shouldn't be paid for.");
-    done("Bea repeated their rule and the reply got lost. A retry brought back a tie for one try and no charge.");
+    deepEqual(await scoresOn(bea), [score, score], "Both rules should score the same for both players.");
+    await expectPaidCalls(2, "A rule that was already read or a retry of a lost reply shouldn't be paid for.");
+    done("Bea submitted Alex's rule too and the reply got lost. A retry brought back a tie for one try and no charge.");
 
     await Promise.all([alex, bea].map(checkReplies));
     done("Every reply held only what the page shows: the cases a rule got wrong.");
@@ -133,13 +133,18 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
     const tabs = [alex, otherTab];
     await changeNetwork(...tabs);
     await Promise.all(tabs.map((tab, i) => editor(tab).fill(lastRules[i])));
-    await Promise.all(tabs.map((tab) => press(tab, "Submit rule")));
-    const scored = (tab: Page) => tab.getByText(/^Best score \d+\/10$/);
-    await Promise.all(tabs.map((tab) => scored(tab).or(tab.getByText("You've finished today's puzzle.", { exact: true })).waitFor(READING)));
-    equal((await Promise.all(tabs.map((tab) => scored(tab).isVisible()))).filter(Boolean).length, 1, "Only one tab should get the last try.");
+    const statuses = await Promise.all(tabs.map(async (tab) => {
+      const [reply] = await Promise.all([
+        tab.waitForResponse((response) => !!response.request().postData()?.includes('"rule":'), READING),
+        press(tab, "Submit rule"),
+      ]);
+      return reply.status();
+    }));
+    deepEqual(statuses.sort(), [200, 409], "Only one tab should get the last try.");
+    await Promise.all(tabs.map((tab) => tab.getByText(/^Best score \d+\/10$/).waitFor())); // The tab that lost shows the result too.
     await expectPaidCalls(3, "The tab that lost the last try shouldn't be charged.");
     await otherTab.reload({ waitUntil: "networkidle" });
-    await friend.getByText(everything, { exact: true }).waitFor();
+    await friend.getByText(nothing, { exact: true }).waitFor();
     const alexs = await scoresOn(otherTab);
     equal(alexs.length, 3);
     done("Alex raced two tabs for the last try. One scored, the other paid nothing, and Bea's rule appeared.");

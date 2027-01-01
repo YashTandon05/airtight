@@ -21,14 +21,14 @@ let judge: Awaited<ReturnType<typeof simulateJudge>>;
 beforeEach(async () => void (judge = await simulateJudge()));
 afterEach(() => void vi.useRealTimers());
 
-test("a new rule is read once and charged to play, even when it's submitted again", async () => {
+test("a new rule is read once and charged to play, even when it's submitted again with a space after it", async () => {
   const guest = randomUUID();
   const { gameId } = await openPaidGame();
   const first = await submit(gameId, eight, guest);
   expect(first.status).toBe(200);
   expect(await first.json()).toMatchObject({ triesLeft: 2, history: [{ score: 8, rule: eight }] });
-  const repeat = await submit(gameId, eight, guest);
-  expect(await repeat.json()).toMatchObject({ triesLeft: 1, history: [{ score: 8 }, { score: 8 }] });
+  const repeat = await submit(gameId, `${eight} `, guest);
+  expect(await repeat.json()).toMatchObject({ triesLeft: 1, history: [{ score: 8 }, { score: 8, rule: eight }] });
   expect(judge.sent).toHaveLength(1);
   expect(await budgetLeft("play")).toBe(14_985_000);
 });

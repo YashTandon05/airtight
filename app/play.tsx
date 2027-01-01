@@ -3,14 +3,14 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bestScore, type Progress } from "../src/game/progress.ts";
-import { checkRule, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
+import { checkRule, dropInvisible, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
 import type { PlayRequest } from "../src/server/game.ts";
-import { Reporting, type OwnTry } from "./disagree.tsx";
+import { openDialog, Reporting, type OwnTry } from "./disagree.tsx";
 import { Feedback } from "./feedback.tsx";
 import { startClock, stopClock, turnedAway } from "./measure.ts";
 import { Result } from "./result.tsx";
 import { sendPlayRequest } from "./send-play-request.ts";
-import { FriendResult, Share } from "./share.tsx";
+import { FriendResult, Share, useFriendResult } from "./share.tsx";
 
 type Props = {
   gameId: string;
@@ -22,9 +22,15 @@ type Props = {
   live: boolean;
   reading: boolean;
 };
+/** What went wrong with one wording. It has an ID if the server may have scored it without the page hearing of it. */
+type Failure = { rule: string; error: string; submissionId?: string };
+
+const openedAt = Date.now() - performance.now();
+/** Milliseconds since navigation, like performance.now(), but including any time a phone was asleep. */
+const elapsed = () => Math.max(performance.now(), Date.now() - openedAt);
 
 export function Play({ children, ...props }: Props & { children: ReactNode }) {
-  const [writing, setWriting] = useState(false);
+  const [writing, setWriting] = useState(props.reading);
   const puzzle = useRef<HTMLDivElement>(null);
   const story = !writing && !props.reading && !props.outOfBudget && props.progress.history.length === 0;
 
@@ -48,52 +54,91 @@ export function Play({ children, ...props }: Props & { children: ReactNode }) {
           </button>
         )}
         <Reporting>
-          <Game {...props} story={story} onBack={() => switchView(false)} />
+          <Game {...props} story={story} onBack={() => switchView(false)} onDraft={() => setWriting(true)} />
         </Reporting>
       </div>
     </div>
   );
 }
 
-function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget, live, reading, story, onBack }: Props & {
+function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget, live, reading, story, onBack, onDraft }: Props & {
   story: boolean;
   onBack(): void;
+  onDraft(): void;
 }) {
   const [reply, setReply] = useState(progress);
   // A refreshed page can know more than the last reply, for example if another tab scored a try.
   const { history, triesLeft, finish } = progress.triesLeft < reply.triesLeft ? progress : reply;
   const tries = history.map((entry, index): OwnTry => ({ ...entry, gameId, number: index + 1 }));
-  const [rule, setRule] = useState("");
+  // What the player has written since their last score. Without it, the box keeps the rule that scored. It starts out
+  // empty, because React overwrites what a player writes in a filled box before this code arrives.
+  const [draft, setDraft] = useState<string | undefined>("");
+  const rule = draft ?? history.at(-1)?.rule ?? "";
+  const [replaced, setReplaced] = useState("");
   const [example, setExample] = useState<string>();
   const [linksExpired, setLinksExpired] = useState(false);
   const requestStart = useRef(0);
   const resetAt = useRef(Infinity);
   const [lateScore, setLateScore] = useState<number | "dismissed">();
   const [pending, setPending] = useState<PlayRequest>();
-  const [retryId, setRetryId] = useState<string>();
-  const [error, setError] = useState("");
+  const [failure, setFailure] = useState<Failure>();
+  // Changing the words and back again doesn't make it another submission.
+  const failed = failure?.rule === rule.trim() ? failure : undefined;
   const dialog = useRef<HTMLDialogElement>(null);
   const result = useRef<HTMLElement>(null);
   const latestTry = useRef<HTMLDetailsElement>(null);
+  const form = useRef<HTMLFormElement>(null);
+  const message = useRef<HTMLParagraphElement>(null);
+  const shown = useRef({ finish, scores: history.length, reading });
   const router = useRouter();
   const { words, characters, banned, problem } = checkRule(rule, bannedForms);
+  const scored = (text: string) => !!finish || history.at(-1)?.rule === text.trim();
+  // The same words would get the same score. Without this, the second tap of a double tap could use another try.
+  const ready = !reading && !problem && !scored(rule);
+  const complaint = failed?.error || (rule && problem);
+  const friendResult = useFriendResult(gameId, !!finish);
+
+  useEffect(() => {
+    // The Back button can restore a rule, and a player can write or pick one before this code arrives. React isn't told.
+    const fields = [...form.current?.querySelectorAll<HTMLTextAreaElement | HTMLSelectElement>("textarea, select") ?? []];
+    const written = fields.findLast(({ value }) => value)?.value ?? savedDraft(gameId);
+    if (!written || scored(written)) {
+      for (const field of fields) field.value = ""; // React thinks they already are.
+      setDraft(undefined);
+      return saveDraft(gameId, ""); // This also forgets yesterday's rule.
+    }
+    setDraft(dropInvisible(written));
+    onDraft();
+  }, []);
 
   useEffect(() => {
     // Start counting at navigation (zero on this clock) or refresh, before waiting for React.
     resetAt.current = Math.min(resetAt.current, requestStart.current + resetInMs);
-    const timer = setTimeout(() => setLinksExpired(true), resetAt.current - performance.now());
-    return () => clearTimeout(timer);
+    let timer: ReturnType<typeof setTimeout>;
+    function checkClock() {
+      clearTimeout(timer);
+      const left = resetAt.current - elapsed();
+      if (left > 0) timer = setTimeout(checkClock, left);
+      else setLinksExpired(true);
+    }
+    checkClock();
+    document.addEventListener("visibilitychange", checkClock); // A timer stops while a phone sleeps.
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener("visibilitychange", checkClock);
+    };
   }, [resetInMs]);
 
   useEffect(() => {
     if (!reading || finish || linksExpired) return;
     // A reload lost the original response. Check progress without making another submission.
-    const timer = setTimeout(() => {
-      requestStart.current = performance.now();
-      router.refresh();
-    }, 1500);
-    return () => clearTimeout(timer);
-  }, [reading, finish, linksExpired, resetInMs, router]);
+    const soon = setTimeout(refresh, 1500);
+    const again = setInterval(refresh, 10_000); // In case an answer never comes.
+    return () => {
+      clearTimeout(soon);
+      clearInterval(again);
+    };
+  }, [reading, finish, linksExpired, resetInMs]);
 
   useEffect(() => {
     if (typeof lateScore !== "number") return;
@@ -117,56 +162,70 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   }, [stopped, gameId]);
 
   useEffect(() => {
-    if (finish && !progress.finish) {
+    // Whatever the page opened with isn't news. A reply or a refresh can bring the rest.
+    const before = shown.current;
+    shown.current = { finish, scores: history.length, reading };
+    if (finish && !before.finish) {
       result.current?.focus({ preventScroll: true });
       result.current?.scrollIntoView({ block: "start" });
     }
-    if (!finish && history.length > progress.history.length && !document.querySelector("dialog[open]")) {
+    if (!finish && history.length > before.scores && !document.querySelector("dialog[open]")) {
       latestTry.current?.scrollIntoView({ block: "nearest" });
     }
-  }, [finish, history.length, progress.finish, progress.history.length]);
+    if (draft !== undefined && scored(draft)) {
+      setDraft(undefined);
+      setFailure(undefined);
+      saveDraft(gameId, "");
+    } else if (draft && before.reading && !reading && history.length === before.scores) {
+      setFailure({ rule: draft.trim(), error: "This rule couldn’t be scored. No try used." });
+    }
+  }, [finish, history.length, reading]);
 
-  function edit(text: string) {
+  useEffect(() => {
+    if (failure) message.current?.scrollIntoView({ block: "nearest" }); // "Finish now" is far below it.
+  }, [failure]);
+
+  function edit(edited: string) {
+    const text = dropInvisible(edited);
     if (text === rule) return;
-    setRule(text);
-    setRetryId(undefined);
-    setError("");
+    setDraft(text);
+    saveDraft(gameId, text);
+  }
+
+  function refresh() {
+    requestStart.current = elapsed();
+    router.refresh();
   }
 
   async function play(action: PlayRequest) {
     if (pending) return;
     if ("rule" in action) startClock(action.submissionId, history.length);
     setPending(action);
-    setError("");
+    setFailure(undefined);
+    const fail = (error: string, submissionId = failed?.submissionId) => setFailure({ rule: rule.trim(), error, submissionId });
     try {
       const { response, data, newlyScored } = await sendPlayRequest(action);
       if (!response.ok) {
+        const { status } = response;
+        // If the budget is spent or another tab finished the game, the page has something else to offer.
+        if (status === 503 || (status === 409 && elapsed() < resetAt.current)) refresh();
         // A failed retry cannot tell us whether the original delivery scored.
-        if ("rule" in action && (response.status === 408 || response.status === 429 || response.status >= 500)) {
-          setRetryId(action.submissionId);
-        }
-        // If the budget is spent, the page has something else to offer.
-        if (response.status === 503) {
-          requestStart.current = performance.now();
-          router.refresh();
-        }
-        return setError(data.error);
+        const unconfirmed = "rule" in action && (status === 408 || status === 429 || status >= 500);
+        return fail(data.error, unconfirmed ? action.submissionId : undefined);
       }
       if ("lateScore" in data) return setLateScore(data.lateScore);
       // The server sent progress before midnight, but it crossed midnight on the way here.
-      if (performance.now() >= resetAt.current) {
+      if (elapsed() >= resetAt.current) {
         if (newlyScored) setLateScore(data.history.at(-1).score);
         return;
       }
       if ("revealExample" in action) return setExample(data.rule);
       setReply(data);
-      edit("");
     } catch {
       if ("rule" in action) {
-        setRetryId(action.submissionId);
-        return setError("Couldn’t confirm your score. Retry this submission without using an extra try.");
+        return fail("Couldn’t confirm your score. Retry this submission without using an extra try.", action.submissionId);
       }
-      setError("revealExample" in action
+      fail("revealExample" in action
         ? "Couldn’t load the example. Try again."
         : "Couldn’t confirm your result. Refresh to check your tries.");
     } finally {
@@ -185,7 +244,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
 
   const friend = linksExpired
     ? <p className="notice">Today’s links have expired. Refresh for the new game.</p>
-    : <FriendResult gameId={gameId} finished={!!finish} />;
+    : <FriendResult result={friendResult} />;
   if (finish) {
     return (
       <section className="play" aria-labelledby="play" ref={result} tabIndex={-1}>
@@ -203,7 +262,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
                 {pending ? "Loading…" : "Reveal a verified 10/10 rule"}
               </button>
             )}
-            {error && <p className="warning">{error}</p>}
+            {failed && <p className="warning">{failed.error}</p>}
           </div>
         </Result>
       </section>
@@ -231,17 +290,18 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
             <span aria-hidden="true">
               {[1, 2, 3].map((number) => <i key={number} className={number <= triesLeft ? "left" : ""} />)}
             </span>
-            {`${triesLeft} ${triesLeft === 1 ? "try" : "tries"} left`}
+            <span>{`${triesLeft} ${triesLeft === 1 ? "try" : "tries"} left`}</span>
           </strong>
         </div>
-        <form method="post" onSubmit={(event) => {
+        <form method="post" ref={form} onSubmit={(event) => {
           event.preventDefault();
-          if (!reading && !problem) void play({ gameId, rule, submissionId: retryId ?? crypto.randomUUID() });
+          if (ready) void play({ gameId, rule, submissionId: failed?.submissionId ?? crypto.randomUUID() });
         }}>
           <input type="hidden" name="gameId" value={gameId} />
           <div className="rule-field">
             <div className="editor">
-              <div aria-hidden="true">{highlight(rule, banned)}{"\u200b"}</div>
+              {/* A translated copy would no longer match the textarea, and React would lose track of it and crash. */}
+              <div aria-hidden="true" translate="no">{highlight(rule, banned)}{"\u200b"}</div>
               <textarea
                 id="rule"
                 rows={2}
@@ -253,12 +313,14 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
                 aria-invalid={Boolean(rule && problem)}
               />
             </div>
-            <div id="counts" className="row" aria-live="polite">
-              <span className={words > MAX_WORDS ? "warning" : ""}>{words}/{MAX_WORDS} words</span>
-              <span className={characters > MAX_CHARACTERS ? "warning" : ""}>{characters}/{MAX_CHARACTERS} characters</span>
+            <div id="counts" className="row">
+              <span className={words > MAX_WORDS ? "warning" : ""}>{`${words}/${MAX_WORDS} words`}</span>
+              <span className={characters > MAX_CHARACTERS ? "warning" : ""}>{`${characters}/${MAX_CHARACTERS} characters`}</span>
             </div>
           </div>
-          <p id="problem" role="status" className="warning">{error || (rule && problem)}</p>
+          <p id="problem" role="status" className={complaint ? "warning" : ""} ref={message}>
+            {complaint || (scored(rule) && !reading && !outOfBudget && "Change your rule to try again.")}
+          </p>
           <details id="judge">
             {live ? (
               <>
@@ -278,11 +340,26 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
             )}
           </details>
           <div className="actions">
-            <button type="submit" disabled={reading || !!pending || !!problem}>
-              {reading || (pending && "rule" in pending) ? "Scoring…" : retryId ? "Retry submission" : "Submit rule"}
+            <button type="submit" disabled={!ready || !!pending}>
+              {reading || (pending && "rule" in pending) ? "Scoring…" : failed?.submissionId ? "Retry submission" : "Submit rule"}
             </button>
-            <select aria-label="Load an example" value="" disabled={reading || !!pending} onChange={(event) => edit(event.target.value)}>
+            <select
+              aria-label="Load an example"
+              value=""
+              disabled={reading || !!pending}
+              onChange={(event) => {
+                if (rule && !examples.some((example) => example.rule === rule)) setReplaced(rule);
+                edit(event.target.value);
+              }}
+              onKeyDown={(event) => {
+                // On Windows, an arrow or letter would replace the player's rule without showing the examples first.
+                if (!event.currentTarget.showPicker || event.ctrlKey || event.metaKey || !/^(Arrow|Home|End|Page|.$)/.test(event.key)) return;
+                event.preventDefault();
+                event.currentTarget.showPicker();
+              }}
+            >
               <option value="" disabled>Load an example</option>
+              {replaced && replaced !== rule && <option value={replaced}>{`Your rule: ${replaced}`}</option>}
               {examples.map((example) => <option key={example.id} value={example.rule}>{example.rule}</option>)}
             </select>
           </div>
@@ -304,14 +381,13 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
         </div>
         {history.length > 0 && (
           <>
-            <button className="give-up" type="button" disabled={!!pending} onClick={() => dialog.current?.showModal()}>
+            <button className="give-up" type="button" disabled={!!pending} onClick={() => openDialog(dialog.current)}>
               {pending && "confirmGiveUp" in pending ? "Finishing…" : "Give up"}
             </button>
             <dialog ref={dialog} aria-labelledby="confirm" aria-describedby="consequence">
-              <h3 id="confirm">Finish with {bestScore(history)}/10?</h3>
+              <h3 id="confirm">{`Finish with ${bestScore(history)}/10?`}</h3>
               <p id="consequence">
-                You’ll give up {triesLeft === 1 ? "your last try" : "both remaining tries"} and see all ten cases.
-                You can’t undo this.
+                {`You’ll give up ${triesLeft === 1 ? "your last try" : "both remaining tries"} and see all ten cases. You can’t undo this.`}
               </p>
               <form className="actions" method="dialog">
                 <button type="submit" className="secondary">Cancel</button>
@@ -323,6 +399,22 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
       </section>
     </>
   );
+}
+
+// This tab's storage keeps an unscored rule through a reload. The server remembers the ones that scored.
+const draftKey = "airtight-draft";
+function savedDraft(gameId: string): string {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(draftKey) ?? "{}");
+    return saved.gameId === gameId ? saved.rule : "";
+  } catch {
+    return "";
+  }
+}
+function saveDraft(gameId: string, rule: string) {
+  try {
+    sessionStorage.setItem(draftKey, JSON.stringify({ gameId, rule }));
+  } catch {}
 }
 
 // The text behind the textarea wraps with the input. Only its marks are visible.

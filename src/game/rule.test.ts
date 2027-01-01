@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { checkRule } from "./rule.ts";
+import { checkRule, dropInvisible } from "./rule.ts";
 
 test.each([
   ["no-bags/no-naps", 4],
@@ -33,3 +33,10 @@ test.each(["", "   ", "...", "take\u0000it", "take\u202eit", "tak\u200be", "<scr
   "rejects blank rules, hidden controls and markup (%j)",
   (rule) => expect(checkRule(rule, []).problem).toBeTruthy(),
 );
+
+test("the page drops what nobody can see from pasted text, and a banned word hidden that way is caught", () => {
+  const pasted = "\ufeffBring\u00ad back\t\u200eevery\u200b one 👨\u200d👧.\n";
+  expect(dropInvisible(pasted)).toBe("Bring back\tevery one 👨👧.\n");
+  expect(checkRule(dropInvisible(pasted), []).problem).toBeUndefined();
+  expect(checkRule(dropInvisible("stu\u00addying"), ["studying"]).banned).toEqual([{ start: 0, end: 8 }]);
+});

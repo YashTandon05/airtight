@@ -9,4 +9,6 @@ export default (phase: string): NextConfig => ({
   outputFileTracingExcludes: { "/*": ["./private/**/*", "./puzzles/**/*"] },
   // PGlite loads its Postgres WASM and data files from its own package.
   serverExternalPackages: ["@electric-sql/pglite"],
+  // Without this, a refresh that loses its connection reloads the whole page, and the browser's own error can replace the game.
+  experimental: { useOffline: true },
 });

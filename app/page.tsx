@@ -3,7 +3,8 @@ import Image from "next/image";
 import { openGame } from "../src/server/game.ts";
 import { readGuest } from "../src/server/guest.ts";
 import { illustration } from "./art/illustration.ts";
-import { Demo } from "./demo.tsx";
+import { Demo, Extras } from "./demo.tsx";
+import { LoadingProblem } from "./loading-problem.tsx";
 import { Masthead } from "./masthead.tsx";
 import { Play } from "./play.tsx";
 
@@ -14,6 +15,7 @@ export default async function Page() {
   return (
     <main>
       <Masthead />
+      <LoadingProblem />
       <Play
         key={gameId}
         gameId={gameId}
@@ -42,18 +44,18 @@ export default async function Page() {
             </svg>
             Banned words
           </h2>
-          <ul className="banned">
+          <ul className="banned" translate="no">
             {bannedForms.map((form) => <li key={form}>{form}</li>)}
           </ul>
         </section>
       </Play>
-      <div className="extras">
+      <Extras>
         <details className="setting" key={gameId}>
           <summary>Read the setting</summary>
           <p>{setting}</p>
         </details>
         <Demo key={`demo ${gameId}`} gameId={gameId} examples={examples} offerPerfect={outOfBudget} />
-      </div>
+      </Extras>
     </main>
   );
 }

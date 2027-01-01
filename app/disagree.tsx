@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import type { ScoredTry } from "../src/game/progress.ts";
 import { sendPlayRequest } from "./send-play-request.ts";
 
@@ -6,17 +6,18 @@ import { sendPlayRequest } from "./send-play-request.ts";
 export type OwnTry = ScoredTry & { gameId: string; number: number };
 type Props = { ownTry: OwnTry; situation: string };
 
-const Reports = createContext<{ ask(report: Props): void; sent: Props[] } | null>(null);
+const Reports = createContext<{ ask(report: Props): void; sent: Props[]; unsent?: Props } | null>(null);
 
 /** Keep the form and its receipt when a score replaces the editor with the results. */
 export function Reporting({ children }: { children: ReactNode }) {
   const [openReport, ask] = useState<Props>();
   const [sent, setSent] = useState<Props[]>([]);
+  const [unsent, setUnsent] = useState<Props>();
   return (
-    <Reports value={{ ask, sent }}>
+    <Reports value={{ ask, sent, unsent }}>
       {children}
       {openReport && (
-        <ReportForm {...openReport} onClose={() => ask(undefined)} onSent={() => {
+        <ReportForm {...openReport} onClose={() => ask(undefined)} onFailed={() => setUnsent(openReport)} onSent={() => {
           setSent((earlier) => [...earlier, openReport]);
           // A player can close a sending form and start a different report.
           ask((current) => current === openReport ? undefined : current);
@@ -28,42 +29,68 @@ export function Reporting({ children }: { children: ReactNode }) {
 
 /** Offers to send one verdict for review. Nothing leaves the page before "Send report". */
 export function Disagree({ ownTry, situation }: Props) {
-  const { ask, sent } = useContext(Reports)!;
-  const reported = ownTry.reported?.includes(situation) ||
-    sent.some((report) => report.ownTry.number === ownTry.number && report.situation === situation);
+  const { ask, sent, unsent } = useContext(Reports)!;
+  const isThis = (report?: Props) => report?.ownTry.number === ownTry.number && report.situation === situation;
+  const reported = ownTry.reported?.includes(situation) || sent.some(isThis);
+  const receipt = useRef<HTMLSpanElement>(null);
+  const reportedBefore = useRef(reported);
+  useEffect(() => {
+    // Sending removes the button and the form. Continue from here, unless the player has moved on.
+    if (reported && !reportedBefore.current && document.activeElement === document.body) receipt.current?.focus();
+    reportedBefore.current = reported;
+  }, [reported]);
   return (
     <div className="disagree">
       {!reported && (
         <button type="button" aria-label={`I disagree: ${situation}`} onClick={() => ask({ ownTry, situation })}>I disagree</button>
       )}
-      <span role="status">{reported && "Reported"}</span>
+      <span role="status" tabIndex={-1} ref={receipt}>{reported && "Reported"}</span>
+      {/* A player can close a sending form, and then nothing else would say that the report failed. */}
+      {!reported && isThis(unsent) && <p className="warning">{lostReport}</p>}
     </div>
   );
 }
 
-// Defined once, so React calls it when the form appears and not on every change.
-const open = (dialog: HTMLDialogElement | null) => dialog?.showModal();
+/**
+ * Opens a question at its heading. The browser focuses the first button, which can be far below on a small screen.
+ * Tapping outside doesn't close it, because in Safari and Firefox the same tap would press whatever is behind it.
+ * Defined once, so React calls it when the form appears and not on every change.
+ */
+export const openDialog = (dialog: HTMLDialogElement | null) => {
+  dialog?.showModal();
+  dialog?.scrollTo(0, 0);
+};
 
-function ReportForm({ ownTry: { gameId, number, rule }, situation, onClose, onSent }: Props & { onClose(): void; onSent(): void }) {
+const lostReport = "Couldn’t confirm your report. Send it again.";
+
+type FormProps = Props & { onClose(): void; onFailed(): void; onSent(): void };
+function ReportForm({ ownTry: { gameId, number, rule }, situation, onClose, onFailed, onSent }: FormProps) {
   const [pending, setPending] = useState(false);
   const [error, setError] = useState("");
+  const message = useRef<HTMLParagraphElement>(null);
+
+  useEffect(() => {
+    if (error) message.current?.scrollIntoView({ block: "nearest" }); // On a small screen it's below the buttons, out of view.
+  }, [error]);
 
   async function send() {
     setPending(true);
     setError("");
     try {
       const { response, data } = await sendPlayRequest({ gameId, disagree: number, situation });
-      if (response.ok) onSent();
-      else setError(data.error);
+      if (response.ok) return onSent();
+      setError(data.error);
+      onFailed();
     } catch {
-      setError("Couldn’t confirm your report. Send it again.");
+      setError(lostReport);
+      onFailed();
     } finally {
       setPending(false);
     }
   }
 
   return (
-    <dialog className="report" ref={open} aria-labelledby="misread" aria-describedby="terms" onClose={onClose}>
+    <dialog className="report" ref={openDialog} aria-labelledby="misread" aria-describedby="terms" onClose={onClose}>
       <h3 id="misread">Was your rule misread?</h3>
       <blockquote>{rule}</blockquote>
       <p>{situation}</p>
@@ -79,7 +106,7 @@ function ReportForm({ ownTry: { gameId, number, rule }, situation, onClose, onSe
         <button type="submit" className="secondary">{pending || error ? "Close" : "Cancel"}</button>
         <button type="button" disabled={pending} onClick={send}>{pending ? "Sending…" : "Send report"}</button>
       </form>
-      <p role="status" className="warning">{error}</p>
+      <p role="status" className="warning" ref={message}>{error}</p>
     </dialog>
   );
 }

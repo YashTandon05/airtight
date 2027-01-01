@@ -1,16 +1,33 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { DemoRequest, DemoScore } from "../src/server/demo.ts";
 import { Feedback } from "./feedback.tsx";
 
 type Outcome = { status: "loading" } | { status: "failed"; error: string } | { status: "scored"; result: DemoScore };
 type Props = { gameId: string; examples: { id: string; rule: string }[]; offerPerfect: boolean };
 
+/** The folded sections below the game. On a phone they would open below the screen, as if nothing had happened. */
+export function Extras({ children }: { children: ReactNode }) {
+  return (
+    <div className="extras" onClick={({ target }) => {
+      const section = (target as Element).closest("summary")?.parentElement as HTMLDetailsElement | undefined;
+      requestAnimationFrame(() => section?.open && section.scrollIntoView({ block: "nearest" }));
+    }}>
+      {children}
+    </div>
+  );
+}
+
 export function Demo({ gameId, examples, offerPerfect }: Props) {
   const [choice, setChoice] = useState<DemoRequest>();
   const [outcome, setOutcome] = useState<Outcome>();
   const latest = useRef<DemoRequest>(undefined);
+  const opened = useRef<HTMLButtonElement>(null);
+
+  useEffect(() => {
+    opened.current?.scrollIntoView({ block: "nearest" }); // The score above it just closed, which can pull it off a short screen.
+  }, [choice]);
 
   async function choose(next: DemoRequest) {
     latest.current = next;
@@ -27,7 +44,13 @@ export function Demo({ gameId, examples, offerPerfect }: Props) {
       : "exampleId" in choice && choice.exampleId === next.exampleId);
     return (
       <>
-        <button type="button" aria-pressed={selected} onClick={() => choose(next)}>
+        {/* Picking an open rule closes it. One that didn't load is tried again, as its message says. */}
+        <button
+          type="button"
+          ref={selected ? opened : null}
+          aria-expanded={selected}
+          onClick={() => selected && outcome?.status !== "failed" ? setChoice(undefined) : choose(next)}
+        >
           {rule}
           <svg width="22" height="22" viewBox="0 0 22 22" stroke="currentColor" strokeWidth="1.8" fill="none" aria-hidden="true">
             <circle cx="11" cy="11" r="10" />
@@ -69,6 +92,7 @@ async function requestScore(choice: DemoRequest): Promise<Outcome> {
   try {
     const response = await fetch("/api/demo", { method: "POST", body: JSON.stringify(choice) });
     const data = await response.json();
+    if (!response.ok && typeof data.error !== "string") throw new Error("Missing error message"); // The host can send errors of its own.
     return response.ok ? { status: "scored", result: data } : { status: "failed", error: data.error };
   } catch {
     return { status: "failed", error: "That score didn’t load. Pick the rule again to retry." };

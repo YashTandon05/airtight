@@ -12,6 +12,22 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
   const [pending, setPending] = useState(false);
   const [message, setMessage] = useState("");
   const field = useRef<HTMLInputElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const menu = useRef<HTMLSelectElement>(null);
+
+  // The Back button can restore an earlier choice without telling React. The link has to match what the menu says.
+  useEffect(() => choose(menu.current!.value), []);
+
+  useEffect(() => {
+    // The button lost focus while it was disabled. It copies the link now.
+    if (link && document.activeElement === document.body) button.current?.focus();
+  }, [link]);
+
+  function choose(value: string) {
+    setChoice(value === "scores" ? value : Number(value));
+    setLink("");
+    setMessage("");
+  }
 
   async function create() {
     setPending(true);
@@ -47,18 +63,14 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
         Links expire at midnight Pacific time.
       </p>
       <div className="actions">
-        <select aria-label="What to share" value={choice} disabled={pending} onChange={({ target: { value } }) => {
-          setChoice(value === "scores" ? value : Number(value));
-          setLink("");
-          setMessage("");
-        }}>
+        <select aria-label="What to share" ref={menu} value={choice} disabled={pending} onChange={(event) => choose(event.target.value)}>
           <option value="scores">Scores only</option>
           {history.map(({ score }, index) => score === best && (
             <option key={index} value={index + 1}>Include rule from try {index + 1}</option>
           ))}
         </select>
         {link ? (
-          <button type="button" onClick={copy}>Copy link</button>
+          <button type="button" ref={button} onClick={copy}>Copy link</button>
         ) : (
           <button type="button" onClick={create} disabled={pending}>{pending ? "Creating…" : "Create link"}</button>
         )}
@@ -73,30 +85,34 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
           onCopy={() => linkCopied(gameId, choice)}
         />
       )}
-      <p role="status">{message}</p>
+      <p role="status" className={link ? "" : "warning"}>{message}</p>
     </section>
   );
 }
 
-export function FriendResult({ gameId, finished }: { gameId: string; finished: boolean }) {
+/** What the friend's link in the address shows, or why it shows nothing. */
+export function useFriendResult(gameId: string, finished: boolean) {
   const [result, setResult] = useState<SharedResult | string>();
 
   useEffect(() => {
     let latest = 0;
-    async function read() {
+    async function read(another = false) {
       const id = ++latest;
-      const viewResult = new URLSearchParams(location.hash.slice(1)).get("result");
-      if (!viewResult) return setResult(undefined);
-      setResult("Opening shared result…");
+      // Apps can add a full stop to a link, or cut it short.
+      const [link, viewResult] = location.hash.match(/^#result=([\da-f-]{36})?/i) ?? [];
+      if (!link) return setResult(undefined);
+      if (!viewResult) return setResult("This link is incomplete. Ask your friend to send it again.");
+      // Finishing, or coming back to this page, checks the same link again. What it shows stays meanwhile, so the page doesn't jump.
+      setResult((shown) => another || !shown ? "Opening shared result…" : shown);
       try {
         const { response, data } = await sendPlayRequest({ gameId, viewResult });
         if (id === latest) setResult(response.ok ? data : data.error);
       } catch {
-        if (id === latest) setResult("Couldn’t open this result. Refresh to try again.");
+        if (id === latest) setResult((shown) => typeof shown === "object" ? shown : "Couldn’t open this result. Refresh to try again.");
       }
     }
     function hashChanged() {
-      void read();
+      void read(true);
     }
     function resume(event: PageTransitionEvent) {
       if (event.persisted) void read();
@@ -116,6 +132,10 @@ export function FriendResult({ gameId, finished }: { gameId: string; finished: b
     };
   }, [gameId, finished]);
 
+  return result;
+}
+
+export function FriendResult({ result }: { result?: SharedResult | string }) {
   if (!result) return null;
   if (typeof result === "string") return <p className="notice" role="status">{result}</p>;
   const best = Math.max(...result.scores);
