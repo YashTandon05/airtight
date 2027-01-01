@@ -70,7 +70,10 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   // A refreshed page can know more than the last reply, for example if another tab scored a try.
   const { history, triesLeft, finish } = progress.triesLeft < reply.triesLeft ? progress : reply;
   const tries = history.map((entry, index): OwnTry => ({ ...entry, gameId, number: index + 1 }));
-  const [rule, setRule] = useState("");
+  // What the player has written since their last score. Without it, the box keeps the rule that scored. It starts out
+  // empty, because React overwrites what a player writes in a filled box before this code arrives.
+  const [draft, setDraft] = useState<string | undefined>("");
+  const rule = draft ?? history.at(-1)?.rule ?? "";
   const [replaced, setReplaced] = useState("");
   const [example, setExample] = useState<string>();
   const [linksExpired, setLinksExpired] = useState(false);
@@ -90,17 +93,21 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   const router = useRouter();
   const { words, characters, banned, problem } = checkRule(rule, bannedForms);
   const scored = (text: string) => !!finish || history.at(-1)?.rule === text.trim();
+  // The same words would get the same score. Without this, the second tap of a double tap could use another try.
+  const ready = !reading && !problem && !scored(rule);
+  const complaint = failed?.error || (rule && problem);
   const friendResult = useFriendResult(gameId, !!finish);
 
   useEffect(() => {
     // The Back button can restore a rule, and a player can write or pick one before this code arrives. React isn't told.
     const fields = [...form.current?.querySelectorAll<HTMLTextAreaElement | HTMLSelectElement>("textarea, select") ?? []];
-    const draft = fields.findLast(({ value }) => value)?.value ?? savedDraft(gameId);
-    if (!draft || scored(draft)) {
+    const written = fields.findLast(({ value }) => value)?.value ?? savedDraft(gameId);
+    if (!written || scored(written)) {
       for (const field of fields) field.value = ""; // React thinks they already are.
+      setDraft(undefined);
       return saveDraft(gameId, ""); // This also forgets yesterday's rule.
     }
-    setRule(dropInvisible(draft));
+    setDraft(dropInvisible(written));
     onDraft();
   }, []);
 
@@ -165,8 +172,13 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
     if (!finish && history.length > before.scores && !document.querySelector("dialog[open]")) {
       latestTry.current?.scrollIntoView({ block: "nearest" });
     }
-    if (scored(rule)) edit("");
-    else if (before.reading && !reading && rule) setFailure({ rule: rule.trim(), error: "This rule couldn’t be scored. No try used." });
+    if (draft !== undefined && scored(draft)) {
+      setDraft(undefined);
+      setFailure(undefined);
+      saveDraft(gameId, "");
+    } else if (draft && before.reading && !reading && history.length === before.scores) {
+      setFailure({ rule: draft.trim(), error: "This rule couldn’t be scored. No try used." });
+    }
   }, [finish, history.length, reading]);
 
   useEffect(() => {
@@ -176,7 +188,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   function edit(edited: string) {
     const text = dropInvisible(edited);
     if (text === rule) return;
-    setRule(text);
+    setDraft(text);
     saveDraft(gameId, text);
   }
 
@@ -209,7 +221,6 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
       }
       if ("revealExample" in action) return setExample(data.rule);
       setReply(data);
-      edit("");
     } catch {
       if ("rule" in action) {
         return fail("Couldn’t confirm your score. Retry this submission without using an extra try.", action.submissionId);
@@ -284,7 +295,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
         </div>
         <form method="post" ref={form} onSubmit={(event) => {
           event.preventDefault();
-          if (!reading && !problem) void play({ gameId, rule, submissionId: failed?.submissionId ?? crypto.randomUUID() });
+          if (ready) void play({ gameId, rule, submissionId: failed?.submissionId ?? crypto.randomUUID() });
         }}>
           <input type="hidden" name="gameId" value={gameId} />
           <div className="rule-field">
@@ -307,7 +318,9 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
               <span className={characters > MAX_CHARACTERS ? "warning" : ""}>{`${characters}/${MAX_CHARACTERS} characters`}</span>
             </div>
           </div>
-          <p id="problem" role="status" className="warning" ref={message}>{failed?.error || (rule && problem)}</p>
+          <p id="problem" role="status" className={complaint ? "warning" : ""} ref={message}>
+            {complaint || (scored(rule) && !reading && !outOfBudget && "Change your rule to try again.")}
+          </p>
           <details id="judge">
             {live ? (
               <>
@@ -327,7 +340,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
             )}
           </details>
           <div className="actions">
-            <button type="submit" disabled={reading || !!pending || !!problem}>
+            <button type="submit" disabled={!ready || !!pending}>
               {reading || (pending && "rule" in pending) ? "Scoring…" : failed?.submissionId ? "Retry submission" : "Submit rule"}
             </button>
             <select
@@ -388,7 +401,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   );
 }
 
-// This tab's storage keeps an unscored rule through a reload. If a browser refuses to store it, a reload starts over.
+// This tab's storage keeps an unscored rule through a reload. The server remembers the ones that scored.
 const draftKey = "airtight-draft";
 function savedDraft(gameId: string): string {
   try {

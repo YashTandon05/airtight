@@ -1,6 +1,6 @@
 # 01: Make the game hold up on phones and in browsers
 
-**What to build:** Let players close an open demo rule. Then look for similar problems on phones and in browsers, and fix the ones that are clearly wrong.
+**What to build:** Let players close an open demo rule. Then look for similar problems on phones and in browsers, and fix the ones that are clearly wrong. Keep a rule in the box after it scores.
 
 **Blocked by:** None
 
@@ -11,8 +11,9 @@
 - [x] Picking an open demo rule closes it.
 - [x] Testers cover iPhones, Android phones, computers and failures on a private copy of the live version. Each finding is seen again on that version before it’s fixed.
 - [x] Each bug in the evidence table has a test that fails on the version that was live. Changes to styles are checked by eye and with the testers’ scripts.
+- [x] A rule stays in the box after it scores. **Submit rule** stays off until its words change, so a double tap can’t use a try.
 - [ ] Someone tries the list below on a real phone.
-- [ ] Each choice below is made.
+- [ ] Each choice below is made or gets its own ticket.
 
 ## Verification
 
@@ -25,13 +26,14 @@
 - On an iPhone, tap **Load an example**. The page shouldn’t zoom in.
 - Hold an iPhone sideways and type a banned word. The highlight should sit on the word.
 - Type half a rule and pull down to refresh. The rule should still be there.
+- After a score, change a word in the box and submit it.
 - Leave the game open overnight. In the morning it should say that the links have expired.
 - Tap **Give up** twice quickly. The question should stay open.
 
 ## Comments
 
+- **Decided on 2027-01-01.** The rule stays in the box after it scores, which all four testers asked for. An unsent rule stays in the browser tab’s storage so that a reload doesn’t lose it.
 - **Choices that change how the game works.** These were left as they are:
-  - The rule box empties after each score, so improving a rule on a phone means typing it again. All four testers brought this up.
   - The phone’s Back button leaves the game instead of showing the story.
   - With the keyboard open on a small Android phone, the OpenAI notice pushes **Submit rule** out of view.
   - **Copy link** is the only way to share. Phones have a share menu too.

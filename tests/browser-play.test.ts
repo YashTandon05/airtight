@@ -120,10 +120,13 @@ test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers
   expect(await page.getByText(/OpenAI reads your rule/).isVisible()).toBe(true);
   expect((await page.content()).includes("practice-server-key")).toBe(false);
   const sent = requests(page);
+  const other = await visit(page.context(), live.origin);
+  await editor(other).fill("Share one umbrella.");
   await page.clock.install();
   const gate = await holdQueries("lock table paid_calls in share mode");
   await submit(page, rule);
   await gate.waitFor(1); // The server accepted the submission and is about to reserve its cost.
+  await other.reload({ waitUntil: "networkidle" });
   await page.clock.fastForward(MINUTE); // The player waits, then loses patience.
   const unanswered = Promise.withResolvers<void>();
   await page.route(refreshes, () => unanswered.resolve(), { times: 1 });
@@ -136,9 +139,12 @@ test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers
   await see(page, "2 tries left");
   await see(page, "7/10");
   expect(sent).toHaveLength(1);
-  await submit(page, rule);
-  await see(page, "1 try left");
+  await see(other, "2 tries left");
+  expect(await editor(other).inputValue()).toBe("Share one umbrella.");
+  expect(await other.locator("#problem").innerText()).toBe(""); // Its own rule wasn't the one being scored.
   await submit(page, "Take just one umbrella. No gifts or sales.");
+  await see(page, "1 try left");
+  await submit(page, rule);
   await see(page, "Best score 7/10");
   expect(sent).toHaveLength(3);
   expect(await budgetLeft("play")).toBe(14_991_200);
@@ -262,10 +268,11 @@ test("a rule that the Back button restores is counted, checked and ready to subm
   await page.goto(`${site.origin}/icon.svg`);
   await page.goBack({ waitUntil: "networkidle" });
   await see(page, "1 try left");
-  expect(await editor(page).inputValue()).toBe("");
+  expect(await editor(page).inputValue()).toBe(seven);
+  await see(page, "Change your rule to try again.");
 });
 
-test("a rule survives a reload until it has a score", async () => {
+test("a rule survives a reload, before and after it scores", async () => {
   const page = await visit();
   await editor(page).fill("Share one umbrella.");
   await page.reload({ waitUntil: "networkidle" });
@@ -274,7 +281,52 @@ test("a rule survives a reload until it has a score", async () => {
   await submit(page, seven);
   await see(page, "2 tries left");
   await page.reload({ waitUntil: "networkidle" });
-  expect(await editor(page).inputValue()).toBe("");
+  expect(await editor(page).inputValue()).toBe(seven);
+  await see(page, "Change your rule to try again.");
+  const draft = `${seven} Dry it first.`;
+  await editor(page).fill(draft);
+  await page.reload({ waitUntil: "networkidle" });
+  expect(await editor(page).inputValue()).toBe(draft);
+  expect(await page.getByRole("button", { name: "Submit rule" }).isEnabled()).toBe(true);
+});
+
+test("what a returning player writes before the page's code arrives is kept", async () => {
+  const page = await visit();
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  const arrived = Promise.withResolvers<void>();
+  await page.route("**/_next/static/**/*.js", async (route) => {
+    await arrived.promise;
+    await route.continue();
+  });
+  await page.reload({ waitUntil: "commit" });
+  await editor(page).fill("Share one umbrella.");
+  arrived.resolve();
+  await see(page, "3/15 words");
+  expect(await editor(page).inputValue()).toBe("Share one umbrella.");
+  expect(await page.getByRole("button", { name: "Submit rule" }).isEnabled()).toBe(true);
+});
+
+test("a rule stays in the box after it scores, but only different words can use another try", async () => {
+  const page = await visit();
+  const sent = requests(page);
+  const button = page.getByRole("button", { name: "Submit rule" });
+  await submit(page, `${seven} `); // Phone keyboards add the space.
+  await see(page, "2 tries left");
+  expect(await editor(page).inputValue()).toBe(seven);
+  await button.click({ force: true }); // The second half of a double tap.
+  const hint = page.getByText("Change your rule to try again.");
+  expect([await button.isDisabled(), await hint.isVisible()]).toEqual([true, true]);
+
+  await editor(page).fill(seven.slice(0, -1));
+  expect([await button.isDisabled(), await hint.isVisible()]).toEqual([false, false]);
+  await editor(page).fill(seven);
+  expect([await button.isDisabled(), await hint.isVisible()]).toEqual([true, true]);
+  await submit(page, eight);
+  await see(page, "1 try left");
+  await submit(page, seven); // Going back to an earlier rule is a choice.
+  await see(page, "Best score 8/10");
+  expect(sent).toHaveLength(3);
 });
 
 test.runIf(process.env.TEST_DATABASE_URL)("a reading that fails after a reload leaves the rule to submit again", async () => {

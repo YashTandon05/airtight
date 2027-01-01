@@ -34,6 +34,8 @@ The [browser](../app/play.tsx) creates a submission ID when the player chooses *
 | Alex retries the second delivery | B | 7, 7 | 1 |
 | Bea submits for the first time | C | 7 | 2 |
 
+Since 2027-01-01 [the page](adr/0004-reuse-live-judgments.md#one-judgment-can-count-toward-several-tries) doesn’t offer a rule that just scored until its words change. The server still accepts one.
+
 All three submissions share one [judgment in Postgres](../src/server/schema.sql). A guest lock keeps scoring and giving up in order. A reading can take seconds, which is too long to hold a transaction open, so a row in Postgres claims the wording and the guest until the try is saved. Guests who submit the same wording at once wait for the first complete reading. A judgment belongs to the dated game, judge version and exact wording. A paraphrase needs its own reading. The [tests](../app/api/tries/route.test.ts) change the fixed answer from 7 to 5 to prove that identical wording still earns 7, and show that nine verdicts never become a judgment.
 
 [Try it locally](../README.md#submit-and-resume-a-try). The [submission route](../app/api/tries/route.ts) accepts a small same-origin JSON request and enforces the [same rule checks as the browser](../src/game/rule.test.ts). In a credential-free clone, a phrase without a fixed reading earns no score.
@@ -47,6 +49,8 @@ On 2026-12-28, [Chrome](../tests/browser-play.test.ts) played the production bui
 | Submit original wording, then reload while the reservation waits | The page showed **Scoring…** and refreshed to 7/10 with two tries left. The browser sent one submission. |
 | Submit the identical rule deliberately | The saved judgment gave the same score and feedback. One try remained. |
 | Rephrase the rule | A second request went to the simulated provider. The third score finished the game. |
+
+The test now rephrases the rule before it repeats it, because the page no longer offers a rule that just scored.
 
 The [first visit](../src/server/daily.ts) pins the judge for the date. The [editor notice](../app/page.test.ts) follows that choice. The [live route checks](../app/api/tries/live.test.ts) inspect the ten cases sent with each rule, the two misses returned while revising and both balances. Play uses the [same adapter](../src/server/openai.ts), [instructions](../src/server/judge.ts) and [scorer](../src/game/score.ts) as the comparison. Only evaluation asks for fresh readings of identical wording.
 
@@ -216,6 +220,7 @@ On 2027-01-01 a demo rule opened on a phone couldn’t be closed again. Four age
 | On a translated page, the first letter of a rule crashed the game | It can be played to the end |
 | A reload lost the rule. After Back, the rule was there but **Submit rule** stayed off. | The rule comes back, counted and ready to submit |
 | After a lost reply, touching the text and submitting again spent a second try | The same words are still the same submission |
+| The box emptied after each score, so improving a rule on a phone meant typing it again | The rule stays, and **Submit rule** waits until its words change |
 | A space after the last word bought a second reading, which could score differently | [The server drops it](../app/api/tries/judging.test.ts) |
 | On a narrow phone, a double tap on **Give up** could finish the game | The question waits for the second tap to pass |
 | A phone that slept past midnight still showed yesterday’s game as open | When it wakes, it says to refresh for the new game |
@@ -225,9 +230,9 @@ On 2027-01-01 a demo rule opened on a phone couldn’t be closed again. Four age
 
 The [play tests](../tests/browser-play.test.ts) and [sharing tests](../tests/browser-sharing.test.ts) repeat the others in Chrome, along with smaller ones. Each new test fails on the version that was live.
 
-Two fixes went wrong first. Chrome 159 returns a promise from `scrollIntoView`, and an effect that passed it on to React crashed the demo on the second rule. Letting a tap outside close a question worked in Chrome. In Safari’s engine and Firefox the same tap also pressed the button behind it, so a question still closes only with its own button or Escape.
+Three fixes went wrong first. Chrome 159 returns a promise from `scrollIntoView`, and an effect that passed it on to React crashed the demo on the second rule. Letting a tap outside close a question worked in Chrome. In Safari’s engine and Firefox the same tap also pressed the button behind it, so a question still closes only with its own button or Escape. Sending the page with the last rule already in the box lost whatever a player typed before the code arrived, because React overwrites a filled box when it starts. The box now arrives empty and fills in a moment later.
 
-A third change confused the [pilot check](../scripts/pilot.ts). Both tabs in the race for the last try now show the result, and it took that for two scores. It counts the server’s replies instead.
+Two changes affected the [pilot check](../scripts/pilot.ts). Both tabs in the race for the last try now show the result, and it took that for two scores. It counts the server’s replies instead. Bea can’t repeat a rule that just scored, so they submit one that Alex had read.
 
 Imitation phones have no keyboard on the screen, no translation menu and no automatic zoom. WebKit on Windows also doesn’t enlarge text when a phone is held sideways. Those [need a real phone](../.scratch/phones/issues/01-phones-and-browsers.md).
 
@@ -245,7 +250,7 @@ On 2027-01-01 we updated it to `6e79f97` and began counting [real players](../RE
 | --- | --- |
 | Both submit the same new rule at the same moment | One score for both and one paid call |
 | Alex reloads during the next reading | The score appears without another submission |
-| Bea repeats the first rule, loses the reply and retries | A tie for one try and no charge |
+| Bea submits a rule that was already read, loses the reply and retries | A tie for one try and no charge |
 | Bea cancels giving up, then confirms | The try survives canceling. Finishing shows all ten cases. |
 | Alex opens Bea’s link with a try left | Both scores, with Bea’s rule held back |
 | Alex submits two rules from two tabs with one try left | One score, one refusal and one paid call. Then Bea’s rule appears. |

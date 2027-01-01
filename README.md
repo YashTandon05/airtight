@@ -17,7 +17,7 @@ Play without an account. This browser remembers your progress. While you can sti
 
 In [live play](#live-judging), OpenAI reads new wording. Leave out personal details. A clone without credentials uses fixed readings, so only exact matches score. The editor tells you which game you’re playing.
 
-If a reply gets lost, choose **Retry submission** that day to recover it without spending another try. Deliberately submitting the same words again uses another try. Refreshing during a reading checks for the score without submitting again. A different browser starts fresh.
+If a reply gets lost, choose **Retry submission** that day to recover it without spending another try. After a score, your rule stays in the box. **Submit rule** waits until you change it, because the same words would get the same score. Refreshing during a reading checks for the score without submitting again. A different browser starts fresh.
 
 Puzzles take turns, one a day. Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when a puzzle comes back. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
 
@@ -43,7 +43,7 @@ Each new day starts with an illustrated story. Choose **Write a rule** to see al
 1. In **Your rule**, type `Borrow one umbrella.` on the practice puzzle. The editor highlights the banned word and counts three words.
 2. Choose the second rule under **Load an example**, then **Submit rule**. It scores 7/10. Read one reason for each kind of miss.
 3. Refresh. Two tries remain. A private window with separate cookies starts with three. Changing the example to unrecognized wording earns no score and costs no try.
-4. Submit the second example again in the original window. Your scores are 7 and 7 with one try left. The same example in the private window earns 7 with two tries left.
+4. Submit the third example in the original window, then the second again. Your scores are 7, 9 and 7, and the game finishes at 9/10. The second example in the private window earns 7 with two tries left.
 
 ## Finish the practice puzzle
 
@@ -101,7 +101,7 @@ With the private development data, `npm run compare:judges` prints the original 
 
 ## Live judging
 
-To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They need no private puzzle, and use a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser-play.test.ts) reloads during a reading, submits the same rule deliberately and then tries a paraphrase.
+To try the live path **without paying**, run these checks with PostgreSQL and Chrome installed. They need no private puzzle, and use a disposable database and simulated OpenAI replies. The [Chrome test](tests/browser-play.test.ts) reloads during a reading, tries a paraphrase and then submits the first rule again.
 
 ```sh
 npm run test:postgres -- app/api/tries/live.test.ts app/api/tries/judging.test.ts app/page.test.ts

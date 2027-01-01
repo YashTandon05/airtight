@@ -7,9 +7,9 @@ import { ben, chrome, eight, mia, nine, onScreen, requests, seven, site, visit, 
 
 async function finishWithTie() {
   const page = await visit();
-  await submit(page, seven);
-  await see(page, "2 tries left");
   await submit(page, nine);
+  await see(page, "2 tries left");
+  await submit(page, seven);
   await see(page, "1 try left");
   await submit(page, nine);
   await see(page, "Best score 9/10");
@@ -19,14 +19,14 @@ async function finishWithTie() {
 test("sharing starts with scores alone and offers only the two best tries", async () => {
   const alex = await finishWithTie();
   expect(await choice(alex).getByRole("option").allTextContents()).toEqual([
-    "Scores only", "Include rule from try 2", "Include rule from try 3",
+    "Scores only", "Include rule from try 1", "Include rule from try 3",
   ]);
   expect(await choice(alex).inputValue()).toBe("scores");
   await press(alex, "Create link");
   const scores = new URL(await link(alex).inputValue());
   expect(scores.origin).toBe(site.origin);
   expect(scores.pathname + scores.search + scores.hash).toMatch(/^\/#result=[a-f0-9-]{36}$/);
-  for (const number of [2, 3]) {
+  for (const number of [1, 3]) {
     await choice(alex).selectOption({ label: `Include rule from try ${number}` });
     expect(await link(alex).count()).toBe(0);
     await press(alex, "Create link");
@@ -58,14 +58,14 @@ test("a link counts as copied once someone copies it, with the button or by hand
     if ("copied" in measurement) recorded.push(measurement);
   });
   // The page says which kind of link it was. The link itself stays out of the measurement.
-  const [scores, withRule] = ["scores", 2].map((copied) => ({ gameId: expect.any(String), copied }));
+  const [scores, withRule] = ["scores", 1].map((copied) => ({ gameId: expect.any(String), copied }));
   await press(alex, "Create link");
   await press(alex, "Copy link");
   await see(alex, "Link copied.");
   await expect.poll(() => recorded).toEqual([scores]);
 
   await alex.evaluate(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("Blocked"))));
-  await choice(alex).selectOption({ label: "Include rule from try 2" });
+  await choice(alex).selectOption({ label: "Include rule from try 1" });
   await press(alex, "Create link");
   await press(alex, "Copy link");
   await see(alex, "Select and copy the link above.");
@@ -108,7 +108,7 @@ test("a second browser sees all scores and both best tries, but only an included
     await friend.getByText(message, { exact: true }).waitFor();
     const tries = await friend.getByRole("listitem").allInnerTexts();
     expect(tries.map((text) => text.replace(/\s+/g, " "))).toEqual([
-      "Try 1 7/10", "Try 2 9/10 Best", "Try 3 9/10 Best",
+      "Try 1 9/10 Best", "Try 2 7/10", "Try 3 9/10 Best",
     ]);
     expect((await friend.innerText()).includes(nine)).toBe(message === nine);
   }
@@ -223,7 +223,7 @@ test("a shared rule stays out of previews and the whole result disappears at res
 
 test("restoring a suspended result checks the friend's finish again", async () => {
   const alex = await finishWithTie();
-  await choice(alex).selectOption({ label: "Include rule from try 2" });
+  await choice(alex).selectOption({ label: "Include rule from try 1" });
   await press(alex, "Create link");
   const bea = await visit(undefined, await link(alex).inputValue());
   await see(bea, "Finish today’s puzzle to see your friend’s rule.");
