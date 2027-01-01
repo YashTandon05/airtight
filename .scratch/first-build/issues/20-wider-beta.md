@@ -17,8 +17,7 @@
 
 ## Comments
 
-- **The link is already public.** On 2027-01-01 the README and yashtandon.dev began linking to [airtight.fyi](https://airtight.fyi), before ticket 19. This ticket still covers the beta label, the error examples and promoting the game more widely.
+- **The game is already public.** On 2027-01-01 the README and yashtandon.dev began linking to [airtight.fyi](https://airtight.fyi). Later that day the user chose to post it publicly and [let search engines list it](../../search-and-sharing/issues/01-search-and-sharing.md), before ticket 19. “Stay unlisted” above no longer applies. This ticket still covers the beta label, the verdict counts and the error examples.
 - **From ticket 07.** [`reviewedReports()`](../../../src/reports/reports.ts) lists every reviewed report. Only those with `judgeError` are confirmed judge errors. Each one holds a player's words and a private case, and neither may be published. Write an original example that causes the same mistake. `npm run check:private` looks for private puzzle text but doesn't know what players wrote, so compare the example with the report yourself before publishing.
-- **From [search and sharing](../../search-and-sharing/issues/01-search-and-sharing.md).** On 2027-01-01 the user chose to post the game publicly before ticket 19. Search engines can list it since then, so “Stay unlisted” above no longer applies. The label, the verdict counts and the examples are still to do.
 - **From ticket 15.** `npm run check:pilot` refuses to play on days with real players, so check a new version on a separate rehearsal site without opening a second ledger.
 - **From ticket 16.** An agent wrote the bakery, series, pool and train puzzles. Each one counts as reviewed, and can go in [`reviewed.json`](../../../puzzles/reviewed.json), once someone has played it without seeing its file and agrees with its targets. [Ticket 16](16-puzzle-rotation.md) says how.

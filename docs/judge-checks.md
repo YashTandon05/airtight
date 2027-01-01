@@ -73,6 +73,8 @@ Meet all three conditions before broad promotion. Also publish how many of the 4
 
 If the result falls short, keep the pilot unlisted. After tuning against a failure, collect fresh unseen examples for the next independent evaluation. Preserve the original result in the evaluation history.
 
+On 2027-01-01 the user chose to post the game publicly before this review ([Q33](decisions.md)). The review, the beta label and the error examples are still to come in [ticket 19](../.scratch/first-build/issues/19-independent-evaluation.md) and [ticket 20](../.scratch/first-build/issues/20-wider-beta.md).
+
 ## Public examples and player privacy
 
 Use an authored example that actually reproduces the error. A player who submits “I disagree” permits review. Publishing their text is outside that permission. Exclude private case descriptions, share links and player identifiers. If the final run has no errors, report that accurately and distinguish any verified examples from earlier judge versions.
