@@ -208,7 +208,7 @@ test("bypassing the editor cannot submit a banned, unsafe or over-limit rule", a
     expect(response.headers.get("set-cookie")).toBeNull();
   }
   const limit = "Take < 2 complimentary umbrellas exclusively when > 3 remain available. Replace each umbrella promptly before nightfall.";
-  for (const valid of [limit, rule + " ", "Take a brolly."]) {
+  for (const valid of [limit, rule.replace(" ", "  "), "Take a brolly."]) {
     const response = await submit(gameId, valid);
     expect(response.status).toBe(422);
     expect(await response.json()).toEqual({ error: "No fixed reading matches this wording. No try used." });

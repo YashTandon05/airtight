@@ -25,7 +25,7 @@ sequenceDiagram
     S-->>B: 7/10, two tries left and two misses
 ```
 
-The [browser](../app/play.tsx) creates a submission ID when the player chooses **Submit rule**. **Retry submission** resends the same ID and words, even if another delivery fails. Editing the wording starts a new submission. The [server](../src/server/game.ts) checks the daily game and the [guest cookie](../proxy.ts) before looking up the submission. A retry returns the saved score along with the guest's current history, even when that try finished the puzzle.
+The [browser](../app/play.tsx) creates a submission ID when the player chooses **Submit rule**. **Retry submission** resends the same ID and words, even if another delivery fails. Different wording starts a new submission. Putting the old words back before sending any others returns to the old one. The [server](../src/server/game.ts) checks the daily game and the [guest cookie](../proxy.ts) before looking up the submission. A retry returns the saved score along with the guest's current history, even when that try finished the puzzle.
 
 | Action on the same rule | Submission | Scores for that guest | Tries left |
 | --- | --- | --- | ---: |
@@ -50,7 +50,7 @@ On 2026-12-28, [Chrome](../tests/browser-play.test.ts) played the production bui
 
 The [first visit](../src/server/daily.ts) pins the judge for the date. The [editor notice](../app/page.test.ts) follows that choice. The [live route checks](../app/api/tries/live.test.ts) inspect the ten cases sent with each rule, the two misses returned while revising and both balances. Play uses the [same adapter](../src/server/openai.ts), [instructions](../src/server/judge.ts) and [scorer](../src/game/score.ts) as the comparison. Only evaluation asks for fresh readings of identical wording.
 
-Five guests waiting for the same rule used to risk five charges if the judge timed out. Now the [waiting guests](../app/api/tries/judging.test.ts) share the failure. They keep their tries, and one reservation stays on the ledger. A retry must reserve again. A reload checks the guest’s claim or their submission’s wait time without storing the wording in browser storage. A [second Chrome check](../tests/browser-sharing.test.ts) opens **I disagree** before the last score arrives. The report stays open until the player chooses what to do.
+Five guests waiting for the same rule used to risk five charges if the judge timed out. Now the [waiting guests](../app/api/tries/judging.test.ts) share the failure. They keep their tries, and one reservation stays on the ledger. A retry must reserve again. A reload checks the guest’s claim or their submission’s wait time, so finding the score doesn’t depend on anything the browser stored. The tab does keep [a rule without a score](#phones-and-browsers), so that nobody has to type it again. A [second Chrome check](../tests/browser-sharing.test.ts) opens **I disagree** before the last score arrives. The report stays open until the player chooses what to do.
 
 A [controlled reply](../app/api/tries/live.test.ts) put another sealed case in a reason the player would see. The game rejects that reading before saving it. The check catches quotations across changes in punctuation, spacing and capitalization. It cannot rule out a paraphrase. This was a simulated disclosure, with no evidence of one in the comparison.
 
@@ -206,6 +206,31 @@ After the cleanup, a day is one row of numbers. The [cleanup test](../src/server
 
 [Three mistakes](../src/server/measurements.test.ts) came up while building this. Reading the counts during a cleanup crashed, because the day moved between two tables halfway through. Each summary now reads a single snapshot. A count that couldn’t be saved hid a score that already was. Now the count is lost and the player still gets their reply. A review found the third. The server noted returning players after its last check for midnight, so a slow database could have let a finished result out late. It now settles that before it saves the score.
 
+## Phones and browsers
+
+On 2027-01-01 a demo rule opened on a phone couldn’t be closed again. Four agents then looked for more problems like that one. They played the live version’s production build, each on a private copy with its own Postgres and a simulated judge. One used imitation iPhones in WebKit, Safari’s engine. One used imitation Android phones in Chrome. One used Chrome, Edge, Firefox and WebKit as on a computer. The fourth lost replies, reloaded at bad moments, crossed midnight and spent the budget. Nothing touched the real site or cost money.
+
+| On the live version | Now |
+| --- | --- |
+| A demo rule stayed open | Picking it again closes it |
+| On a translated page, the first letter of a rule crashed the game | It can be played to the end |
+| A reload lost the rule. After Back, the rule was there but **Submit rule** stayed off. | The rule comes back, counted and ready to submit |
+| After a lost reply, touching the text and submitting again spent a second try | The same words are still the same submission |
+| A space after the last word bought a second reading, which could score differently | [The server drops it](../app/api/tries/judging.test.ts) |
+| On a narrow phone, a double tap on **Give up** could finish the game | The question waits for the second tap to pass |
+| A phone that slept past midnight still showed yesterday’s game as open | When it wakes, it says to refresh for the new game |
+| A game finished in another tab answered with “You’ve finished today’s puzzle” and no result | The result opens |
+| Messages about a failed finish or report, and a friend’s rule after finishing, could be off the screen | They’re scrolled into view |
+| If the page’s code never arrived, the buttons did nothing | A message says to refresh or update the browser |
+
+The [play tests](../tests/browser-play.test.ts) and [sharing tests](../tests/browser-sharing.test.ts) repeat the others in Chrome, along with smaller ones. Each new test fails on the version that was live.
+
+Two fixes went wrong first. Chrome 159 returns a promise from `scrollIntoView`, and an effect that passed it on to React crashed the demo on the second rule. Letting a tap outside close a question worked in Chrome. In Safari’s engine and Firefox the same tap also pressed the button behind it, so a question still closes only with its own button or Escape.
+
+A third change confused the [pilot check](../scripts/pilot.ts). Both tabs in the race for the last try now show the result, and it took that for two scores. It counts the server’s replies instead.
+
+Imitation phones have no keyboard on the screen, no translation menu and no automatic zoom. WebKit on Windows also doesn’t enlarge text when a phone is held sideways. Those [need a real phone](../.scratch/phones/issues/01-phones-and-browsers.md).
+
 ## Checking the pilot
 
 The [pilot check](../scripts/pilot.ts) plays today’s game as two guests. It looks up what each step saved and cost, and searches every reply for anything private that the page doesn’t show. Its four rules allow or ban everything, so each one should score exactly 5/10.
@@ -270,6 +295,7 @@ The site isn’t the cause. We held connections open to it and to a `vercel.app`
 | Neon’s logs | No statements (`log_statement` is `none`). Errors leave out the values that caused them (`log_error_verbosity` is `terse`). We read both settings on 2026-12-28. | Nothing |
 | OpenAI | We ask it not to store requests. Its abuse logs [can still hold them for 30 days](first-build.md#before-the-first-submission). | Nothing |
 | Error reports | Nothing, because Airtight doesn’t send any | Nothing |
+| The player’s own browser | The rule they’re writing. It stays in that tab until it has a score, a new day opens or the tab closes. | Nothing |
 
 **The decision is go**, made on 2026-12-31. The link can go to testers, and sending it is a separate step.
 

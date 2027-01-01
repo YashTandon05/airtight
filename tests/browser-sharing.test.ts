@@ -1,8 +1,9 @@
+import { devices, type Route } from "playwright-core";
 import { expect, test } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { choice, disagree, editor, link, open, press, report, reported, see, submit } from "../scripts/player.ts";
 import { measurements } from "../src/server/measurements.ts";
-import { ben, chrome, eight, mia, nine, requests, seven, site, visit } from "./chrome.ts";
+import { ben, chrome, eight, mia, nine, onScreen, requests, seven, site, visit, visitOnSmallPhone } from "./chrome.ts";
 
 async function finishWithTie() {
   const page = await visit();
@@ -120,8 +121,68 @@ test("a second browser sees all scores and both best tries, but only an included
   await press(bea, "Give up");
   await press(bea, "Finish now");
   await compare(nine);
+  expect(await onScreen(friend.getByText(nine, { exact: true }))).toBe(true);
   await bea.goto(scores);
   await compare("Your friend shared scores only.");
+});
+
+test("a link still opens with a full stop after it, and one that got cut off says so", async () => {
+  const alex = await finishWithTie();
+  await press(alex, "Create link");
+  const url = await link(alex).inputValue();
+  const bea = await visit(undefined, `${url}.`);
+  await see(bea, "Your friend shared scores only.");
+  await bea.goto(url.slice(0, -1));
+  await see(bea, "This link is incomplete. Ask your friend to send it again.");
+});
+
+test("a choice that the Back button restores is the one the link includes", async () => {
+  const alex = await finishWithTie();
+  await choice(alex).selectOption({ label: "Include rule from try 3" });
+  await alex.goto(`${site.origin}/icon.svg`);
+  await alex.goBack({ waitUntil: "networkidle" });
+  expect(await choice(alex).inputValue()).toBe("3");
+  await press(alex, "Create link");
+  const bea = await visit(undefined, await link(alex).inputValue());
+  await see(bea, "Finish today’s puzzle to see your friend’s rule.");
+});
+
+test("a friend's result stays on the page while it's checked again, and when that fails", async () => {
+  const alex = await finishWithTie();
+  await press(alex, "Create link");
+  const bea = await visit(undefined, await link(alex).inputValue());
+  const shown = bea.getByRole("region", { name: "Friend’s result" });
+  await shown.waitFor();
+  const checked = Promise.withResolvers<void>();
+  const release = Promise.withResolvers<void>();
+  await bea.route("**/api/tries", async (route) => {
+    checked.resolve();
+    await release.promise;
+    await route.abort();
+  });
+  await bea.evaluate(() => document.dispatchEvent(new Event("visibilitychange"))); // As when someone comes back from another app.
+  await checked.promise;
+  expect(await shown.isVisible()).toBe(true);
+  const failed = bea.waitForEvent("requestfailed");
+  release.resolve();
+  await failed;
+  await bea.waitForTimeout(100); // Long enough to show a failure.
+  expect(await shown.isVisible()).toBe(true);
+});
+
+test("a keyboard player continues from the report they sent and the link they made", async () => {
+  const page = await finishWithTie();
+  const focused = () => page.evaluate(() => document.activeElement?.textContent);
+  await page.getByRole("button", { name: "Create link" }).focus();
+  await page.keyboard.press("Enter");
+  await expect.poll(focused).toBe("Copy link");
+  const match = page.locator(".cases li", { hasText: ben });
+  await disagree(match).focus();
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Enter");
+  await reported(match);
+  await expect.poll(focused).toBe("Reported");
 });
 
 test("a shared rule stays out of previews and the whole result disappears at reset", async () => {
@@ -265,8 +326,8 @@ test("the last score leaves an open report for the player to send", async () => 
   await reported(second.locator("article", { hasText: mia }));
 });
 
-test("a report whose reply got lost can be sent again", async () => {
-  const page = await visit();
+test("a report whose reply got lost says so in view and can be sent again", async () => {
+  const page = await visitOnSmallPhone();
   await submit(page, seven);
   await see(page, "2 tries left");
   let replies = 0;
@@ -278,11 +339,31 @@ test("a report whose reply got lost can be sent again", async () => {
   const miss = page.locator(".history article", { hasText: mia });
   await disagree(miss).click();
   await press(page, "Send report");
-  await see(page, "Couldn’t confirm your report. Send it again.");
+  const message = page.getByRole("dialog").getByText("Couldn’t confirm your report. Send it again.");
+  await message.waitFor();
+  expect(await onScreen(message)).toBe(true);
   expect(await page.getByRole("dialog").getByRole("button").allTextContents()).toEqual(["Close", "Send report"]); // Too late to cancel.
   await press(page, "Send report");
   await reported(miss);
   expect(replies).toBe(2);
+});
+
+test("a report that fails after its form is closed says so beside the verdict", async () => {
+  const page = await visit();
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  const closed = Promise.withResolvers<void>();
+  await page.route("**/api/tries", async (route) => {
+    await closed.promise;
+    await route.abort();
+  }, { times: 1 });
+  const miss = page.locator(".history article", { hasText: mia });
+  await disagree(miss).click();
+  await press(page, "Send report");
+  await press(page, "Close");
+  closed.resolve();
+  await miss.getByText("Couldn’t confirm your report. Send it again.").waitFor();
+  await report(page, miss);
 });
 
 test("demo feedback stays with the selected example and leaves the draft and tries alone", async () => {
@@ -293,9 +374,58 @@ test("demo feedback stays with the selected example and leaves the draft and tri
   await demo.getByText("Demo", { exact: true }).click();
   await press(page, seven);
   await demo.getByText(mia).waitFor();
-  const selected = demo.getByRole("listitem").filter({ has: page.getByRole("button", { pressed: true }) });
+  const selected = demo.getByRole("listitem").filter({ has: page.getByRole("button", { expanded: true }) });
   expect(await selected.getByText("Demo score 7/10").isVisible()).toBe(true);
   expect(await disagree(demo).count()).toBe(0);
   await see(page, "3 tries left");
   expect(await editor(page).inputValue()).toBe("Take an umbrella.");
+});
+
+test("tapping an open demo rule closes it, even before its score arrives", async () => {
+  const phone = await chrome.newContext(devices["Pixel 7"]);
+  const page = await phone.newPage(); // Touch only. Once a mouse has clicked, Chrome forgets what was tapped last.
+  await page.goto(site.origin, { waitUntil: "networkidle" });
+  const demo = page.getByRole("region", { name: "Demo" });
+  const opened = demo.getByRole("button", { expanded: true });
+  const tap = (rule: string) => demo.getByRole("button", { name: rule }).tap();
+  const shade = (rule: string) => demo.getByRole("button", { name: rule }).evaluate((button) => getComputedStyle(button).backgroundColor);
+  await demo.getByText("Demo", { exact: true }).tap();
+  await expect.poll(() => onScreen(demo.getByRole("button", { name: seven }))).toBe(true); // It starts at the bottom edge.
+  const sent = requests(page);
+  await tap(seven);
+  await demo.getByText(mia).waitFor();
+  await tap(seven);
+  expect(await opened.count()).toBe(0);
+  expect(await demo.getByText(mia).count()).toBe(0);
+  expect(sent).toHaveLength(1);
+  await expect.poll(() => shade(seven)).toBe(await shade(nine));
+
+  const { promise, resolve } = Promise.withResolvers<void>();
+  await page.route("**/api/demo", async (route) => {
+    await promise;
+    await route.continue();
+  });
+  await tap(seven);
+  await see(page, "Getting the score…");
+  await tap(seven);
+  const arrived = page.waitForResponse("**/api/demo");
+  resolve();
+  await (await arrived).finished();
+  await tap(nine);
+  await see(page, "Demo score 9/10");
+  expect(await opened.count()).toBe(1);
+  expect(await demo.getByText(mia).count()).toBe(0);
+});
+
+test("picking a demo rule again after its score didn't load tries once more", async () => {
+  const page = await visit();
+  await page.getByText("Demo", { exact: true }).click();
+  const hostError = { status: 500, json: { error: { code: "500", message: "A server error has occurred" } } };
+  for (const fail of [(route: Route) => route.abort(), (route: Route) => route.fulfill(hostError)]) {
+    await page.route("**/api/demo", fail, { times: 1 });
+    await press(page, seven);
+    await see(page, "That score didn’t load. Pick the rule again to retry.");
+  }
+  await press(page, seven);
+  await see(page, "Demo score 7/10");
 });

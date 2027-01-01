@@ -16,7 +16,8 @@ import { transaction, type Connection } from "./postgres.ts";
 import { CALL_ENDS_WITHIN_MS } from "./spending.ts";
 
 export const playRequest = z.union([
-  z.strictObject({ gameId: z.uuidv4(), submissionId: z.uuidv4().toLowerCase(), rule: z.string() }),
+  // Phone keyboards leave a space after the last word. It isn't part of the wording that friends share a judgment for.
+  z.strictObject({ gameId: z.uuidv4(), submissionId: z.uuidv4().toLowerCase(), rule: z.string().trim() }),
   z.strictObject({ gameId: z.uuidv4(), confirmGiveUp: z.literal(true) }),
   z.strictObject({ gameId: z.uuidv4(), revealExample: z.literal(true) }),
   z.strictObject({ gameId: z.uuidv4(), share: shareChoice }),

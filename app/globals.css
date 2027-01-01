@@ -3,6 +3,7 @@
   --round: "Nunito Variable", "Trebuchet MS", sans-serif;
   --gutter: 1.25rem;
   scrollbar-color: var(--line) var(--paper);
+  -webkit-text-size-adjust: 100%; /* A sideways iPhone enlarges text but not fields, so the highlights would miss their words. */
 }
 
 /* Resolve paired colors where the scheme changes, including feedback inside a yellow result. */
@@ -109,12 +110,23 @@ button, select, .sharing input {
   outline-offset: 3px;
 }
 
-button:enabled:hover, select:enabled:hover, button[aria-pressed="true"] {
+button[aria-expanded="true"] {
   background: var(--tint);
 }
 
-summary:hover, a:hover {
-  color: var(--focus);
+/* A phone keeps the hover style on whatever was tapped last, so a closed demo rule would still look open. */
+@media (hover: hover) {
+  button:enabled:hover, select:enabled:hover, .actions .secondary:enabled:hover {
+    background: var(--tint);
+  }
+
+  .begin:enabled:hover, .actions button:enabled:hover {
+    background: #ffca18;
+  }
+
+  summary:hover, a:hover {
+    color: var(--focus);
+  }
 }
 
 button:enabled:active {
@@ -347,6 +359,7 @@ mark {
 .editor textarea {
   position: relative;
   resize: none;
+  overflow: hidden; /* It grows with its text. A scrollbar would wrap the words differently from the highlights. */
   outline: none;
   background: transparent;
   caret-color: var(--focus);
@@ -397,10 +410,6 @@ textarea::placeholder {
   font: 950 1.125rem/1.2 var(--round);
 }
 
-.begin:enabled:hover, .actions button:enabled:hover {
-  background: #ffca18;
-}
-
 .begin:enabled:active, .actions button:enabled:active {
   background: #ffb533;
 }
@@ -417,7 +426,7 @@ textarea::placeholder {
   color: var(--ink);
 }
 
-.actions .secondary:enabled:hover {
+.actions .secondary:enabled:active {
   background: var(--tint);
 }
 
@@ -428,8 +437,12 @@ textarea::placeholder {
   padding: 0;
   text-decoration: underline;
   text-underline-offset: 0.25em;
-  font-size: 0.9375rem;
+  font-size: 1rem; /* An iPhone zooms in on a smaller field and stays zoomed. */
   text-align: center;
+}
+
+@supports (field-sizing: content) {
+  .play form select { field-sizing: content; flex-basis: auto; }
 }
 
 .notice {
@@ -503,7 +516,7 @@ article p, .reason, .sharing p {
   font-weight: 750;
 }
 
-.comparison strong.warning {
+.comparison .warning, .sharing .warning, .disagree .warning {
   color: var(--warning);
 }
 
@@ -567,6 +580,10 @@ article p, .reason, .sharing p {
   margin-bottom: 2rem;
 }
 
+.scores + .reveal {
+  margin-top: 1.625rem;
+}
+
 .reveal button {
   width: 100%;
 }
@@ -599,6 +616,20 @@ dialog {
 
 dialog::backdrop {
   background: rgb(6 20 38 / 58%);
+}
+
+/* A question can open with its main button under the finger. The second tap of a double tap must not press it. */
+dialog button {
+  animation: settle 400ms;
+}
+
+@keyframes settle {
+  from, to { pointer-events: none; }
+}
+
+/* A swipe on a question would move the page behind it. */
+@media (hover: none) {
+  :root:has(dialog[open]) { overflow: hidden; }
 }
 
 dialog p, blockquote {
@@ -684,7 +715,7 @@ dialog form {
   border-top: 1px solid var(--line);
 }
 
-.examples button[aria-pressed="true"] {
+.examples button[aria-expanded="true"] {
   background: var(--tint);
   font-weight: 800;
 }
@@ -702,6 +733,13 @@ dialog form {
 
 #counts, .points, .score, .row strong, .friend strong {
   font-variant-numeric: tabular-nums;
+}
+
+/* A Windows contrast theme removes the backgrounds and shadows that mark these. */
+@media (forced-colors: active) {
+  mark { background: Canvas; outline: 2px solid Highlight; }
+  .editor textarea { forced-color-adjust: none; color: CanvasText; } /* Or its text gets a backing that covers the marks. */
+  .tries .left { background: CanvasText; }
 }
 
 @media (prefers-reduced-motion: no-preference) {
@@ -744,7 +782,7 @@ dialog form {
   .game .goal { margin-bottom: 1rem; }
 }
 
-@media (min-width: 42rem) {
+@media (min-width: 36.5rem) {
   .scene {
     width: 100%;
     margin-inline: 0;

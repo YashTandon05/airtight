@@ -7,7 +7,7 @@ import { pacificDay } from "../src/server/daily.ts";
 import { feedbackTimes, measurements } from "../src/server/measurements.ts";
 import { transaction } from "../src/server/postgres.ts";
 import { budgetLeft } from "../src/server/spending.ts";
-import { chrome, eight, mia, nine, requests, seven, site, visit } from "./chrome.ts";
+import { chrome, eight, mia, nine, onScreen, requests, seven, site, visit, visitOnSmallPhone } from "./chrome.ts";
 import { holdQueries } from "./hold-queries.ts";
 import { savePractice, startLiveSite } from "./live-site.ts";
 import { leaveInPlay } from "./simulated-judge.ts";
@@ -19,6 +19,8 @@ const timed = (tries: number) => vi.waitFor(async () => {
   return today;
 }, { timeout: 5000 });
 const MINUTE = 60_000;
+/** What Next asks for when the page refreshes itself. */
+const refreshes = (url: URL) => url.searchParams.has("_rsc");
 
 test.each([360, 1280])("the daily story leads to all banned words and the editor at %ipx", async (width) => {
   const page = await chrome.newPage({ viewport: { width, height: 800 } });
@@ -88,6 +90,9 @@ test("a score whose reply got lost comes back without spending another try, time
   });
   const timing = page.waitForResponse("**/api/measurements", { timeout: 10_000 });
   await submit(page, seven);
+  await see(page, "Couldn’t confirm your score. Retry this submission without using an extra try.");
+  await editor(page).press("End");
+  await editor(page).press("Space"); // The same words are still the same submission.
   await press(page, "Retry submission");
   await see(page, "Too many requests.");
   await page.clock.fastForward(MINUTE);
@@ -120,10 +125,14 @@ test.runIf(process.env.TEST_DATABASE_URL)("a reload during live judging recovers
   await submit(page, rule);
   await gate.waitFor(1); // The server accepted the submission and is about to reserve its cost.
   await page.clock.fastForward(MINUTE); // The player waits, then loses patience.
+  const unanswered = Promise.withResolvers<void>();
+  await page.route(refreshes, () => unanswered.resolve(), { times: 1 });
   await page.reload({ waitUntil: "networkidle" });
   const waiting = await page.getByRole("button", { name: "Scoring…" }).isDisabled({ timeout: 2000 });
+  await unanswered.promise;
   await gate.release();
   expect(waiting).toBe(true);
+  await page.clock.fastForward(10_000); // The page asks again even if its first check never gets an answer.
   await see(page, "2 tries left");
   await see(page, "7/10");
   expect(sent).toHaveLength(1);
@@ -230,6 +239,186 @@ test("canceling keeps the draft and both tries", async () => {
   expect(await editor(page).inputValue()).toBe("Take one umbrella.");
 });
 
+test("a rule that the Back button restores is counted, checked and ready to submit", async () => {
+  const page = await visit();
+  await submit(page, eight);
+  await see(page, "2 tries left");
+  for (const [rule, message] of [["Borrow one umbrella.", "Replace the highlighted words."], ["Share one umbrella.", ""]]) {
+    await editor(page).fill(rule);
+    await page.goto(`${site.origin}/icon.svg`);
+    await page.goBack({ waitUntil: "networkidle" });
+    expect(await editor(page).inputValue()).toBe(rule);
+    await see(page, "3/15 words");
+    expect(await page.locator("#problem").innerText()).toBe(message);
+    expect(await page.getByRole("button", { name: "Submit rule" }).isEnabled()).toBe(!message);
+  }
+  const scored = Promise.withResolvers<void>();
+  await page.route("**/api/tries", async (route) => {
+    await route.fetch();
+    scored.resolve(); // The player has left before the reply arrives.
+  });
+  await submit(page, seven);
+  await scored.promise;
+  await page.goto(`${site.origin}/icon.svg`);
+  await page.goBack({ waitUntil: "networkidle" });
+  await see(page, "1 try left");
+  expect(await editor(page).inputValue()).toBe("");
+});
+
+test("a rule survives a reload until it has a score", async () => {
+  const page = await visit();
+  await editor(page).fill("Share one umbrella.");
+  await page.reload({ waitUntil: "networkidle" });
+  expect(await editor(page).inputValue()).toBe("Share one umbrella.");
+  await see(page, "3/15 words");
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  await page.reload({ waitUntil: "networkidle" });
+  expect(await editor(page).inputValue()).toBe("");
+});
+
+test.runIf(process.env.TEST_DATABASE_URL)("a reading that fails after a reload leaves the rule to submit again", async () => {
+  const live = await startLiveSite();
+  const page = await visit(undefined, live.origin);
+  await live.control({ openAI: "hold" });
+  await submit(page, nine);
+  await page.getByRole("button", { name: "Scoring…" }).waitFor();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.getByRole("button", { name: "Scoring…" }).waitFor();
+  await live.control({ openAI: "answer" }); // The first answer leaves out a case.
+  await see(page, "This rule couldn’t be scored. No try used.");
+  await see(page, "3 tries left");
+  expect(await editor(page).inputValue()).toBe(nine);
+  await press(page, "Submit rule");
+  await see(page, "2 tries left");
+});
+
+test("a page that loses its connection after a refusal keeps the rule and the message", async () => {
+  const page = await visit();
+  await page.route("**/api/tries", (route) => route.fulfill({ status: 503, json: { error: "No try used." } }));
+  await page.route(refreshes, (route) => route.abort(), { times: 1 });
+  const loads: Page[] = [];
+  page.on("load", (loaded) => void loads.push(loaded));
+  const refreshed = page.waitForResponse((response) => refreshes(new URL(response.url())));
+  await submit(page, seven);
+  await refreshed;
+  await see(page, "No try used.");
+  expect(await editor(page).inputValue()).toBe(seven);
+  expect(loads).toEqual([]);
+});
+
+test("a page whose code never arrives says what to do", async () => {
+  const page = await chrome.newPage();
+  await page.clock.install();
+  await page.route("**/*.js", (route) => route.abort());
+  await page.goto(site.origin);
+  const notice = page.getByText("Airtight didn’t finish loading. Refresh to try again, or update your browser.");
+  expect(await notice.isVisible()).toBe(false);
+  await page.clock.fastForward(3000);
+  await notice.waitFor();
+});
+
+test("a game on a translated page can be played to the end, with its counts up to date", async () => {
+  const page = await visit();
+  await page.evaluate(() => {
+    // Google's translator replaces every text with new elements, now and whenever one appears. This keeps the wording.
+    function translate(root: Node) {
+      const texts = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+      const found = root instanceof Text ? [root] : [];
+      while (texts.nextNode()) found.push(texts.currentNode as Text);
+      for (const text of found) {
+        if (!text.data.trim() || text.parentElement?.closest("font, script, style, textarea, [translate=no]")) continue;
+        const replacement = document.createElement("font");
+        replacement.textContent = text.data;
+        text.replaceWith(replacement);
+      }
+    }
+    translate(document.body);
+    new MutationObserver((changes) => changes.forEach(({ addedNodes }) => addedNodes.forEach(translate)))
+      .observe(document.body, { childList: true, subtree: true });
+  });
+  await editor(page).pressSequentially("Borrow an umbrella");
+  await see(page, "3/15 words");
+  await see(page, "18/120 characters");
+  expect(await page.locator("mark").allInnerTexts()).toEqual(["Borrow"]);
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  await submit(page, eight);
+  await see(page, "1 try left");
+  await press(page, "Give up");
+  await see(page, "Finish with 8/10?");
+  await see(page, "You’ll give up your last try and see all ten cases. You can’t undo this.");
+  await press(page, "Finish now");
+  await see(page, "Best score 8/10");
+});
+
+test("an arrow key opens the examples, and the rule that one replaces can come back", async () => {
+  const page = await visit();
+  await editor(page).fill("Share one umbrella.");
+  const examples = page.getByRole("combobox", { name: "Load an example" });
+  await examples.focus();
+  await page.keyboard.press("ArrowDown");
+  expect(await editor(page).inputValue()).toBe("Share one umbrella.");
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("Enter");
+  await expect.poll(() => editor(page).inputValue()).not.toBe("Share one umbrella.");
+  await examples.selectOption({ label: "Your rule: Share one umbrella." });
+  expect(await editor(page).inputValue()).toBe("Share one umbrella.");
+});
+
+test("on a phone held sideways, a question opens at its heading", async () => {
+  const page = await visit(await chrome.newContext({ viewport: { width: 568, height: 320 } }));
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  await page.getByRole("button", { name: `I disagree: ${mia}` }).click();
+  await page.getByRole("dialog").waitFor();
+  const shown = await page.evaluate(() => {
+    const question = document.querySelector("dialog[open]")!;
+    return { hidden: question.scrollHeight - question.clientHeight, scrolled: question.scrollTop };
+  });
+  expect(shown.hidden).toBeGreaterThan(0);
+  expect(shown.scrolled).toBe(0);
+});
+
+test("on a small phone, a finish that fails says so on the screen and can be tried again", async () => {
+  const page = await visitOnSmallPhone();
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  await page.route("**/api/tries", (route) => route.abort(), { times: 1 });
+  await press(page, "Give up");
+  await press(page, "Finish now");
+  const message = page.getByText("Couldn’t confirm your result. Refresh to check your tries.");
+  await message.waitFor();
+  expect(await onScreen(message)).toBe(true);
+  await press(page, "Give up");
+  await press(page, "Finish now");
+  await see(page, "Best score 7/10");
+});
+
+test("the second tap of a double tap can't press Finish now", async () => {
+  const page = await visit();
+  await submit(page, seven);
+  await see(page, "2 tries left");
+  const underFinger = await page.evaluate(() => {
+    const button = (name: string) => [...document.querySelectorAll("button")].find(({ textContent }) => textContent === name)!;
+    button("Give up").click();
+    const { x, y } = button("Finish now").getBoundingClientRect();
+    return document.elementFromPoint(x + 5, y + 20)?.tagName;
+  });
+  expect(underFinger).toBe("FORM");
+  await press(page, "Finish now"); // It works a moment later.
+  await see(page, "Best score 7/10");
+});
+
+test("an old tab shows the result after another tab has finished the puzzle", async () => {
+  const guest = await chrome.newContext();
+  const [old, current] = [await visit(guest), await visit(guest)];
+  await submit(current, practice.winning.rule);
+  await see(current, "Best score 10/10");
+  await submit(old, seven);
+  await see(old, "Best score 10/10");
+});
+
 test("an old tab catches up with another tab's score when its own rule is refused", async () => {
   const guest = await chrome.newContext();
   const [old, current] = [await visit(guest), await visit(guest)];
@@ -291,6 +480,16 @@ test("a tab suspended before hydration does not restart the server’s midnight 
   });
   await page.goto(site.origin, { waitUntil: "networkidle" });
   expect(await page.getByText("Today’s links have expired. Refresh for the new game.").count()).toBe(1);
+});
+
+test("a phone that sleeps through midnight says so when it wakes", async () => {
+  const page = await visit();
+  await page.clock.install();
+  await page.reload({ waitUntil: "networkidle" });
+  await page.clock.setSystemTime(new Date(Date.now() + 26 * 60 * 60 * 1000)); // Timers stand still during sleep.
+  expect(await page.getByText("Today’s links have expired. Refresh for the new game.").count()).toBe(0);
+  await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await see(page, "Today’s links have expired. Refresh for the new game.");
 });
 
 test("a full score reply replayed into a new session cannot restore yesterday’s history", async () => {
