@@ -9,6 +9,7 @@ The rest is long. Search it for what your ticket touches:
   number, so search for `Q23`.
 - `docs/first-build.md`: the specification, including the architecture, where
   information goes and the $20 cap.
+- `docs/running.md`: the commands to play, test, measure and host the game.
 - `docs/play-examples.md`: what should happen in play, sharing and the reset.
   Check a change to any of them here.
 - `docs/judge-checks.md`: how the judge is measured. Read it for a change to

@@ -21,7 +21,7 @@
 
 Implemented on 2026-12-26.
 
-- [Reproduce the report](../../../README.md#check-the-judge-offline) with `npm run check:judge`. Add `-- --request` to see the simulated provider’s input. The command ran in a clean local clone of `d76c767` with no private folder. It spent $0.
+- [Reproduce the report](../../../docs/running.md#check-the-judge-offline) with `npm run check:judge`. Add `-- --request` to see the simulated provider’s input. The command ran in a clean local clone of `d76c767` with no private folder. It spent $0.
 - The [submission test](../../../app/api/tries/judging.test.ts) sends the same request through play and two fresh checks. Only play saves a judgment. The fresh checks charge testing and leave the next guest’s score alone.
 - The [worked examples](../../../docs/judge-checks.md#reproduce-the-examples) and [report tests](../../../scripts/judge-examples.test.ts) use synthetic readings. The 4/10 example checks arithmetic because the original library cases are missing. No model accuracy or live costs were measured.
 - Review found that malformed run counts and repeated paraphrase pairs could distort the totals. The [evaluation tests](../../../src/readings/evaluate.test.ts) now check that both stop the run before any call. [Portfolio evidence](../../../docs/portfolio.md#inspect-the-ai-engineering) links the checks. Ticket 12 still owns the model comparison.

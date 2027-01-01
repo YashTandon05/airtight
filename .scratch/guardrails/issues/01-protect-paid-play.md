@@ -27,7 +27,7 @@ pilot playable without an account. Check inexpensive domain options separately.
 See Q5, Q19, Q27, Q37 and ADRs 3, 4 and 6. This is a follow-up to first-build
 tickets 08, 09, 13 and 15. Keep the pilot address out of the repository.
 
-The [limits](../../../README.md#the-20-cap) sit inside the ledger transaction.
+The [limits](../../../docs/running.md#the-20-cap) sit inside the ledger transaction.
 The [rehearsal](../../../docs/evidence.md#when-judging-fails) exercises bursts,
 failures and retries. Direct instructions to the judge are screened on both
 sides of the submission route. New wording can still influence the judge.

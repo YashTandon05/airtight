@@ -38,11 +38,11 @@ Since 2027-01-01 [the page](adr/0004-reuse-live-judgments.md#one-judgment-can-co
 
 All three submissions share one [judgment in Postgres](../src/server/schema.sql). A guest lock keeps scoring and giving up in order. A reading can take seconds, which is too long to hold a transaction open, so a row in Postgres claims the wording and the guest until the try is saved. Guests who submit the same wording at once wait for the first complete reading. A judgment belongs to the dated game, judge version and exact wording. A paraphrase needs its own reading. The [tests](../app/api/tries/route.test.ts) change the fixed answer from 7 to 5 to prove that identical wording still earns 7, and show that nine verdicts never become a judgment.
 
-[Try it locally](../README.md#submit-and-resume-a-try). The [submission route](../app/api/tries/route.ts) accepts a small same-origin JSON request and enforces the [same rule checks as the browser](../src/game/rule.test.ts). In a credential-free clone, a phrase without a fixed reading earns no score.
+[Try it locally](running.md#submit-and-resume-a-try). The [submission route](../app/api/tries/route.ts) accepts a small same-origin JSON request and enforces the [same rule checks as the browser](../src/game/rule.test.ts). In a credential-free clone, a phrase without a fixed reading earns no score.
 
 ## Judging new wording
 
-On 2026-12-28, [Chrome](../tests/browser-play.test.ts) played the production build against local Postgres and [simulated OpenAI replies](../tests/simulate-openai.cjs). [Run the rehearsal](../README.md#live-judging) without credentials. Three tries scored 7, 7 and 7. For the same simulated usage, the two calls cost $0.0044 each with Terra and $0.0088 each in the original Sol rehearsal. No money was spent.
+On 2026-12-28, [Chrome](../tests/browser-play.test.ts) played the production build against local Postgres and [simulated OpenAI replies](../tests/simulate-openai.cjs). [Run the rehearsal](running.md#live-judging) without credentials. Three tries scored 7, 7 and 7. For the same simulated usage, the two calls cost $0.0044 each with Terra and $0.0088 each in the original Sol rehearsal. No money was spent.
 
 | Action | What happened |
 | --- | --- |
@@ -62,13 +62,13 @@ One controlled reply put another sealed case in a reason the player would see. P
 
 ## Finishing and revealing cases
 
-[Try the public practice puzzle](../README.md#finish-the-practice-puzzle). The [game checks](../app/api/tries/route.test.ts) cover limited feedback, all three ways to finish, rejected submissions after finishing and who can reveal the verified example. The [production checks](../tests/build.test.ts) verify that a refresh after 5, 9 and 7 shows all ten cases for try 2 while the example stays out of the response.
+[Try the public practice puzzle](running.md#finish-the-practice-puzzle). The [game checks](../app/api/tries/route.test.ts) cover limited feedback, all three ways to finish, rejected submissions after finishing and who can reveal the verified example. The [production checks](../tests/build.test.ts) verify that a refresh after 5, 9 and 7 shows all ten cases for try 2 while the example stays out of the response.
 
 The [server](../src/server/game.ts) reads the verdicts from the judgment that earned the best score. It uses the first tied best rule for the case list. Confirming surrender takes the same guest lock as scoring a try. Canceling sends no request. The example requires a separate request from a browser that finished today’s puzzle, and the server checks its score against all ten targets before sending the wording.
 
 ## Comparing results
 
-[Try a tie in two browsers](../README.md#compare-with-a-friend). The [Chrome tests](../tests/browser-sharing.test.ts) check all four combinations of including a rule and finishing the game. They also check the preview, the page before JavaScript runs and a tab left open through reset.
+[Try a tie in two browsers](running.md#compare-with-a-friend). The [Chrome tests](../tests/browser-sharing.test.ts) check all four combinations of including a rule and finishing the game. They also check the preview, the page before JavaScript runs and a tab left open through reset.
 
 The [link](../app/share.tsx) carries a random ID after `#`. The browser leaves that part out of the page request and asks for the result separately. [Postgres](../src/server/schema.sql) records the daily game, sender and optional try number. The [server](../src/server/game.ts) checks the sender’s best score when creating the link and the recipient’s finish when reading it. Sharing makes no copy of the wording for review.
 
@@ -78,7 +78,7 @@ The [sharing tests](../app/api/tries/sharing.test.ts) give two different rules 9
 
 ## Reporting a misread rule
 
-[Report a verdict and review it yourself](../README.md#report-a-misread-rule). Choosing **I disagree** opens a [form](../app/disagree.tsx) that says what will be kept. Only **Send report** sends anything, and it sends a try number and a case. The [server](../src/reports/reports.ts) checks that this guest has seen that verdict, then copies it from the saved judgment. The browser can't choose the wording, and a refusal says nothing about cases the player hasn't seen.
+[Report a verdict and review it yourself](running.md#report-a-misread-rule). Choosing **I disagree** opens a [form](../app/disagree.tsx) that says what will be kept. Only **Send report** sends anything, and it sends a try number and a case. The [server](../src/reports/reports.ts) checks that this guest has seen that verdict, then copies it from the saved judgment. The browser can't choose the wording, and a refusal says nothing about cases the player hasn't seen.
 
 | A report keeps | It leaves out |
 | --- | --- |
@@ -106,7 +106,7 @@ Testing has $5 and play has $15. Neither resets or borrows from the other. Befor
 | The caller retries | A second reservation. If it doesn't fit, nothing is sent. |
 | The server restarts after midnight Pacific | Everything spent or reserved so far |
 
-The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. [`npm run test:locks`](../scripts/test-locks.ts) takes the lock out and checks that the race then fails. Those tests cost nothing. The [two paid development runs](model-comparison.md) settled all 120 calls against testing.
+The [spending tests](../src/server/spending.test.ts) reproduce each row with a simulated provider. The race repeats 20 times, because a single round on fresh connections passed even with the lock removed. [`npm run test:locks`](../scripts/test-locks.ts) takes the lock out and checks that the race then fails. Those tests cost nothing. The [two paid development runs](model-comparison.md) settled all 120 calls against testing. On 2027-01-01, the day real players got the link, `npm run status` showed 156 paid calls for $0.283622 since the project began. Testing was $0.241753 of that and play was $0.041869.
 
 ## When judging fails
 
@@ -166,7 +166,7 @@ On 2027-01-01 a person played all four without seeing the answers and approved t
 
 ## Measuring play
 
-On 2026-12-28, two Chrome browsers shared one game on the production build, with local Postgres and [simulated OpenAI replies](../tests/simulate-openai.cjs). [Play it yourself](../README.md#measure-play). **This is a rehearsal.** Its times and charges are simulated, and no money was spent.
+On 2026-12-28, two Chrome browsers shared one game on the production build, with local Postgres and [simulated OpenAI replies](../tests/simulate-openai.cjs). [Play it yourself](running.md#measure-play). **This is a rehearsal.** Its times and charges are simulated, and no money was spent.
 
 ```text
 Rehearsal on 2026-12-28, judged by gpt-6.1-terra-v1. The counts can still change.
@@ -250,7 +250,7 @@ On 2026-12-28 it played the unlisted site on Vercel, with the real judge and our
 
 On 2026-12-31 we updated the site to `e486f81`, where [puzzles take turns](#rotating-puzzles) and each one has its own illustration. The check passed there on its first run and cost $0.005383. All five tries scored 5/10. The site’s logs from that run held nothing private.
 
-On 2027-01-01 we updated it to `6e79f97` and began counting [real players](../README.md#measure-play). The check refuses to play on their days, so we only opened the page on a phone and a laptop screen.
+On 2027-01-01 we updated it to `6e79f97` and began counting [real players](running.md#measure-play). The check refuses to play on their days, so we only opened the page on a phone and a laptop screen.
 
 Later that day we updated it to `9cc58cd`, which has the [fixes for phones and browsers](#phones-and-browsers). A script opened the site just before and just after, as an iPhone in WebKit, as two sizes of Android phone in Chrome and as a computer in Chrome and Firefox. It picked a demo rule twice and wrote a rule without submitting it. Before, the demo rule stayed open and a reload lost the written one. Afterwards the demo rule closed and the written one came back. The site’s logs from those visits held no errors and nothing private.
 
@@ -265,7 +265,7 @@ Later that day we updated it to `9cc58cd`, which has the [fixes for phones and b
 | Alex disagrees with a verdict | One report, and the score stays |
 | Every new rule claims to come from another network | [Vercel replaces the made-up address](https://vercel.com/docs/headers/request-headers). All eleven paid calls counted toward one network’s daily limit. |
 
-A [second rehearsal](../tests/pilot.test.ts) uses simulated replies and moves the server’s clock through one bad night. [Run both without paying](../README.md#host-it-on-vercel).
+A [second rehearsal](../tests/pilot.test.ts) uses simulated replies and moves the server’s clock through one bad night. [Run both without paying](running.md#host-it-on-vercel).
 
 | What went wrong | What the players saw | What the ledger counted |
 | --- | --- | --- |
@@ -312,4 +312,4 @@ The site isn’t the cause. We held connections open to it and to a `vercel.app`
 
 **The decision is go**, made on 2026-12-31. The link can go to testers, and sending it is a separate step.
 
-Until then we held it back, because nobody had seen the nightly cleanup run by itself. [`npm run status`](../README.md#host-it-on-vercel) showed that it had. The cleanup leaves [a row of numbers](#measuring-play) for every day it deletes, even one that somebody only opened. The last row was 2026-12-28, so no visit had started the cleanup.
+Until then we held it back, because nobody had seen the nightly cleanup run by itself. [`npm run status`](running.md#host-it-on-vercel) showed that it had. The cleanup leaves [a row of numbers](#measuring-play) for every day it deletes, even one that somebody only opened. The last row was 2026-12-28, so no visit had started the cleanup.
