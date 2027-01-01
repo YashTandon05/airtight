@@ -152,7 +152,7 @@ These tests rotate five public copies of the practice puzzle, each about another
 
 An agent wrote the four newest puzzles. Their cases were [sealed](../puzzles/seals.json) in `b319cd8`, before any rule or reading was written down. A second agent then read them without the targets, verdicts or scores. It agreed with all 40 targets and gave each winning rule 10/10, with no verdict marked unsure. It was unsure of some demo verdicts, so three vague demo rules were replaced. Only their author has read the new ones.
 
-On 2027-01-01 a person wrote rules for all four without seeing the answers, and an agent scored those rules by reading the cases. The person then agreed with all ten of the bakery’s targets, so it’s in rotation. The other three stay out until they’re approved too. **OpenAI hasn’t read a rule for any of the four yet.**
+On 2027-01-01 a person played all four without seeing the answers and approved them, so all five puzzles are in rotation. An agent scored their rules by reading the cases. The live judge then read every winning rule at least twice, and all nine readings scored 10. It also read the person’s best rule for each puzzle and gave one 10 and three 9. The agent had given two of those three a 10. In one, the judge banned an action over a fact the case leaves out, which [ADR 2](adr/0002-missing-facts.md) forbids. The 13 readings cost $0.028.
 
 ## Measuring play
 

@@ -4,12 +4,12 @@
 
 **Blocked by:** 15 Verify the unlisted pilot
 
-**Status:** ready-for-human
+**Status:** done
 
 ## Acceptance criteria
 
-- [ ] For each addition, check an original setting, goal, explicit banned forms, five allowed and five banned sealed targets, a verified 10/10 rule and corresponding pre-scored demo examples. Reject an incomplete puzzle from rotation.
-  - **A person’s review of the series, pool and train is left.** They approved the bakery on 2027-01-01. Everything else in this item is [checked](../../../docs/evidence.md#rotating-puzzles), and [the save command](../../../scripts/save-puzzles.test.ts) refuses an unfinished puzzle.
+- [x] For each addition, check an original setting, goal, explicit banned forms, five allowed and five banned sealed targets, a verified 10/10 rule and corresponding pre-scored demo examples. Reject an incomplete puzzle from rotation.
+  - A person played and approved all four on 2027-01-01, and the live judge gave [every winning rule 10/10](../../../docs/evidence.md#rotating-puzzles). [The save command](../../../scripts/save-puzzles.test.ts) refuses an unfinished puzzle.
 - [x] Run a fixed example and a winning example through each puzzle. Verify the right setting, cases, feedback and demo at each date. Keep the archive and automated puzzle generation outside this build.
   - The [page tests](../../../app/page.test.ts) give each puzzle two days and play both examples on each. The [production check](../../../tests/build.test.ts) serves every puzzle from the built site.
 - [x] With no fresh puzzle ready, bring back a reviewed one as a new daily game. A repeated puzzle with no remaining budget still shows its own demo. Old links and prior progress stay expired.
@@ -33,9 +33,9 @@
   3. Check that you agree with every goal, and work out how your own rule would have done.
   4. If you agree, add its name, such as `night-train`, to `reviewed.json`. If you don’t, leave it out. A changed case needs a new seal and another review.
   5. Close that PowerShell window before you start another game, because it keeps both settings.
-- **Online since 2026-12-31.** The [pilot check](../../../docs/evidence.md#checking-the-pilot) passed there with `e486f81`. The fridge was alone in rotation until the bakery joined it on 2027-01-01. After you add a name to `reviewed.json`, run `npm run save:puzzles`. The site doesn’t need another deployment, because it already has all five pictures.
-- **First plays, 2027-01-01.** A person wrote rules for all four puzzles without seeing the answers, and an agent scored them by reading the cases. They agreed with all ten of the bakery’s goals. The other three still need their answer. They couldn’t tell what the train’s goal meant, so its private file now says it more plainly. Its cases and seal are the same, and it keeps its ID because no day has used it.
-- **When this is done.** Once a person has reviewed all four, tick the first item and set the status to `done`. [Ticket 18](18-unseen-readings.md) needs readers who haven’t played them.
+- **Online since 2026-12-31.** The [pilot check](../../../docs/evidence.md#checking-the-pilot) passed there with `e486f81`. The fridge was alone in rotation until the other four joined it on 2027-01-01. After you add a name to `reviewed.json`, run `npm run save:puzzles`. The site doesn’t need another deployment, because it already has all five pictures.
+- **First plays, 2027-01-01.** A person wrote rules for all four puzzles without seeing the answers, and an agent scored them by reading the cases. They then approved all four. They couldn’t tell what the train’s goal meant, so its private file now says it more plainly. Its cases and seal are the same, and it keeps its ID because no day has used it.
+- **For [ticket 18](18-unseen-readings.md).** Its readers can’t be people who have played these puzzles.
 
 ## Standards
 
