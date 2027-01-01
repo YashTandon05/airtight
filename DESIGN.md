@@ -137,7 +137,7 @@ components:
 
 Airtight opens with one familiar scene. A yellow umbrella hangs in the rain outside a café. A speech bubble below the drawing gives the player a problem to solve.
 
-Each day can change the subject. Keep the full lettering, rounded ink strokes and paper background. When writing begins, give the space to the goal, every banned form and the player’s own words.
+Each day can change the subject. Keep the full lettering, rounded ink strokes and paper background. When writing begins, give the space to the setting, the goal, every banned form and the player’s own words.
 
 **Key characteristics**
 
@@ -165,7 +165,7 @@ At 56rem the story title grows to 2.125rem, the puzzle title to 2rem, and sectio
 
 Center the opening story in 34rem. Let the scene reach through the gutters until 42rem, then frame it. Keep How to play, Read the setting and Demo folded on entry.
 
-Below 56rem, stack the goal and wrapping list of forms above the editor and omit the scene during play. The page caps at 40rem. Stack sharing controls through 29rem and all action rows through 22rem, where gutters shrink to 1rem.
+Below 56rem, stack the setting, goal and wrapping list of forms above the editor and omit the scene during play. The page caps at 40rem. Stack sharing controls through 29rem and all action rows through 22rem, where gutters shrink to 1rem.
 
 At 56rem, expand the page to 72rem. Split play into 0.96fr for the puzzle and 1.04fr for writing or results, separated by 7%. Keep the puzzle 1.5rem from the top while scrolling when the viewport is at least 44rem tall.
 
@@ -180,7 +180,7 @@ Give the bubble a tail pointing into the scene. Repeat the 2px ink outline on th
 ## Components
 
 - **Masthead and scene.** Reuse the [lettering](app/masthead.tsx) with both red dots. [Select the scene](app/art/illustration.ts) by the puzzle’s public ID. Use the sealed envelope when no subject matches.
-- **Story.** Begin each new Pacific day with the picture and goal. Write a rule opens the editor. Resume a pending or scored game directly.
+- **Story.** Begin each new Pacific day with the picture and goal. Write a rule opens the editor and shows the setting above the goal. Resume a pending or scored game directly.
 - **Actions.** The pencil button is the largest action. Submit and share use the smaller yellow button. Pending or unavailable actions fade to pale yellow. Cancel has an ink outline. Reveal uses field. Give keyboard focus a 3px ring with a 3px gap.
 - **Editor.** Pair three circles with the remaining count. Keep both counters inside the field, the correction beneath it and the judging notice above Submit rule. Highlight the exact banned form in place.
 - **Feedback.** Open the latest try with its score, wording, misses and reasons. Empty a circle only when a try scores. Allow 180ms for the fill and 240ms for the score to settle. Skip both effects with reduced motion.
@@ -198,5 +198,5 @@ Give the bubble a tail pointing into the scene. Repeat the 2px ink outline on th
 ### Don't:
 
 - **Don't** illustrate sealed cases, player wording or a solution.
-- **Don't** tuck banned forms or counters inside a disclosure while the player writes.
+- **Don't** tuck the setting, banned forms or counters inside a disclosure while the player writes.
 - **Don't** spend a try in the demo or show an included rule to a friend before they finish.

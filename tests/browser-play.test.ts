@@ -27,7 +27,10 @@ test.each([360, 1280])("the daily story leads to all banned words and the editor
   expect(await editor(page).isVisible()).toBe(false);
   const banned = page.getByRole("region", { name: "Banned words" });
   expect(await banned.isVisible()).toBe(false);
+  const settingsShown = () => page.getByText(practice.setting, { exact: true }).filter({ visible: true }).count();
+  expect(await settingsShown()).toBe(0);
   await press(page, "Write a rule");
+  expect(await settingsShown()).toBe(1);
   expect(await banned.getByRole("listitem").allInnerTexts()).toEqual(practice.bannedForms);
   await see(page, "3 tries left");
   await editor(page).fill("Borrow one umbrella.");
@@ -35,7 +38,10 @@ test.each([360, 1280])("the daily story leads to all banned words and the editor
   await see(page, "Replace the highlighted words.");
   expect(await page.getByRole("button", { name: "Submit rule" }).isDisabled()).toBe(true);
   await press(page, "Back to story");
+  await page.getByText("Read the setting", { exact: true }).click();
+  expect(await settingsShown()).toBe(1);
   await press(page, "Write a rule");
+  expect(await settingsShown()).toBe(1);
   const help = page.getByText("How to play", { exact: true });
   await help.click();
   await see(page, "Your best score counts.");

@@ -27,6 +27,7 @@ export default async function Page() {
       >
         <h1>{title}</h1>
         <Image className="scene" {...illustration(puzzleId)} width={390} height={164} unoptimized loading="eager" />
+        <p className="setting">{setting}</p>
         <section className="goal" aria-label="Goal">
           <svg aria-hidden="true" width="34" height="24" viewBox="0 0 34 24">
             <path d="M2 23 5 3 31 23" stroke="currentColor" fill="var(--field)" strokeWidth="2" strokeLinejoin="round" />
