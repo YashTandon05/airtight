@@ -50,5 +50,6 @@ player's language from [the glossary](GLOSSARY.md).
 
 Use the [café umbrellas practice puzzle](puzzles/practice-umbrellas.json)
 for public examples and screenshots. Keep the office fridge source,
-player wording and the unlisted pilot address private. See the
+player wording and the pilot's Vercel address private. Link to the game at
+[airtight.fyi](https://airtight.fyi). See the
 [first-build specification](docs/first-build.md) for the disclosure rules.

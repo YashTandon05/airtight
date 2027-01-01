@@ -81,7 +81,7 @@ See the [first build plan](first-build.md) for the request flow, spending contro
 
 | Decision | Agreed direction |
 | --- | --- |
-| Q33. When do we distribute the link? | Share the unlisted link after 100 human checks. Anyone with it can play. Complete all 500 checks and meet Q39 before promoting it widely. |
+| Q33. When do we distribute the link? | Share the unlisted link after 100 human checks. Anyone with it can play. Complete all 500 checks and meet Q39 before promoting it widely. On 2027-01-01 the README and yashtandon.dev began linking to [airtight.fyi](https://airtight.fyi), before those checks were complete. |
 | Q34. What should the game look like? | Use illustrations that change with the puzzle. Airtight must remain recognizable across different settings. Save the detailed identity work for a later Impeccable session. |
 | Q35. What do we play first? | The office fridge. Protect individual lunches while allowing people to share food. |
 | Q36. What counts as a word? | Split at hyphens, slashes and boundaries between letters and digits. Count “atleast” as two words. Check explicit banned forms and enforce both 15 words and 120 characters. |
