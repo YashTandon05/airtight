@@ -31,14 +31,15 @@ The game is simple. Trusting the judge is the hard part. Two friends who write t
 ## How a try works
 
 ```mermaid
+%%{init: {"flowchart": {"wrappingWidth": 420, "rankSpacing": 32}}}%%
 flowchart TD
-    rule["Player writes a rule"] --> checks["Check the length, the banned words<br/>and attempts to steer the judge"]
-    checks --> seen{"Has anyone tried<br/>these words today?"}
-    seen -- "No" --> reserve["Reserve the most<br/>this call could cost"]
+    rule["Player writes a rule"] --> checks["Check its length, the banned words and attempts to steer the judge"]
+    checks --> seen{{"Has anyone tried these words today?"}}
+    seen -- "No" --> reserve["Reserve the most this call could cost"]
     reserve --> judge(["GPT-6.1 Terra reads the rule against ten cases.<br/>It never sees the goal or the answers."])
-    judge --> valid{"Ten valid verdicts?"}
-    valid -- "No, and no try is used" --> rule
-    valid -- "Yes, so save them for everyone" --> score["Compare the verdicts<br/>with the answers"]
+    judge --> valid{{"Are there ten valid verdicts?"}}
+    valid -- "Yes, so save them" --> score["Compare the verdicts with the answers"]
+    valid -- "No" --> again["No score, and no try is used"]
     seen -- "Yes, for free" --> score
     score --> result["Show the score and up to two mistakes"]
 ```
