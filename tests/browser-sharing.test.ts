@@ -1,7 +1,7 @@
 import { devices, type Route } from "playwright-core";
 import { expect, test } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
-import { choice, disagree, editor, link, open, press, report, reported, see, submit } from "../scripts/player.ts";
+import { choice, disagree, editor, link, messageToShare, open, press, report, reported, see, submit } from "../scripts/player.ts";
 import { measurements } from "../src/server/measurements.ts";
 import { ben, chrome, eight, mia, nine, onScreen, requests, seven, site, visit, visitOnSmallPhone } from "./chrome.ts";
 
@@ -23,14 +23,14 @@ test("sharing starts with scores alone and offers only the two best tries", asyn
   ]);
   expect(await choice(alex).inputValue()).toBe("scores");
   await press(alex, "Create link");
-  const scores = new URL(await link(alex).inputValue());
+  const scores = new URL(await link(alex));
   expect(scores.origin).toBe(site.origin);
   expect(scores.pathname + scores.search + scores.hash).toMatch(/^\/#result=[a-f0-9-]{36}$/);
   for (const number of [1, 3]) {
     await choice(alex).selectOption({ label: `Include rule from try ${number}` });
-    expect(await link(alex).count()).toBe(0);
+    expect(await messageToShare(alex).count()).toBe(0);
     await press(alex, "Create link");
-    expect(await link(alex).inputValue()).not.toBe(scores.href);
+    expect(await link(alex)).not.toBe(scores.href);
   }
 });
 
@@ -60,19 +60,33 @@ test("a link counts as copied once someone copies it, with the button or by hand
   // The page says which kind of link it was. The link itself stays out of the measurement.
   const [scores, withRule] = ["scores", 1].map((copied) => ({ gameId: expect.any(String), copied }));
   await press(alex, "Create link");
-  await press(alex, "Copy link");
-  await see(alex, "Link copied.");
+  await press(alex, "Copy message");
+  await see(alex, "Message copied.");
   await expect.poll(() => recorded).toEqual([scores]);
 
   await alex.evaluate(() => void (navigator.clipboard.writeText = () => Promise.reject(new Error("Blocked"))));
   await choice(alex).selectOption({ label: "Include rule from try 1" });
   await press(alex, "Create link");
-  await press(alex, "Copy link");
-  await see(alex, "Select and copy the link above.");
+  await press(alex, "Copy message");
+  await see(alex, "Select and copy the message below.");
   await alex.waitForLoadState("networkidle");
   expect(recorded).toEqual([scores]); // Nothing is on the clipboard yet.
   await alex.keyboard.press("ControlOrMeta+C");
   await expect.poll(() => recorded).toEqual([scores, withRule]);
+});
+
+test("a copied message names the day as the page does, and a small phone shows that it was copied", async () => {
+  const page = await visitOnSmallPhone();
+  await page.context().grantPermissions(["clipboard-read", "clipboard-write"], { origin: site.origin });
+  await submit(page, practice.winning.rule);
+  await press(page, "Create link");
+  await press(page, "Copy message");
+  await see(page, "Message copied.");
+  expect(await onScreen(page.getByText("Message copied."))).toBe(true);
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  expect(copied.split(/\r?\n/)).toEqual([ // Windows adds the \r.
+    await page.locator(".dateline").innerText(), "Best score 10/10", "", "🟩🟩🟩🟩🟩🟩🟩🟩🟩🟩 10", "", await link(page),
+  ]);
 });
 
 test("play and sharing carry on when nothing can be measured", async () => {
@@ -88,8 +102,8 @@ test("play and sharing carry on when nothing can be measured", async () => {
   await see(page, "Best score 10/10");
   await press(page, "Create link");
   const lost = page.waitForEvent("requestfailed", { timeout: 10_000 });
-  await press(page, "Copy link");
-  await see(page, "Link copied.");
+  await press(page, "Copy message");
+  await see(page, "Message copied.");
   expect((await lost).url()).toContain("/api/measurements");
   expect(errors).toEqual([]);
 });
@@ -97,10 +111,10 @@ test("play and sharing carry on when nothing can be measured", async () => {
 test("a second browser sees all scores and both best tries, but only an included rule after finishing", async () => {
   const alex = await finishWithTie();
   await press(alex, "Create link");
-  const scores = await link(alex).inputValue();
+  const scores = await link(alex);
   await choice(alex).selectOption({ label: "Include rule from try 3" });
   await press(alex, "Create link");
-  const included = await link(alex).inputValue();
+  const included = await link(alex);
 
   const bea = await visit(undefined, scores);
   const friend = bea.getByRole("region", { name: "Friend’s result" });
@@ -129,7 +143,7 @@ test("a second browser sees all scores and both best tries, but only an included
 test("a link still opens with a full stop after it, and one that got cut off says so", async () => {
   const alex = await finishWithTie();
   await press(alex, "Create link");
-  const url = await link(alex).inputValue();
+  const url = await link(alex);
   const bea = await visit(undefined, `${url}.`);
   await see(bea, "Your friend shared scores only.");
   await bea.goto(url.slice(0, -1));
@@ -143,14 +157,14 @@ test("a choice that the Back button restores is the one the link includes", asyn
   await alex.goBack({ waitUntil: "networkidle" });
   expect(await choice(alex).inputValue()).toBe("3");
   await press(alex, "Create link");
-  const bea = await visit(undefined, await link(alex).inputValue());
+  const bea = await visit(undefined, await link(alex));
   await see(bea, "Finish today’s puzzle to see your friend’s rule.");
 });
 
 test("a friend's result stays on the page while it's checked again, and when that fails", async () => {
   const alex = await finishWithTie();
   await press(alex, "Create link");
-  const bea = await visit(undefined, await link(alex).inputValue());
+  const bea = await visit(undefined, await link(alex));
   const shown = bea.getByRole("region", { name: "Friend’s result" });
   await shown.waitFor();
   const checked = Promise.withResolvers<void>();
@@ -175,7 +189,7 @@ test("a keyboard player continues from the report they sent and the link they ma
   const focused = () => page.evaluate(() => document.activeElement?.textContent);
   await page.getByRole("button", { name: "Create link" }).focus();
   await page.keyboard.press("Enter");
-  await expect.poll(focused).toBe("Copy link");
+  await expect.poll(focused).toBe("Copy message");
   const match = page.locator(".cases li", { hasText: ben });
   await disagree(match).focus();
   await page.keyboard.press("Enter");
@@ -191,7 +205,7 @@ test("a shared rule stays out of previews and the whole result disappears at res
   await submit(alex, practice.winning.rule);
   await choice(alex).selectOption({ label: "Include rule from try 1" });
   await press(alex, "Create link");
-  const url = await link(alex).inputValue();
+  const url = await link(alex);
   expect(url).toMatch(/^http:\/\/127\.0\.0\.1:\d+\/#result=[a-f0-9-]{36}$/);
   const preview = await fetch(url, { headers: { "user-agent": "Twitterbot/1.0" } });
   expect(preview.status).toBe(200);
@@ -225,7 +239,7 @@ test("restoring a suspended result checks the friend's finish again", async () =
   const alex = await finishWithTie();
   await choice(alex).selectOption({ label: "Include rule from try 1" });
   await press(alex, "Create link");
-  const bea = await visit(undefined, await link(alex).inputValue());
+  const bea = await visit(undefined, await link(alex));
   await see(bea, "Finish today’s puzzle to see your friend’s rule.");
   const other = await visit(bea.context());
   await submit(other, practice.winning.rule);

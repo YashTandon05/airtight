@@ -14,6 +14,7 @@ import { FriendResult, Share, useFriendResult } from "./share.tsx";
 
 type Props = {
   gameId: string;
+  dateline: string;
   resetInMs: number;
   bannedForms: string[];
   examples: { id: string; rule: string }[];
@@ -61,7 +62,7 @@ export function Play({ children, ...props }: Props & { children: ReactNode }) {
   );
 }
 
-function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget, live, reading, story, onBack, onDraft }: Props & {
+function Game({ gameId, dateline, resetInMs, bannedForms, examples, progress, outOfBudget, live, reading, story, onBack, onDraft }: Props & {
   story: boolean;
   onBack(): void;
   onDraft(): void;
@@ -250,7 +251,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
       <section className="play" aria-labelledby="play" ref={result} tabIndex={-1}>
         {friend}
         <Result tries={tries} finish={finish}>
-          {!linksExpired && <Share gameId={gameId} history={history} />}
+          {!linksExpired && <Share gameId={gameId} dateline={dateline} history={history} />}
           <div className="reveal" aria-live="polite">
             {example ? (
               <>

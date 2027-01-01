@@ -17,7 +17,7 @@ Mode is Operate. First-time and returning players have equal priority. Start eac
 
 **STORY** Read the goal, avoid the listed forms, write and see where the rule breaks. A score opens its feedback. Revise, finish and choose what to share.
 
-**FIRST VIEWPORT** Show the complete wordmark, scene, goal in a speech bubble and Write a rule. Keep details and demo folded. The next view puts every banned form beside the editor on wide screens and above it on phones. Resume a game in progress directly.
+**FIRST VIEWPORT** Show the complete wordmark, the number and date, scene, goal in a speech bubble and Write a rule. Keep details and demo folded. The next view puts every banned form beside the editor on wide screens and above it on phones. Resume a game in progress directly.
 
 **FORM** Sunday comic, fifth of seven, seed:af0bc2052dc45f11. Story first, seventh of seven, seed:0574595f6d9eb52c. Dot and Cross, seed: none (pinned), "the dot and cross is better". Code first. The try indicators change when a reading scores. Respect reduced motion.
 

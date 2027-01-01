@@ -3,6 +3,7 @@ import { type Page } from "playwright-core";
 import { expect, test, vi } from "vitest";
 import practice from "../puzzles/practice-umbrellas.json" with { type: "json" };
 import { editor, link, press, reported, see, submit } from "../scripts/player.ts";
+import { dateline } from "../src/game/dateline.ts";
 import { pacificDay } from "../src/server/daily.ts";
 import { feedbackTimes, measurements } from "../src/server/measurements.ts";
 import { transaction } from "../src/server/postgres.ts";
@@ -61,6 +62,13 @@ test.each([360, 1280])("the daily story leads to all banned words and the editor
   await see(page, "1 try left");
   await see(page, "9/10");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(width);
+});
+
+test("the smallest phone opens with the number, the date and Write a rule on the screen", async () => {
+  const page = await chrome.newPage({ viewport: { width: 320, height: 568 } });
+  await page.goto(site.origin, { waitUntil: "networkidle" });
+  expect(await onScreen(page.getByText(dateline(pacificDay()), { exact: true }))).toBe(true);
+  expect(await onScreen(page.getByRole("button", { name: "Write a rule" }))).toBe(true);
 });
 
 test.runIf(process.env.TEST_DATABASE_URL)("a returning player starts the next Pacific day with the story again", async () => {
@@ -174,9 +182,9 @@ test.runIf(process.env.TEST_DATABASE_URL)("the measurements follow a player from
   await submit(alex, practice.winning.rule);
   await see(alex, "Best score 10/10");
   await press(alex, "Create link");
-  await press(alex, "Copy link");
-  await see(alex, "Link copied.");
-  const copied = await alex.evaluate(() => navigator.clipboard.readText());
+  await press(alex, "Copy message");
+  await see(alex, "Message copied.");
+  const copied = (await alex.evaluate(() => navigator.clipboard.readText())).split(/\s/).at(-1)!;
 
   const bea = await visit(undefined, copied);
   await see(bea, "Your friend shared scores only.");

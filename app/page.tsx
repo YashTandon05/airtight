@@ -1,5 +1,6 @@
 import { cookies } from "next/headers";
 import Image from "next/image";
+import { dateline } from "../src/game/dateline.ts";
 import { openGame } from "../src/server/game.ts";
 import { readGuest } from "../src/server/guest.ts";
 import { illustration } from "./art/illustration.ts";
@@ -10,7 +11,7 @@ import { Play } from "./play.tsx";
 
 export default async function Page() {
   const guest = readGuest(await cookies());
-  const { puzzleId, title, setting, goal, bannedForms, examples, gameId, resetInMs, progress, outOfBudget, live, reading } = await openGame(guest);
+  const { day, puzzleId, title, setting, goal, bannedForms, examples, gameId, resetInMs, progress, outOfBudget, live, reading } = await openGame(guest);
 
   return (
     <main>
@@ -19,6 +20,7 @@ export default async function Page() {
       <Play
         key={gameId}
         gameId={gameId}
+        dateline={dateline(day)}
         resetInMs={resetInMs}
         bannedForms={bannedForms}
         examples={examples}
@@ -27,6 +29,7 @@ export default async function Page() {
         live={live}
         reading={reading}
       >
+        <p className="dateline">{dateline(day)}</p>
         <h1>{title}</h1>
         <Image className="scene" {...illustration(puzzleId)} width={390} height={164} unoptimized loading="eager" />
         <p className="setting">{setting}</p>

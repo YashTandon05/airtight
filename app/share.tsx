@@ -1,44 +1,46 @@
 import { useEffect, useRef, useState } from "react";
 import { bestScore, type ScoredTry } from "../src/game/progress.ts";
+import { shareMessage } from "../src/game/share-message.ts";
 import type { ShareChoice } from "../src/game/share.ts";
 import type { SharedResult } from "../src/server/game.ts";
 import { linkCopied } from "./measure.ts";
 import { sendPlayRequest } from "./send-play-request.ts";
 
-export function Share({ gameId, history }: { gameId: string; history: ScoredTry[] }) {
+export function Share({ gameId, dateline, history }: { gameId: string; dateline: string; history: ScoredTry[] }) {
   const best = bestScore(history);
   const [choice, setChoice] = useState<ShareChoice>("scores");
   const [link, setLink] = useState("");
   const [pending, setPending] = useState(false);
-  const [message, setMessage] = useState("");
-  const field = useRef<HTMLInputElement>(null);
+  const [status, setStatus] = useState("");
+  const field = useRef<HTMLTextAreaElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const menu = useRef<HTMLSelectElement>(null);
+  const message = link && shareMessage(dateline, history.map(({ score }) => score), link);
 
   // The Back button can restore an earlier choice without telling React. The link has to match what the menu says.
   useEffect(() => choose(menu.current!.value), []);
 
   useEffect(() => {
-    // The button lost focus while it was disabled. It copies the link now.
+    // The button lost focus while it was disabled. It copies the message now.
     if (link && document.activeElement === document.body) button.current?.focus();
   }, [link]);
 
   function choose(value: string) {
     setChoice(value === "scores" ? value : Number(value));
     setLink("");
-    setMessage("");
+    setStatus("");
   }
 
   async function create() {
     setPending(true);
-    setMessage("");
+    setStatus("");
     try {
       const { response, data } = await sendPlayRequest({ gameId, share: choice });
-      if (!response.ok) return setMessage(data.error);
+      if (!response.ok) return setStatus(data.error);
       // A fragment stays out of page requests, referrers and link previews.
       setLink(`${location.origin}/#result=${data.resultId}`);
     } catch {
-      setMessage("Couldn’t create a link. Try again.");
+      setStatus("Couldn’t create a link. Try again.");
     } finally {
       setPending(false);
     }
@@ -46,12 +48,12 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
 
   async function copy() {
     try {
-      await navigator.clipboard.writeText(link);
+      await navigator.clipboard.writeText(message);
       linkCopied(gameId, choice);
-      setMessage("Link copied.");
+      setStatus("Message copied.");
     } catch {
       field.current?.select();
-      setMessage("Select and copy the link above.");
+      setStatus("Select and copy the message below.");
     }
   }
 
@@ -70,22 +72,24 @@ export function Share({ gameId, history }: { gameId: string; history: ScoredTry[
           ))}
         </select>
         {link ? (
-          <button type="button" ref={button} onClick={copy}>Copy link</button>
+          <button type="button" ref={button} onClick={copy}>Copy message</button>
         ) : (
           <button type="button" onClick={create} disabled={pending}>{pending ? "Creating…" : "Create link"}</button>
         )}
       </div>
-      {link && (
-        <input
+      <p role="status" className={link ? "" : "warning"}>{status}</p>
+      {message && (
+        <textarea
           ref={field}
-          aria-label="Result link"
+          aria-label="Message to share"
           readOnly
-          value={link}
+          rows={message.split("\n").length}
+          wrap="off"
+          value={message}
           onFocus={(event) => event.target.select()}
           onCopy={() => linkCopied(gameId, choice)}
         />
       )}
-      <p role="status" className={link ? "" : "warning"}>{message}</p>
     </section>
   );
 }

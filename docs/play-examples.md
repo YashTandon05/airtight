@@ -100,6 +100,21 @@ The judge mistakenly permits Sam to take Jo's labeled lunch. The player shares a
 
 Alex scores 7, 9 and 9 and sends a result to Bea. The result shows all three scores in order, with 9 highlighted as the best. Alex can choose either 9-point rule to include, or share just the scores. The 7-point rule cannot be selected.
 
+On January 1, 2027, the message Alex copies reads:
+
+```text
+Airtight #1 · January 1, 2027
+Best score 9/10
+
+🟩🟩🟩🟩🟩🟩🟩⬜⬜⬜ 7
+🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 9
+🟩🟩🟩🟩🟩🟩🟩🟩🟩⬜ 9
+
+https://example.com/#result=…
+```
+
+Green squares count the matches. They don't show which cases matched. The message reads the same whether or not Alex includes a rule.
+
 While the link is active, Bea must finish that day's game in the browser opening the link.
 
 | Alex included the rule | Bea has finished | Bea sees the score | Bea can see the rule |
@@ -114,8 +129,8 @@ A link preview must also respect the reveal condition. If Alex shares only a sco
 ## Daily reset and review
 
 - **Late score.** At 11:59:59 p.m. Pacific the server accepts Alex's submission. The score arrives at 12:00:02 a.m. Alex sees that score once, with no new sharing link. The new game still has three tries. Reopening yesterday's game or replaying the response cannot reveal it again.
-- **Late link.** Alex shares at 11:59 p.m. Pacific. Bea finishes before midnight and opens the link after midnight. Neither Alex's scores nor the rule are available through that link.
-- **Returning puzzle.** The same puzzle appears again next week. The original link stays expired. Having finished an earlier appearance cannot unlock a new shared rule.
+- **Late link.** Alex shares at 11:59 p.m. Pacific. Bea finishes before midnight and opens the link after midnight. Neither Alex's scores nor the rule are available through that link. The scores in the message itself stay in the chat.
+- **Returning puzzle.** The same puzzle appears again next week, with a new number. The original link stays expired. Having finished an earlier appearance cannot unlock a new shared rule.
 - **Separate permissions.** Alex shares one 9-point rule and reports a different try through “I disagree.” Only the reported example may enter the review collection. If Alex merely opens the report form and cancels, no example is kept for review.
 - **Public errors.** An actual player report reveals a bug. Reproduce the failure with an original example before describing it publicly. The player's wording and the private puzzle cases stay out of the write-up.
 - **Statistics.** After reset, a performance record can say how long judging took and how much it cost. It cannot retain the wording through a quoted phrase or a copied explanation.

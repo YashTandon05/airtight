@@ -120,7 +120,7 @@ export async function playPilot(chrome: Browser, origin: string, done: (step: st
     deepEqual(await choice(bea).getByRole("option").allTextContents(), ["Scores only", "Include rule from try 1", "Include rule from try 2"]);
     await choice(bea).selectOption({ label: "Include rule from try 2" });
     await press(bea, "Create link");
-    const shared = await link(bea).inputValue();
+    const shared = await link(bea);
     const [result, otherTab] = await Promise.all([
       alex.context().waitForEvent("response", (response) => !!response.request().postData()?.includes("viewResult")),
       open(alex.context(), shared),
