@@ -1,10 +1,12 @@
 # Airtight
 
-[![Check](https://github.com/YashTandon05/airtight/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/YashTandon05/airtight/actions/workflows/check.yml)
-
 **Write one rule. See where it breaks.**
 
-The office fridge is full of other people's lunches. You write *Only eat what you brought.* It protects your sandwich. It also means nobody can touch the birthday cake you brought for the team. How would you fix it in 15 words?
+### [Play today's puzzle at airtight.fyi](https://airtight.fyi)
+
+[![Check](https://github.com/YashTandon05/airtight/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/YashTandon05/airtight/actions/workflows/check.yml)
+
+A café keeps six spare umbrellas by the door for anyone caught in the rain. You write *Take only one umbrella. Never give or sell it to anyone.* It sounds fair, until Mia takes one home and keeps it for good. How would you fix it in 15 words?
 
 Airtight is a daily puzzle game about finding gaps like that one. You write a rule in 15 words or fewer, without using the day's banned words, and an AI judge applies it to ten hidden cases. You see your score, one case that slipped through and one you blocked by mistake. You get three tries, and then you can challenge a friend.
 
@@ -13,14 +15,14 @@ Airtight is a daily puzzle game about finding gaps like that one. You write a ru
   <a href="docs/images/umbrellas-revision.png"><img width="49%" align="top" src="docs/images/umbrellas-revision.png" alt="Try 2 scores 9/10. The deadline closes Mia's loophole, but Ana still needs two umbrellas."></a>
 </p>
 
-*The first rule scores 7/10, because Mia can keep a café umbrella for good. Changing its second sentence to "Bring it back by the next evening" makes it 9/10.*
+*That rule scores 7/10. Changing its second sentence to "Bring it back by the next evening" stops Mia and makes it 9/10.*
 
 The game is simple. Trusting the judge is the hard part. Two friends who write the same rule have to get the same score, and a person reading the rule should agree with it. A public game also has to stay cheap and hold up when people try to trick the model. Most of the engineering here is about that.
 
 ## At a glance
 
 <table>
-  <tr><th align="left">Accuracy</th><td>The judge matched two human readers on all 300 development verdicts. <a href="#whats-still-open">An unseen test</a> comes next.</td></tr>
+  <tr><th align="left">Accuracy</th><td>The judge matched two human readers on all 300 development verdicts. <a href="docs/model-comparison.md">How I measured it</a></td></tr>
   <tr><th align="left">Cost</th><td>About $0.002 to judge a new rule, and nothing when someone has already tried those words that day</td></tr>
   <tr><th align="left">Speed</th><td>3.5 to 5.2 seconds for most new rules on the live site, and about 0.3 seconds for repeated ones</td></tr>
   <tr><th align="left">Spending</th><td>Capped in code at $20 for the whole project. By launch day, January 1, 2027, it had used $0.28.</td></tr>
@@ -133,26 +135,9 @@ On launch day, four testing agents played on imitation phones, in four browsers 
 
 [Decisions](docs/decisions.md) · [Agent instructions](AGENTS.md) · [Tickets and reviews](.scratch/first-build/issues) · [Bugs the testers found](docs/evidence.md#phones-and-browsers)
 
-## What's still open
-
-- **The judge's unseen test.** All 300 verdicts above come from ten rules on one puzzle that I used during development. The next test has 40 new rules and 400 human verdicts. I set the pass mark at 388 before collecting any of them, and the game stays unlisted until the judge reaches it. [The plan](docs/judge-checks.md#wider-beta)
-- **A known mistake.** While reading a rule for a newer puzzle, the judge banned an action over a fact the case never mentioned. [Its instructions forbid that](docs/adr/0002-missing-facts.md), and it isn't fixed yet.
-- **Real players.** They've had the link since January 1, 2027. There isn't enough play to report yet.
-
 ## Try it
 
-You need Node 22.18 or newer. You don't need an account or an API key.
-
-```sh
-git clone https://github.com/YashTandon05/airtight.git
-cd airtight
-npm install
-npm run dev
-```
-
-Open http://localhost:3000 for a practice puzzle about café umbrellas. It scores a set of example rules from saved readings, so nothing is sent to OpenAI. To see how the judge is measured, run `npm run check:judge`. That's free too.
-
-The live game's address is unlisted for now. If you'd like to play, [ask me for the link](https://yashtandon.dev).
+Play today's puzzle at **[airtight.fyi](https://airtight.fyi)**. It's free, you don't need an account, and there's a different one tomorrow.
 
 ## Find your way around
 
