@@ -14,6 +14,10 @@ _Avoid_: Level, prompt
 The single puzzle available to everyone between two consecutive midnights in Pacific time. A returning puzzle counts as a new day's game.
 _Avoid_: Daily level, daily pack
 
+**Daily number**:
+The number of a day's game, such as #1 for January 1, 2027, when real players first had the link. Every Pacific day adds one, and a returning puzzle gets a new number.
+_Avoid_: Puzzle ID, issue
+
 **Rotation**:
 The reviewed puzzles that take turns as the daily puzzle. A fresh puzzle goes first. With none left, the one that has rested longest comes back.
 _Avoid_: Archive, queue
@@ -133,6 +137,10 @@ _Avoid_: Proof, guarantee
 **Shared result**:
 A player's scores in order with the best score highlighted. The sender can include one rule that earned the best score for friends to see after they finish that day's puzzle.
 _Avoid_: Public submission
+
+**Share message**:
+The text a player copies for friends. It has the daily number, the Pacific date, every score in order and the link to the shared result, but never a rule.
+_Avoid_: Invitation, shared result
 
 **Resulting game**:
 A guest's game that starts from a friend's link. The guest opens a shared result before their first submission of the day and then scores.

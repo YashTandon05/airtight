@@ -20,7 +20,9 @@ export const press = (page: Page, name: string) => page.getByRole("button", { na
 export const see = (page: Page, text: string, options?: { timeout: number }) =>
   page.getByText(text, { exact: true }).waitFor(options);
 export const choice = (page: Page) => page.getByRole("combobox", { name: "What to share" });
-export const link = (page: Page) => page.getByRole("textbox", { name: "Result link" });
+export const messageToShare = (page: Page) => page.getByRole("textbox", { name: "Message to share" });
+/** The link that ends the message. */
+export const link = async (page: Page) => (await messageToShare(page).inputValue()).split("\n").at(-1)!;
 
 export async function submit(page: Page, rule: string) {
   await startWriting(page); // A reload before the first score can show the story again.

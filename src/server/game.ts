@@ -88,7 +88,8 @@ export async function openGame(guest?: string) {
     const resetInMs = game.resetAt - Date.now();
     if (resetInMs > 0) {
       return {
-        gameId: game.id, puzzleId: game.pack.id, resetInMs, ...demoView(game.pack), progress, outOfBudget, reading, live: usesOpenAI(game),
+        gameId: game.id, day: game.day, puzzleId: game.pack.id, resetInMs, ...demoView(game.pack), progress, outOfBudget, reading,
+        live: usesOpenAI(game),
       };
     }
   }

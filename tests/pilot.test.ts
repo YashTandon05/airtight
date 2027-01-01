@@ -100,7 +100,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("OpenAI fails, the last affordable rea
   await press(bea, "Finish now");
   await choice(bea).selectOption({ label: "Include rule from try 1" });
   await press(bea, "Create link");
-  const shared = await link(bea).inputValue();
+  const shared = await link(bea);
   const friend = await open(alex.context(), shared);
   await friend.clock.install();
   await friend.reload({ waitUntil: "networkidle" });

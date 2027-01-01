@@ -19,7 +19,7 @@ In [live play](#live-judging), OpenAI reads new wording. Leave out personal deta
 
 If a reply gets lost, choose **Retry submission** that day to recover it without spending another try. After a score, your rule stays in the box. **Submit rule** waits until you change it, because the same words would get the same score. Refreshing during a reading checks for the score without submitting again. A different browser starts fresh.
 
-Puzzles take turns, one a day. Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when a puzzle comes back. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
+Puzzles take turns, one a day. Each day’s game has a number and a date, starting with #1 on January 1, 2027. Everyone gets three fresh tries at midnight Pacific time. Yesterday’s links expire then, even when a puzzle comes back. If a score arrives late, you’ll see just that score once. Choose **Play today’s puzzle** to start the new game.
 
 Finish with a perfect score, use all three tries or confirm giving up after a score. You’ll see how your best rule did on every case. A separate button reveals a verified 10/10 rule. Share your scores with a friend and optionally include a best rule for them to read after they finish. If a rule was misread, choose **I disagree** to have a person check it. Your score stays the same.
 
@@ -57,8 +57,8 @@ Choose **Reveal a verified 10/10 rule** to see one way to match all ten targets.
 ## Compare with a friend
 
 1. In a fresh profile, submit the second practice example, then the third example twice. Both 9/10 tries are marked **Best**.
-2. Under **Compare with a friend**, choose **Create link** to share just the scores. Copy it. Then choose **Include rule from try 3** and create a second link. Each link keeps its own choice.
-3. Open either link in a private window. You’ll see 7, 9 and 9 in order. In that window, submit a rule and confirm **Give up**. Only the second link shows the rule. Both links expire at midnight Pacific time.
+2. Under **Compare with a friend**, choose **Create link** to share just the scores. **Copy message** takes everything in the box: the number and date, a row of squares for each score and the link. Then choose **Include rule from try 3** and create a second link. Each link keeps its own choice.
+3. Open the link at the end of either message in a private window. You’ll see 7, 9 and 9 in order. In that window, submit a rule and confirm **Give up**. Only the second link shows the rule. Both links expire at midnight Pacific time.
 
 The practice puzzle has one 9/10 example. The [sharing tests](app/api/tries/sharing.test.ts) use a simulated judge to give two different rules 9/10 and check which one the friend sees.
 

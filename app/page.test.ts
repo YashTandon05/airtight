@@ -159,6 +159,19 @@ test.each(rotations.filter(({ puzzles }) => puzzles.length))("every $kind has a 
   }
 });
 
+test("the number and date change at midnight Pacific, even when the same puzzle comes back", async () => {
+  await rotate(standIns[0]);
+  const openAt = async (time: string) => {
+    vi.setSystemTime(new Date(time));
+    return openPage(randomUUID());
+  };
+  const first = await openAt("2027-01-02T07:59:59Z");
+  expect(first.text).toContain("Airtight #1 · January 1, 2027");
+  const second = await openAt("2027-01-02T08:00:00Z");
+  expect(second.text).toContain("Airtight #2 · January 2, 2027");
+  expect([first, second].map((page) => shown(standIns, page).title)).toEqual(["a", "a"]);
+});
+
 test("when a puzzle returns after the money ran out, its own demo still works and nothing is paid for", async () => {
   const [baskets, helmets] = standIns;
   await rotate(baskets, helmets);
