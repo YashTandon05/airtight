@@ -1,7 +1,19 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" stroke="#112947" stroke-width="3" stroke-linejoin="round">
-  <g transform="rotate(8 24 24)">
-    <rect x="3" y="9" width="42" height="30" rx="4" fill="#ffda48"/>
-    <path d="m5 37 16-14m22 14L27 23M5 11l19 15 19-15" fill="none"/>
-    <circle cx="24" cy="25" r="5.5" fill="#ff6046"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="-6 -9 124 124" fill="#112947">
+  <title>Airtight</title>
+  <style>
+    .rim { display: none; }
+    @media (prefers-color-scheme: dark) {
+      svg { fill: #f1f7ff; }
+      .rim { display: inline; }
+    }
+  </style>
+  <path fill-rule="evenodd" d="M1 95C1 88 8 91 13 79L40 11C43 4 48 1 56 1C64 1 68 5 71 12L98 80C102 90 109 88 109 95Q109 102 98 102H65C58 102 55 99 55 95C55 88 70 91 66 81L63 72H35L32 81C28 92 43 87 43 95Q43 102 32 102H11C5 102 1 100 1 95ZM34 70H63L50 28Q49 26 48 29Z" />
+  <g transform="translate(1 45) scale(1.5 1.55) rotate(-6 35 10)" fill="#fffefa" stroke="#112947" stroke-width="4.7" stroke-linejoin="round">
+    <path class="rim" fill="none" stroke="#f1f7ff" stroke-width="9" d="M2 5Q2 1 7 1H53L71 10L53 19H7Q2 19 2 15Z" />
+    <path fill="#ffda48" d="M2 5Q2 1 7 1H53L70 10L53 19H7Q2 19 2 15Z" />
+    <path fill="#f55238" d="M2 6Q2 1 7 1H16V19H7Q2 19 2 14Z" />
+    <path d="M52 1L71 10L52 19Q46 10 52 1Z" />
+    <path fill="#112947" d="M63 6L70 10L63 14Z" />
+    <path stroke-width="4" d="M13 1H21V19H13Z" />
   </g>
 </svg>

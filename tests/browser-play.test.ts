@@ -26,6 +26,8 @@ test.each([360, 1280])("the daily story leads to all banned words and the editor
   const page = await chrome.newPage({ viewport: { width, height: 800 } });
   await page.goto(site.origin, { waitUntil: "networkidle" });
   await see(page, practice.goal);
+  const wordmark = page.getByRole("img", { name: "Airtight", exact: true });
+  expect(await onScreen(wordmark)).toBe(true);
   expect(await editor(page).isVisible()).toBe(false);
   const banned = page.getByRole("region", { name: "Banned words" });
   expect(await banned.isVisible()).toBe(false);
@@ -47,6 +49,7 @@ test.each([360, 1280])("the daily story leads to all banned words and the editor
   const help = page.getByText("How to play", { exact: true });
   await help.click();
   await see(page, "Your best score counts.");
+  expect(await onScreen(wordmark)).toBe(true);
   await help.click();
   expect(await editor(page).inputValue()).toBe("Borrow one umbrella.");
   await submit(page, seven);
