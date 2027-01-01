@@ -48,18 +48,17 @@ const checkPilot = (origin: string, ...args: string[]) => new Promise<{ code: un
   execFile(process.execPath, ["scripts/check-pilot.ts", ...args], { env }, (error, stdout, stderr) => resolve({ code: error?.code ?? 0, stdout, stderr }));
 });
 
-test.runIf(process.env.TEST_DATABASE_URL)("the hosted check plays with two guests, pays for three readings and says what's wrong with the judge and the host", async () => {
+test.runIf(process.env.TEST_DATABASE_URL)("the hosted check catches a judge error and forged addresses get only one local limit", async () => {
   const live = await startLiveSite();
   await playEarlier();
   expect(await checkPilot(live.origin)).toMatchObject({ code: 0, stdout: expect.stringMatching(/\nPlan only\. No calls made\.\n$/), stderr: "" });
   expect(await budgetLeft("play")).toBe(15_000_000);
 
   const { code, stdout, stderr } = await checkPilot(live.origin, "--paid");
-  // Any new rule scores 7/10 with the simulated judge. Nothing in front of this site replaces the addresses that visitors make up, as Vercel would.
-  expect(stderr).toBe([
-    "Rules that should all score 5 scored 7, 7, 7 and 7, 7, so the judge misread a case.",
-    "The host trusts a network address that a visitor makes up, so the daily limit stops nobody.\n",
-  ].join("\n"));
+  // The simulated judge scores 7/10. The local server must ignore the addresses visitors make up.
+  expect(stderr).toBe("Rules that should all score 5 scored 7, 7, 7 and 7, 7, so the judge misread a case.\n");
+  const counts = await transaction((db) => db.query("select calls from daily_calls where day = $1", [pacificDay()]));
+  expect(counts.rows).toEqual([{ calls: 3 }]);
   expect(code).toBe(1);
   expect(await budgetLeft("play")).toBe(15_000_000 - 3 * 4400);
   expect(await waitingReports()).toHaveLength(0); // Nobody has to review the check's own disagreement.
@@ -109,7 +108,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("OpenAI fails, the last affordable rea
 
   // Leaves enough for one more reading, even of the longest rule.
   const oneReading = readingBound("gpt-6.1-terra", judgeInput(puzzle, "\u{20000}".repeat(MAX_CHARACTERS)));
-  await leaveInPlay(oneReading);
+  await leaveInPlay(oneReading, new Date("2026-07-13T23:50:00-07:00"));
   await live.control({ openAI: "hold" });
   await submit(alex, last);
   await expect.poll(async () => (await bills()).length).toBe(4);

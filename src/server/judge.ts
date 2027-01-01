@@ -1,6 +1,6 @@
 import type { Puzzle } from "../game/puzzle.ts";
-import { MAX_CHARACTERS } from "../game/rule.ts";
-import { scoreAnswer, type Scored } from "../game/score.ts";
+import { comparableWords, MAX_CHARACTERS } from "../game/rule.ts";
+import { scoreWithVerdicts, type Scored } from "../game/score.ts";
 import { gameEnded, type DailyGame, type Refusal } from "./daily.ts";
 import { noteUnusedReading } from "./notes.ts";
 import type { Model } from "./openai.ts";
@@ -116,7 +116,14 @@ export function paidJudge(
         return { error: "Airtight can't pay for another reading until the current ones end. No try used. Try again in a minute.", status: 503, reason };
       }
       if (reason === "too many calls") {
-        return { error: "Your network has reached today's limit for scoring new rules. No try used. Come back for tomorrow's puzzle.", status: 429, reason };
+        const retryAfter = Math.max(1, Math.ceil((game.resetAt - Date.now()) / 1000));
+        return { error: "Your network has reached today's limit for scoring new rules. No try used. Come back for tomorrow's puzzle.", status: 429, reason, retryAfter };
+      }
+      if (reason === "slow down") {
+        return { error: "Too many new rules at once. No try used. Try again in a minute.", status: 429, reason: "too many calls", retryAfter: 60 };
+      }
+      if (reason === "play paused") {
+        return { error: "Airtight has reached its 24-hour spending limit for new rules. No try used. Try again later.", status: 429, reason: "over budget" };
       }
       return reason === "game ended" ? gameEnded : unscored;
     },
@@ -165,13 +172,32 @@ export function letGo(db: Connection, claim: string) {
 }
 
 /** A generated explanation must not quote another sealed case in the two misses shown during play. */
-function exposesAnotherCase({ cases }: Puzzle, score: Scored) {
-  const words = (text: string) => text.normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim();
+function exposesAnotherCase({ cases, setting }: Cases, rule: string, score: Scored) {
   return [score.allowedInError, score.bannedInError].some((miss) => {
     if (!miss) return false;
-    const reason = words(miss.reason);
-    return cases.some(({ situation }) => situation !== miss.situation && reason.includes(words(situation)));
+    const reason = comparableWords(miss.reason);
+    const otherCases = cases.filter(({ situation }) => situation !== miss.situation).map(({ situation }) => comparableWords(situation));
+    if (otherCases.some((text) => reason.includes(text))) return true;
+
+    // Catch eight-word excerpts too, unless the player already sees those
+    // words in this case, the setting or their own rule. Paraphrases can slip through.
+    const visible = [miss.situation, setting, rule].map(comparableWords);
+    const words = reason.split(" ");
+    for (let end = 8; end <= words.length; end++) {
+      const excerpt = words.slice(end - 8, end).join(" ");
+      if (otherCases.some((text) => text.includes(excerpt)) && !visible.some((text) => text.includes(excerpt))) return true;
+    }
+    return false;
   });
+}
+
+/** Apply the same checks to fresh readings in play and evaluation. Saved scores stand. */
+export function scoreReading(pack: Cases, rule: string, answer: unknown) {
+  const result = scoreWithVerdicts(pack.cases, answer);
+  if ("feedback" in result && exposesAnotherCase(pack, rule, result.feedback)) {
+    return { status: "rejected" as const, problem: "An explanation quotes a different case" };
+  }
+  return result;
 }
 
 /** Has the game's judge read a claimed rule and saves its ten verdicts, or says why there are none. */
@@ -186,8 +212,8 @@ export async function readRule(game: DailyGame, rule: string, network: string): 
   }
   const readingMs = Math.max(0, Date.now() - started);
   if ("error" in reading) return reading;
-  const score = scoreAnswer(game.pack.cases, reading.answer);
-  if (score.status === "rejected" || exposesAnotherCase(game.pack, score)) {
+  const score = scoreReading(game.pack, rule, reading.answer);
+  if ("problem" in score) {
     await noteUnusedReading(game.id);
     return unscored;
   }

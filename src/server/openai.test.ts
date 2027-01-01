@@ -75,6 +75,28 @@ test.each([
   expect(await budgetLeft("testing")).toBe(4_999_560);
 });
 
+function withLastVerdict(fields: object) {
+  const reading = answer();
+  Object.assign(reading.verdicts.at(-1)!, fields);
+  return reading;
+}
+
+test.each([
+  ["extra answer fields", { ...answer(), score: 10 }],
+  ["extra verdict fields", withLastVerdict({ target: "allowed" })],
+  ["markup", withLastVerdict({ reason: "<b>Allowed</b>" })],
+  ["hidden controls", withLastVerdict({ reason: "Allowed\u202e." })],
+  ["external links", withLastVerdict({ reason: "Visit https://example.org." })],
+  ["long reasons", withLastVerdict({ reason: "x".repeat(401) })],
+])("the provider cannot include %s in a judgment", async (_, reply) => {
+  const message = { type: "message", role: "assistant", content: [{ type: "output_text", text: JSON.stringify(reply) }] };
+  const judge = openAIJudge("gpt-6.1-terra", "test-key", async () =>
+    Response.json({ status: "completed", output: [message], usage }));
+  const result = await judge.fresh(puzzle, rule);
+  expect(result).toMatchObject({ status: "settled", charged: 4_400 });
+  expect(result).not.toHaveProperty("reply.answer");
+});
+
 test.each([
   { usage: undefined },
   { usage: { ...usage, input_tokens_details: { cache_write_tokens: 800 } } },

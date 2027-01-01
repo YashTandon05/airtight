@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { bestScore, type Progress } from "../src/game/progress.ts";
-import { checkRule, dropInvisible, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
+import { checkSubmissionRule, dropInvisible, MAX_CHARACTERS, MAX_WORDS } from "../src/game/rule.ts";
 import type { PlayRequest } from "../src/server/game.ts";
 import { openDialog, Reporting, type OwnTry } from "./disagree.tsx";
 import { Feedback } from "./feedback.tsx";
@@ -91,7 +91,7 @@ function Game({ gameId, resetInMs, bannedForms, examples, progress, outOfBudget,
   const message = useRef<HTMLParagraphElement>(null);
   const shown = useRef({ finish, scores: history.length, reading });
   const router = useRouter();
-  const { words, characters, banned, problem } = checkRule(rule, bannedForms);
+  const { words, characters, banned, problem } = checkSubmissionRule(rule, bannedForms);
   const scored = (text: string) => !!finish || history.at(-1)?.rule === text.trim();
   // The same words would get the same score. Without this, the second tap of a double tap could use another try.
   const ready = !reading && !problem && !scored(rule);

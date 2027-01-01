@@ -6,9 +6,13 @@ const ALLOWANCES = { testing: 5_000_000, play: 15_000_000 };
 const TOTAL = 20_000_000;
 export type Allowance = keyof typeof ALLOWANCES;
 
-// A new browser gets three new tries, so tries can't limit the calls one person
-// causes. This leaves room for 20 full games a day behind one shared address.
-const DAILY_CALLS_PER_NETWORK = 60;
+// Room for two full games in a minute and four a day behind one shared address.
+const MINUTE_MS = 60_000;
+const CALLS_PER_NETWORK_PER_MINUTE = 6;
+const DAILY_CALLS_PER_NETWORK = 12;
+const MAX_RUNNING = 8;
+const MAX_STARTS_PER_MINUTE = 24;
+const PLAY_PER_24_HOURS = 500_000; // 50¢ inside the existing $15, even across Pacific midnight.
 /** Who a call is for. Play names the player's network, which has a daily limit. */
 export type Payer = { allowance: "testing"; holdoutMicrodollars?: number } | { allowance: "play"; network: string };
 
@@ -19,8 +23,10 @@ const MAX_OUTPUT_TOKENS = 4_000;
 const FRAMING_TOKENS = 500;
 // How long to wait for an answer. After that nobody knows the bill.
 const TIME_LIMIT_MS = 60_000;
+const RESERVATION_TIMEOUT_MS = 15_000;
+class ReservationExpired extends Error {}
 /** Long enough for any call to end and its result to be saved, unless the server crashed. */
-export const CALL_ENDS_WITHIN_MS = TIME_LIMIT_MS + 15_000;
+export const CALL_ENDS_WITHIN_MS = TIME_LIMIT_MS + RESERVATION_TIMEOUT_MS;
 
 /** Dollars per million tokens, which is also millionths of a dollar per token. */
 export type Price = { input: number; output: number };
@@ -39,7 +45,7 @@ export type Provider<Reply extends { usage?: Usage }> = {
   send(request: PaidRequest, callId: string): Promise<Reply>;
 };
 
-type RefusalReason = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls" | "game ended";
+type RefusalReason = "too large" | "unknown price" | "no ledger" | "over budget" | "too many calls" | "slow down" | "play paused" | "game ended";
 export type Outcome<Reply> =
   | { status: "refused"; reason: RefusalReason }
   | { status: "settled"; reply: Reply; charged: number; exceededBound?: true }
@@ -82,6 +88,7 @@ export async function dispatch<Reply extends { usage?: Usage }>(
   const bound = mostItCosts(provider.prices, { model, input, maxOutputTokens });
   if ("reason" in bound) return { status: "refused", ...bound };
   const { price, most } = bound;
+  const sendBy = Date.now() + RESERVATION_TIMEOUT_MS;
 
   const reserved = await transaction(async (db): Promise<{ callId: string } | { reason: RefusalReason }> => {
     // Reservations queue on this row, so each one counts all the earlier ones.
@@ -92,22 +99,33 @@ export async function dispatch<Reply extends { usage?: Usage }>(
     if (!Number.isSafeInteger(keep) || keep < 0 || most + keep > await remaining(db, payer.allowance)) {
       return { reason: "over budget" };
     }
-    if (payer.allowance === "play" && !await countCall(db, payer.network)) return { reason: "too many calls" };
+    const start = new Date();
+    if (payer.allowance === "play") {
+      const reason = await countCall(db, payer.network, start, most);
+      if (reason) return { reason };
+    }
     const { rows: [call] } = await db.query<{ callId: string }>(
       `insert into paid_calls (allowance, model, input_price, output_price, reserved, reserved_at)
        values ($1, $2, $3, $4, $5, $6) returning id as "callId"`,
-      [payer.allowance, model, price.input, price.output, most, new Date()],
+      [payer.allowance, model, price.input, price.output, most, start],
     );
     // Any of these writes can block. Roll back both the network count and the reservation together.
     if (resetAt !== undefined) requireActiveGame(resetAt);
+    if (Date.now() >= sendBy) throw new ReservationExpired();
     return call;
   }).catch((error) => {
     if (error instanceof DailyReset) return { reason: "game ended" as const };
+    if (error instanceof ReservationExpired) return { reason: "slow down" as const };
     throw error;
   });
   if ("reason" in reserved) return { status: "refused", ...reserved };
 
   const { callId } = reserved;
+  // The commit itself can stall. Nothing has left the server yet, so a zero bill is certain.
+  if (Date.now() >= sendBy || (resetAt !== undefined && Date.now() >= resetAt)) {
+    await settle(callId, { inputTokens: 0, outputTokens: 0 });
+    return { status: "refused", reason: resetAt !== undefined && Date.now() >= resetAt ? "game ended" : "slow down" };
+  }
   let reply: Reply | undefined;
   try {
     reply = await inTime(provider.send({ model, input, maxOutputTokens }, callId));
@@ -173,16 +191,39 @@ async function recordCharge(callId: string, usage: Usage) {
   });
 }
 
-/** Counts one more call for a network today, unless it has reached the limit. Yesterday's counts go. */
-async function countCall(db: Connection, network: string) {
-  const today = pacificDay();
-  await db.query("delete from daily_calls where day < $1", [today]);
-  const { rows } = await db.query(
-    `insert into daily_calls as count (day, network, calls) values ($1, $2, 1)
-     on conflict (day, network) do update set calls = count.calls + 1 where count.calls < $3 returning 1`,
-    [today, network, DAILY_CALLS_PER_NETWORK],
+/** The ledger lock covers every limit and the write. Failed readings still count. */
+async function countCall(db: Connection, network: string, start: Date, most: number) {
+  // An unknown bill stops occupying a slot after the timeout but keeps its full reservation.
+  const ago = (ms: number) => new Date(start.getTime() - ms);
+  const { rows: [play] } = await db.query<{ running: number; starts: number; spent: number }>(
+    `select count(*) filter (where charged is null and reserved_at > $1)::int as running,
+            count(*) filter (where reserved_at > $2)::int as starts,
+            coalesce(sum(coalesce(charged, reserved)), 0)::float8 as spent
+       from paid_calls where allowance = 'play' and reserved_at > $3`,
+    [ago(CALL_ENDS_WITHIN_MS), ago(MINUTE_MS), ago(24 * 60 * MINUTE_MS)],
   );
-  return rows.length > 0;
+  if (play.running >= MAX_RUNNING || play.starts >= MAX_STARTS_PER_MINUTE) return "slow down";
+  if (play.spent + most > PLAY_PER_24_HOURS) return "play paused";
+
+  const today = pacificDay(start);
+  // Only the daily count resets at midnight. The minute can straddle two rows.
+  const { rows: [previous] } = await db.query<{ calls: number; recent: number }>(
+    `select coalesce(max(calls) filter (where day = $1), 0) as calls,
+            count(*) filter (where started > $3)::int as recent
+       from daily_calls left join lateral unnest(recent_starts) as starts(started) on true
+      where network = $2`,
+    [today, network, ago(MINUTE_MS)],
+  );
+  if (previous.calls >= DAILY_CALLS_PER_NETWORK) return "too many calls";
+  if (previous.recent >= CALLS_PER_NETWORK_PER_MINUTE) return "slow down";
+
+  await db.query("delete from daily_calls where day < $1 and (recent_starts[1] is null or recent_starts[1] <= $2)", [today, ago(MINUTE_MS)]);
+  await db.query(
+    `insert into daily_calls as prior (day, network, calls, recent_starts) values ($1, $2, 1, array[$3::timestamptz])
+     on conflict (day, network) do update set calls = prior.calls + 1,
+       recent_starts = array_prepend($3, prior.recent_starts[1:$4])`,
+    [today, network, start, CALLS_PER_NETWORK_PER_MINUTE - 1],
+  );
 }
 
 /** What an allowance has left. With a cutoff, unsettled calls that were reserved after it count as free. */

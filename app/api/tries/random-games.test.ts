@@ -97,11 +97,13 @@ test("while the money runs out, a shown 10/10 rule never scores and a closed gam
     expect(left).toBeGreaterThanOrEqual(0);
 
     // Whatever collided or failed, the counts match the replies, the provider and the ledger.
-    const { days: [day] } = await measurements();
+    const { days: [day], unmeasured } = await measurements();
     const replies = (status: number) => tries.filter((reply) => reply.status === status).length;
     expect({ scored: day.tries, unscored: day.failed_submissions + day.budget_refusals }).toEqual({ scored: replies(200), unscored: replies(503) });
     expect(day.judgments + day.unused_readings).toBe(judge.sent.length);
     expect(day.fresh_tries).toBeLessThanOrEqual(day.judgments);
-    expect(day.cost.charged + day.cost.held).toBe(15_000_000 - left);
+    expect(day.network_refusals).toBe(replies(429));
+    const earlier = unmeasured.reduce((sum, cost) => sum + cost.charged, 0);
+    expect(earlier + day.cost.charged + day.cost.held).toBe(15_000_000 - left);
   }
 });

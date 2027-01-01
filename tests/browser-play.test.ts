@@ -89,6 +89,7 @@ test("a score whose reply got lost comes back without spending another try, time
       return route.abort();
     }
     if (sent.length === 2) return route.fulfill({ status: 429, json: { error: "Too many requests." } });
+    if (sent.length === 3) return route.fulfill({ status: 429, contentType: "text/plain", body: "Rate limited" });
     return route.continue();
   });
   const timing = page.waitForResponse("**/api/measurements", { timeout: 10_000 });
@@ -98,10 +99,12 @@ test("a score whose reply got lost comes back without spending another try, time
   await editor(page).press("Space"); // The same words are still the same submission.
   await press(page, "Retry submission");
   await see(page, "Too many requests.");
+  await press(page, "Retry submission");
+  await see(page, "Too many requests. Try again in a minute.");
   await page.clock.fastForward(MINUTE);
   await press(page, "Retry submission");
   await see(page, "2 tries left");
-  expect(sent).toEqual([sent[0], sent[0], sent[0]]);
+  expect(sent).toEqual([sent[0], sent[0], sent[0], sent[0]]);
   const recorded = await timing;
   expect(recorded.status()).toBe(204);
   expect(recorded.request().postDataJSON()).toEqual({ submissionId: sent[0], feedbackMs: expect.any(Number) });
@@ -177,7 +180,7 @@ test.runIf(process.env.TEST_DATABASE_URL)("the measurements follow a player from
 
   const bea = await visit(undefined, copied);
   await see(bea, "Your friend shared scores only.");
-  await transaction((db) => db.query("update daily_calls set calls = 60")); // Both share a network, and it has no new readings left.
+  await transaction((db) => db.query("update daily_calls set calls = 12")); // Both share a network, and it has no new readings left.
   const refused = "Take one umbrella and keep it dry.";
   await submit(bea, refused);
   await bea.getByText("Your network has reached today's limit").waitFor();
@@ -199,7 +202,7 @@ Rehearsal on ${pacificDay()}, judged by gpt-6.1-terra-v1. The counts can still c
   Resulting games    1, from 1 guest who opened a link before playing
   Submissions        5, of which 4 scored
   Failed submissions 1. A retry may have scored.
-  Cap refusals       0 submissions for the budget, 1 for the network limit
+  Cap refusals       0 submissions for the budget, 1 for request limits
                      0 other guests found the budget spent
   Tries              4. 2 had a fresh judgment, 0 waited for one being read, 1 reused one and 1 took a retry.
   Time to feedback   fresh    p50 N ms, p95 N ms (2 of 2 timed)

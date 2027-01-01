@@ -216,11 +216,12 @@ test.runIf(process.env.TEST_DATABASE_URL)("a reading that fails after midnight s
 });
 
 test("a refusal for money or for the network's limit isn't a failed reading", async () => {
+  vi.stubEnv("VERCEL_REGION", "cle1");
   const { gameId } = await openPaidGame();
   const guest = randomUUID();
   await submit(gameId, seven, guest);
-  // This network has now used the rest of its 60 readings.
-  await transaction((db) => db.query("update daily_calls set calls = 60"));
+  // This network has now used the rest of its 12 readings.
+  await transaction((db) => db.query("update daily_calls set calls = 12"));
   const limited = { submissionId: randomUUID(), rule: nine };
   for (let press = 0; press < 3; press++) expect((await play(gameId, guest, limited)).status).toBe(429);
 
@@ -296,7 +297,7 @@ test("each side of Pacific midnight pays for its own readings, and a day with no
   expect((await measurements()).unmeasured).toEqual([]);
 
   vi.setSystemTime(new Date("2026-11-03T20:00:00Z"));
-  await leaveInPlay(14_000_000);
+  await leaveInPlay(14_000_000, new Date());
   expect((await measurements()).unmeasured).toEqual([
     { day: "2026-11-03", calls: 1, charged: 955_000, unconfirmed: 0, held: 0 },
   ]);

@@ -1,7 +1,7 @@
 import type { Puzzle } from "../game/puzzle.ts";
 import { checkRule } from "../game/rule.ts";
-import { scoreWithVerdicts, type Verdict } from "../game/score.ts";
-import type { FreshJudge } from "../server/judge.ts";
+import type { Verdict } from "../game/score.ts";
+import { scoreReading, type FreshJudge } from "../server/judge.ts";
 import { isKnownUsage, type Usage } from "../server/spending.ts";
 import type { Readings } from "./readings.ts";
 
@@ -74,7 +74,7 @@ export async function evaluate(
         usage: isKnownUsage(result.reply?.usage) ? result.reply.usage : undefined,
         servedModel: result.reply?.servedModel,
       };
-      const score = scoreWithVerdicts(pack.cases, result.reply?.answer);
+      const score = scoreReading(pack, rule, result.reply?.answer);
       if ("problem" in score) {
         readings.push({ ...attempt, status: "invalid" });
       } else {
