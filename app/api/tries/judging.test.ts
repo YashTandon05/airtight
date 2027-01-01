@@ -572,7 +572,7 @@ test("a 24-hour pause blocks new readings across networks but saved judgments st
   const { gameId } = await openPaidGame();
   const guest = randomUUID();
   const before = await (await submit(gameId, eight, guest)).json();
-  await leaveInPlay(14_540_000, new Date()); // 4¢ remain in the window. A reading requires 5¢.
+  await leaveInPlay(12_040_000, new Date()); // 4¢ remain in the window. A reading requires 5¢.
   const refused = await submit(gameId, nine, guest, { address: "198.51.100.7" });
   expect(refused.status).toBe(429);
   expect(await refused.json()).toEqual({ error: expect.stringContaining("24-hour") });
@@ -580,7 +580,7 @@ test("a 24-hour pause blocks new readings across networks but saved judgments st
   expect((await pick(gameId, { perfect: true })).status).toBe(409);
   expect((await submit(gameId, eight)).status).toBe(200);
   expect(judge.sent).toHaveLength(1);
-  expect(await budgetLeft("play")).toBe(14_540_000);
+  expect(await budgetLeft("play")).toBe(12_040_000);
 });
 
 test("60 browsers on one network get six new readings per minute and twelve per day", async () => {

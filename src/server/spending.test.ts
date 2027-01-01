@@ -24,7 +24,7 @@ function simulate(respond: () => Reply | Promise<Reply> = () => ({ answer: "ten 
   const price = (model: string) => ({ input: parseFloat(model) * 5, output: parseFloat(model) * 5 });
   return {
     sent,
-    prices: Object.fromEntries(["1¢", "2¢", "3¢", "47¢", "498¢", "500¢", "1497¢", "1500¢"].map((model) => [model, price(model)])),
+    prices: Object.fromEntries(["1¢", "2¢", "3¢", "297¢", "498¢", "500¢", "1497¢", "1500¢"].map((model) => [model, price(model)])),
     async send(request) {
       sent.push(request);
       return respond();
@@ -248,12 +248,12 @@ test("rotating networks cannot start more than 24 calls in any minute, even acro
   }
 });
 
-test("all play shares 50¢ per rolling 24 hours including unknown bills, even when networks race", async () => {
+test("all play shares $3 per rolling 24 hours including unknown bills, even when networks race", async () => {
   const start = Date.parse("2026-07-06T06:59:59Z");
   vi.useFakeTimers({ toFake: ["Date"], now: start });
   const provider = simulate(timeOut);
   try {
-    await spend("play", 47);
+    await spend("play", 297);
     vi.setSystemTime(start + 2_000);
     const race = await Promise.all([spend("play", 2, provider), spend("play", 2, provider)]);
     expect(race).toContainEqual({ status: "refused", reason: "play paused" });
@@ -263,8 +263,8 @@ test("all play shares 50¢ per rolling 24 hours including unknown bills, even wh
     expect(await spend("play", 1)).toEqual({ status: "refused", reason: "play paused" });
     expect(await spend("testing", 1)).toMatchObject({ status: "settled" });
     vi.setSystemTime(start + 86_400_000);
-    expect(await spend("play", 47)).toMatchObject({ status: "settled" });
-    expect(await budgetLeft("play")).toBe(14_030_000);
+    expect(await spend("play", 297)).toMatchObject({ status: "settled" });
+    expect(await budgetLeft("play")).toBe(9_030_000);
   } finally {
     vi.useRealTimers();
   }

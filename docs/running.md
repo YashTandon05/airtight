@@ -200,7 +200,7 @@ The pilot limits new paid readings under the same Postgres lock that protects th
 | --- | --- |
 | One IPv4 address or IPv6 /64 | 6 starts in a rolling minute and 12 per Pacific day |
 | All players together | 8 readings in flight and 24 starts in a rolling minute |
-| All play charges and outstanding reservations | $0.50 in a rolling 24 hours, within the $15 total |
+| All play charges and outstanding reservations | $3 in a rolling 24 hours, within the $15 total |
 
 Matching wording can still use a saved judgment for free. A temporary limit returns HTTP 429 without spending a try. A timeout can occupy a slot for 75 seconds. Its full reservation continues to count against the cumulative budget until the bill is known. Only the daily count resets at Pacific midnight.
 
