@@ -29,7 +29,7 @@ Each item belongs to the numbered first-build tickets below. When completing tho
 
 ## Show the finished game
 
-- [x] **15–17** The [README](../README.md#airtight) shows a [first try](images/umbrellas-first-try.png) and [revision](images/umbrellas-revision.png) in the public café puzzle. Submit the second and third examples in order to reproduce the change from 7/10 to 9/10. The [browser tests](../tests/browser-play.test.ts) follow the same path on narrow and wide screens. The pilot address stays unlisted. [CI passed on the ticket 17 merge `e486f81`](https://github.com/YashTandon05/airtight/actions/runs/52967814179).
+- [x] **15–17** The [README](../README.md#airtight) shows a [first try](images/umbrellas-first-try.png) and [revision](images/umbrellas-revision.png) in the public café puzzle. Submit the second and third examples in order to reproduce the change from 7/10 to 9/10. The [browser tests](../tests/browser-play.test.ts) follow the same path on narrow and wide screens. The pilot address stays unlisted. CI passed on the [ticket 17 merge `e486f81`](https://github.com/YashTandon05/airtight/actions/runs/52967814179) and the [Dot and Cross update `c6250a4`](https://github.com/YashTandon05/airtight/actions/runs/53190308032).
 - [ ] **18–20** Publish the frozen evaluation report with matches out of 400 and complete judgments out of 40, including missing answers and unsuccessful runs. Show the beta decision and an authored reproduction of a verified error, identifying the affected version. Link the public game when eligible.
 
 ## Publication boundary
