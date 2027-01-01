@@ -214,6 +214,8 @@ On 2026-12-28 it played the unlisted site on Vercel, with the real judge and our
 
 On 2026-12-31 we updated the site to `e486f81`, where [puzzles take turns](#rotating-puzzles) and each one has its own illustration. The check passed there on its first run and cost $0.005383. All five tries scored 5/10. The site’s logs from that run held nothing private.
 
+On 2027-01-01 we updated it to `6e79f97` and began counting [real players](../README.md#measure-play). The check refuses to play on their days, so we only opened the page on a phone and a laptop screen.
+
 | What the guests did | What the check confirmed |
 | --- | --- |
 | Both submit the same new rule at the same moment | One score for both and one paid call |

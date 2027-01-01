@@ -33,7 +33,7 @@
   3. Check that you agree with every goal, and work out how your own rule would have done.
   4. If you agree, add its name, such as `night-train`, to `reviewed.json`. If you don’t, leave it out. A changed case needs a new seal and another review.
   5. Close that PowerShell window before you start another game, because it keeps both settings.
-- **Online since 2026-12-31.** The site runs `e486f81`, and the [pilot check](../../../docs/evidence.md#checking-the-pilot) passed there. Only the fridge is in rotation, so it comes back every day. After you add a name to `reviewed.json`, run `npm run save:puzzles`. The site doesn’t need another deployment, because it already has all five pictures.
+- **Online since 2026-12-31.** The [pilot check](../../../docs/evidence.md#checking-the-pilot) passed there with `e486f81`. Only the fridge is in rotation, so it comes back every day. After you add a name to `reviewed.json`, run `npm run save:puzzles`. The site doesn’t need another deployment, because it already has all five pictures.
 - **First plays, 2027-01-01.** A person wrote a rule for the bakery, series and pool puzzles without seeing the answers. They haven’t checked the ten goals yet. They couldn’t tell what the train’s goal meant, so its private file now says it more plainly. Its cases and seal are the same, and it keeps its ID because no day has used it.
 - **When this is done.** Once a person has reviewed all four, tick the first item and set the status to `done`. [Ticket 18](18-unseen-readings.md) needs readers who haven’t played them.
 
