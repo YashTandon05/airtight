@@ -25,3 +25,4 @@
 - **The message replaced a bare link.** **Copy link** used to copy only the address, so the button is now **Copy message**. Someone who pastes it into an address bar gets a search instead of the result.
 - **Found on the way.** On a phone, the notice that the page didn’t finish loading would have touched the new line for a returning player. Notices now keep their distance from whatever follows.
 - **From the phones ticket.** [Phones have a share menu too](../../phones/issues/01-phones-and-browsers.md). It could take the same message.
+- **Online since 2027-01-01.** The site runs `c1cf265`, and [CI passed on that merge](https://github.com/YashTandon05/airtight/actions/runs/53197805638). It went live before anyone had submitted a rule that day. The page and the message were checked there in two browsers that went offline before playing, so it took no tries.
