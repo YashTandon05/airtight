@@ -16,7 +16,7 @@ The readings agree on cases 1–6 and differ on 7–10. That gives 6/10 agreemen
 
 ## Reproduce the examples
 
-Run [the offline check](../README.md#check-the-judge-offline) in a public clone. The [simulated provider](../scripts/judge-examples.ts) supplies scripted answers. It returns reading B in reverse order. The [scorer](../src/game/score.ts) requires one allowed or banned verdict with a reason for each case ID and awards one point for each match with a target. The [evaluation](../src/readings/evaluate.ts) compares the same verdicts by ID with independent reference verdicts or with each other.
+Run [the offline check](running.md#check-the-judge-offline) in a public clone. The [simulated provider](../scripts/judge-examples.ts) supplies scripted answers. It returns reading B in reverse order. The [scorer](../src/game/score.ts) requires one allowed or banned verdict with a reason for each case ID and awards one point for each match with a target. The [evaluation](../src/readings/evaluate.ts) compares the same verdicts by ID with independent reference verdicts or with each other.
 
 | Synthetic check | What to look for |
 | --- | --- |

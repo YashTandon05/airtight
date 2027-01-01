@@ -1,6 +1,6 @@
 # Comparing the office fridge judges
 
-**Choose GPT-6.1 Terra at low reasoning for the unlisted pilot.** Terra matched Sol on every judgment in development and cost 54.7% less. [Live play](../README.md#live-judging) pins `gpt-6.1-terra-v1` on new live days. A game already on `gpt-6.2-sol-v1` keeps Sol for the rest of that Pacific day.
+**Choose GPT-6.1 Terra at low reasoning for the unlisted pilot.** Terra matched Sol on every judgment in development and cost 54.7% less. [Live play](running.md#live-judging) pins `gpt-6.1-terra-v1` on new live days. A game already on `gpt-6.2-sol-v1` keeps Sol for the rest of that Pacific day.
 
 ## Terra and higher reasoning for Luna
 
@@ -98,7 +98,7 @@ The comparison command runs the original Luna and Sol pair at low reasoning. The
 
 1. Run `npm test -- src/server/openai.test.ts scripts/comparison.test.ts` in any checkout. The [provider tests](../src/server/openai.test.ts) simulate HTTP. The [comparison tests](../scripts/comparison.test.ts) run both models with invented answers. They check an incomplete judgment, an unknown bill, a competing reservation and a balance one millionth of a dollar short. No key or shared database is needed.
 2. With the private puzzle, rules and first reader’s original and revised files in the main checkout, run `npm run compare:judges`. This prints a plan without connecting to either service. Verify current prices and model availability before spending. Stop if the rates, processing region or request limits differ.
-3. For an authorized run, set `OPENAI_API_KEY` and `DATABASE_URL` in the main checkout’s ignored `.env.live` or the command environment. Use the [one ledger for testing and play](../README.md#the-20-cap). The command cannot initialize it. Check that the OpenAI project has enough credit.
+3. For an authorized run, set `OPENAI_API_KEY` and `DATABASE_URL` in the main checkout’s ignored `.env.live` or the command environment. Use the [one ledger for testing and play](running.md#the-20-cap). The command cannot initialize it. Check that the OpenAI project has enough credit.
 4. **`npm run compare:judges -- --paid` starts a paid comparison.** Each invocation starts a new comparison. Review any earlier incomplete run first. A timeout or unknown bill leaves its full reservation in place. An unexpected model or pricing tier stops the run. If reported usage exceeds either token bound, the ledger records the bill and the comparison stops. A retry needs a fresh reservation.
 
 ## Review the result
