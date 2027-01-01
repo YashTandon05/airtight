@@ -187,6 +187,8 @@ Give the bubble a tail pointing into the scene. Repeat the 2px ink outline on th
 - **Feedback.** Open the latest try with its score, wording, misses and reasons. Empty a circle only when a try scores. Allow 180ms for the fill and 240ms for the score to settle. Skip both effects with reduced motion.
 - **Results.** Mark every tied best score. Show who can see the rule and when the link expires beside the sharing choice. Default to Scores only. Show the whole message before it’s copied, and say that it was copied right below the button.
 - **Demo.** Keep the selected example tinted and bold. Show its labeled score and reasons directly below it. Picking it again closes it.
+- **Preview image.** A shared link shows the opening screen turned sideways, always with the public café scene. Keep the lettering and the bubble readable at 400px wide. [Its source](app/art/preview.html) says how to draw [the image](app/opengraph-image.png) again.
+- **Icons.** Browser tabs use [the A with a pencil](app/icon.svg). Google and iPhone home screens need a PNG, so [theirs](app/apple-icon.png) is the same drawing, 148px wide on a 180px square of paper.
 - **Questions.** Open each one at its heading. For the first 0.4 seconds its buttons ignore taps, because one of them can appear under a finger that taps twice.
 
 ## Do's and Don'ts

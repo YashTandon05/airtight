@@ -6,9 +6,10 @@ import type { ReactNode } from "react";
 import { VisitAnalytics } from "./visit-analytics.tsx";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://airtight.fyi"), // The preview image and the address for search engines need a full URL.
   title: "Airtight",
   description: "Write one rule. See where it breaks.",
-  robots: { index: false, follow: false }, // Only people with the link should find it until the wider beta.
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

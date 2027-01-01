@@ -73,8 +73,34 @@ describe.concurrent.each(files)("the production build serving $name", ({ file })
     expect(page.includes("Give up")).toBe(false);
   });
 
-  test("asks search engines not to list the site before it's promoted", () => {
-    expect(page.includes('<meta name="robots" content="noindex, nofollow"/>')).toBe(true);
+  test("search engines can list the page, and only at its public address", () => {
+    expect(page.includes("noindex")).toBe(false);
+    expect(page.includes('<link rel="canonical" href="https://airtight.fyi"/>')).toBe(true);
+    const site = page.match(/<script type="application\/ld\+json">(.*?)<\/script>/)?.[1] ?? "{}";
+    expect(JSON.parse(site)).toMatchObject({ "@type": "WebSite", name: "Airtight", alternateName: "airtight.fyi" });
+  });
+
+  test("a shared link comes with a picture that the host serves", async () => {
+    const tag = (name: string) => page.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)"`))?.[1];
+    expect(["og:title", "og:description", "og:image:alt"].filter((name) => !tag(name))).toEqual([]);
+    expect([tag("og:url"), tag("og:site_name"), tag("twitter:card")]).toEqual(["https://airtight.fyi", "Airtight", "summary_large_image"]);
+    expect([tag("og:image:width"), tag("og:image:height")]).toEqual(["1200", "630"]);
+    const image = new URL(tag("og:image")!);
+    expect(image.origin).toBe("https://airtight.fyi");
+    const response = await fetch(origin + image.pathname + image.search);
+    expect([response.status, response.headers.get("content-type")]).toEqual([200, "image/png"]);
+  });
+
+  test("search results and home screens get an icon that isn't an SVG", async () => {
+    const icon = page.match(/<link rel="apple-touch-icon" href="([^"]+)"/)?.[1];
+    const response = await fetch(new URL(icon!, origin));
+    expect([response.status, response.headers.get("content-type")]).toEqual([200, "image/png"]);
+  });
+
+  test.runIf(file === PRACTICE_PUZZLE)("crawlers are let in and find the sitemap", async () => {
+    const text = async (path: string) => (await fetch(origin + path)).text();
+    expect(await text("/robots.txt")).toMatch(/^User-Agent: \*\nAllow: \/\n\nSitemap: https:\/\/airtight\.fyi\/sitemap\.xml\s*$/);
+    expect((await text("/sitemap.xml")).match(/<loc>.*?<\/loc>/g)).toEqual(["<loc>https://airtight.fyi/</loc>"]);
   });
 
   test("behind a host that handles HTTPS, the guest cookie is secure and only the page's own address can submit", async () => {

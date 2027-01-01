@@ -125,7 +125,7 @@ Airtight keeps [counts and no record of players](adr/0007-counts-without-players
 
 ## Host it on Vercel
 
-Anyone with the site’s address can play, without an account. The page asks search engines to leave it out.
+Anyone can play at [airtight.fyi](https://airtight.fyi), without an account. The page tells search engines to list that address and not the one Vercel gives the project.
 
 1. In the main checkout, run `npm run apply:schema`.
 2. Create a Vercel project with a name nobody can guess. Don’t connect it to this repository, because GitHub would show its address here.
@@ -141,6 +141,7 @@ Anyone with the site’s address can play, without an account. The page asks sea
    Vercel gets only [what the site is built from](../.vercelignore). [Its settings](../vercel.json) run it in Ohio, next to our database. If yours is elsewhere, change the region, because each score takes dozens of trips to the database.
 5. In the main checkout, run `npm run save:puzzles`. A host has no private files, so its days open with puzzles saved in the database. This command puts the puzzles named in [`reviewed.json`](../puzzles/reviewed.json) in rotation and takes any others out. If one of them isn’t ready, it changes nothing.
 6. Add the address to `.env.live` as `PILOT_URL`. `npm run check:pilot` prints what a check can cost. `npm run check:pilot -- --paid` plays today’s game there as two guests in your copy of Chrome and stops at the first thing that’s wrong. It pays for three readings and refuses to play on a day with real players.
+7. In the project’s **Domains** settings, add `airtight.fyi` and then `www.airtight.fyi`, which redirects to it. Vercel’s DNS sends every name under the domain to the site, but only the names you add get a certificate. Before `www` was added, browsers warned that the connection wasn’t private.
 
 To update the site, repeat steps 1, 4 and 5 in that order.
 
