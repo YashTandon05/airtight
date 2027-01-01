@@ -9,24 +9,24 @@ The office fridge is full of other people's lunches. You write *Only eat what yo
 Airtight is a daily puzzle game about finding gaps like that one. You write a rule in 15 words or fewer, without using the day's banned words, and an AI judge applies it to ten hidden cases. You see your score, one case that slipped through and one you blocked by mistake. You get three tries, and then you can challenge a friend.
 
 <p>
-  <a href="docs/images/umbrellas-first-try.png"><img width="49%" src="docs/images/umbrellas-first-try.png" alt="Try 1 scores 7/10. Mia can keep an umbrella and Ana cannot help a friend."></a>
-  <a href="docs/images/umbrellas-revision.png"><img width="49%" src="docs/images/umbrellas-revision.png" alt="Try 2 scores 9/10. The deadline closes Mia's loophole, but Ana still needs two umbrellas."></a>
+  <a href="docs/images/umbrellas-first-try.png"><img width="49%" align="top" src="docs/images/umbrellas-first-try.png" alt="Try 1 scores 7/10. Mia can keep an umbrella and Ana cannot help a friend."></a>
+  <a href="docs/images/umbrellas-revision.png"><img width="49%" align="top" src="docs/images/umbrellas-revision.png" alt="Try 2 scores 9/10. The deadline closes Mia's loophole, but Ana still needs two umbrellas."></a>
 </p>
 
-*The first rule scores 7/10, because Mia can keep a café umbrella for good. Adding "Bring it back by the next evening" makes it 9/10.*
+*The first rule scores 7/10, because Mia can keep a café umbrella for good. Changing its second sentence to "Bring it back by the next evening" makes it 9/10.*
 
 The game is simple. Trusting the judge is the hard part. Two friends who write the same rule have to get the same score, and a person reading the rule should agree with it. A public game also has to stay cheap and hold up when people try to trick the model. Most of the engineering here is about that.
 
 ## At a glance
 
-| | |
-| --- | --- |
-| **Accuracy** | The judge matched two human readers on all 300 development verdicts. [An unseen test](#whats-still-open) comes next. |
-| **Cost** | About $0.002 to judge a new rule, and nothing when someone has already tried those words that day |
-| **Speed** | 3.5 to 5.2 seconds for most new rules on the live site, and about 0.3 seconds for repeated ones |
-| **Spending** | Capped in code at $20 for the whole project. By launch day, January 1, 2027, it had used $0.28. |
-| **Tests** | More than 450, including full games in Chrome. They need no API key and cost nothing. |
-| **Stack** | TypeScript, Next.js, React, Postgres, OpenAI Responses API, Zod, Vitest, Playwright, Vercel, Neon |
+<table>
+  <tr><th align="left">Accuracy</th><td>The judge matched two human readers on all 300 development verdicts. <a href="#whats-still-open">An unseen test</a> comes next.</td></tr>
+  <tr><th align="left">Cost</th><td>About $0.002 to judge a new rule, and nothing when someone has already tried those words that day</td></tr>
+  <tr><th align="left">Speed</th><td>3.5 to 5.2 seconds for most new rules on the live site, and about 0.3 seconds for repeated ones</td></tr>
+  <tr><th align="left">Spending</th><td>Capped in code at $20 for the whole project. By launch day, January 1, 2027, it had used $0.28.</td></tr>
+  <tr><th align="left">Tests</th><td>More than 450, including full games in Chrome. They need no API key and cost nothing.</td></tr>
+  <tr><th align="left">Stack</th><td>TypeScript, Next.js, React, Postgres, OpenAI Responses API, Zod, Vitest, Playwright, Vercel, Neon</td></tr>
+</table>
 
 ## How a try works
 
@@ -129,7 +129,7 @@ Each verdict a player sees has an **I disagree** button. A reviewer answers befo
 
 I built Airtight with coding agents, and I settled 40 product decisions before the first line of code. The agents worked from those decisions, a shared glossary and tickets with testable acceptance criteria, each in its own Git worktree. Larger tickets got two separate reviews, one against the coding standards and one against the ticket. Those reviews caught that an explanation from the judge could give away a hidden case.
 
-On launch day, four testing agents played on imitation phones, in four browsers and through network failures. Each bug was reproduced on the live version before it was fixed. It took eight days to get from the first commit to real players.
+On launch day, four testing agents played on imitation phones, in four browsers and through network failures. Each bug was reproduced on the live version before it was fixed. It took just over a week to get from the first commit to real players.
 
 [Decisions](docs/decisions.md) · [Agent instructions](AGENTS.md) · [Tickets and reviews](.scratch/first-build/issues) · [Bugs the testers found](docs/evidence.md#phones-and-browsers)
 
