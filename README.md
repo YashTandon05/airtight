@@ -153,7 +153,7 @@ Anyone with the site’s address can play, without an account. The page asks sea
 
 To update the site, repeat steps 1, 4 and 5 in that order.
 
-Before you add a puzzle to `reviewed.json`, have someone play it without seeing its file and agree with its targets. A fresh puzzle goes first. With none left, the one that has rested longest [comes back](docs/evidence.md#rotating-puzzles). A day that’s already open keeps its own puzzle, and a changed puzzle needs a new ID.
+Before you add a puzzle to `reviewed.json`, have someone play it without seeing its file and agree with its targets. Then run `npm run check:puzzles -- --paid <name>`. OpenAI reads the puzzle’s winning rule for about $0.002, and the command fails unless that rule scores 10. A fresh puzzle goes first. With none left, the one that has rested longest [comes back](docs/evidence.md#rotating-puzzles). A day that’s already open keeps its own puzzle, and a changed puzzle needs a new ID.
 
 To rehearse the pilot check **without paying**, use PostgreSQL and Chrome. A second rehearsal plays a night when OpenAI fails, the money runs out and midnight passes before a score arrives.
 
