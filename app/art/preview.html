@@ -1,0 +1,53 @@
+<!doctype html>
+<!-- The picture that comes with a shared link. It's the opening screen turned sideways, drawn with the public café puzzle.
+     After a change, draw app/opengraph-image.png again from the top folder:
+     npx playwright-core screenshot --channel chrome --viewport-size 1200,630 "file://$PWD/app/art/preview.html" app/opengraph-image.png -->
+<html lang="en">
+<meta charset="utf-8">
+<title>Airtight preview image</title>
+<style>
+  @font-face {
+    font-family: Nunito;
+    font-weight: 200 1000;
+    src: url("../../node_modules/@fontsource-variable/nunito/files/nunito-latin-wght-normal.woff2");
+  }
+  :root { --sun: #ffda48; --red: #f55238; --ink: #112947; }
+  body { position: relative; width: 1200px; height: 630px; margin: 0; overflow: hidden; background: #edf7ff; color: var(--ink); font: 1000 57px/108px Nunito; letter-spacing: -0.025em; }
+  .brand { position: absolute; top: 15px; left: 40px; width: 470px; }
+  .kind { position: absolute; top: 28px; right: 48px; margin: 0; color: #365573; font-size: 46px; }
+  .scene { position: absolute; top: 146px; width: 100%; height: 376px; box-sizing: border-box; border-block: 5px solid var(--ink); object-fit: cover; object-position: 0 27%; }
+  .bubble { position: absolute; top: 484px; left: 72px; width: 1056px; height: 122px; box-sizing: border-box; margin: 0; border: 5px solid var(--ink); border-radius: 61px; background: #fffefa; text-align: center; }
+  .tail { position: absolute; right: 352px; bottom: calc(100% - 3px); }
+</style>
+<svg class="brand" viewBox="-7 -11 640 158" fill="currentColor">
+  <defs>
+    <g id="airtight-i">
+      <path d="M9 56C9 51 8 49 4 48C-2 46 -2 39 6 36L24 30C32 27 36 31 36 37V81C36 92 44 88 44 96C44 101 39 102 33 102H11C4 102 1 101 1 96C1 89 9 92 9 81Z" />
+      <ellipse fill="var(--red)" cx="22" cy="10" rx="15" ry="13" transform="rotate(-12 22 10)" />
+    </g>
+    <path id="airtight-t" d="M18 34C18 27 21 23 25 18L32 10C38 3 45 6 45 13L44 73C44 82 47 86 54 85C59 84 60 80 64 80C70 80 71 88 65 95C60 101 51 104 41 104C27 104 18 97 18 81Z" />
+    <g id="airtight-pencil" fill="#fffefa" stroke="#112947" stroke-width="4.7" stroke-linecap="round" stroke-linejoin="round">
+      <path fill="var(--sun)" d="M2 5Q2 1 7 1H53L70 10L53 19H7Q2 19 2 15Z" />
+      <path fill="var(--red)" d="M2 6Q2 1 7 1H16V19H7Q2 19 2 14Z" />
+      <path d="M52 1L71 10L52 19Q46 10 52 1Z" />
+      <path fill="#112947" d="M63 6L70 10L63 14Z" />
+      <path stroke-width="4" d="M13 1H21V19H13Z" />
+    </g>
+  </defs>
+  <path fill-rule="evenodd" d="M1 95C1 88 8 91 13 79L40 11C43 4 48 1 56 1C64 1 68 5 71 12L98 80C102 90 109 88 109 95Q109 102 98 102H65C58 102 55 99 55 95C55 88 70 91 66 81L63 72H35L32 81C28 92 43 87 43 95Q43 102 32 102H11C5 102 1 100 1 95ZM40 58H59L50 31Q49 29 48 32Z" />
+  <use href="#airtight-i" x="111" />
+  <path d="M166 55C166 50 165 49 161 47C156 44 157 38 165 35L182 30C189 28 192 30 192 37V44C198 34 204 29 212 29C224 29 228 40 224 51C221 59 212 60 207 55C201 49 193 53 193 66V80C193 91 205 87 205 95Q205 102 194 102H168C161 102 158 100 158 96C158 89 166 91 166 81Z" />
+  <use href="#airtight-t" x="234" />
+  <use href="#airtight-i" x="314" />
+  <path transform="translate(16)" fill-rule="evenodd" d="M349 68C349 45 364 30 384 30C397 30 403 36 408 36C413 36 418 30 423 30C428 30 429 33 429 39V98C429 126 413 140 385 140C366 140 349 133 349 122C349 112 362 107 368 116C373 123 376 127 386 127C397 127 402 119 402 106V94C397 100 390 103 381 103C363 103 349 90 349 68ZM377 65C377 82 382 90 390 90C398 90 402 81 402 68C402 53 398 43 389 43C380 43 377 51 377 65Z" />
+  <path transform="translate(20)" d="M439 21C439 14 431 17 431 10C431 6 436 4 444 2L456 -1C464 -3 467 -1 467 7L466 41C471 35 479 29 491 29C509 29 516 40 516 59V81C516 90 524 89 524 95C524 100 521 102 515 102H489C484 102 481 100 481 96C481 90 489 90 489 82V61C489 50 486 46 480 46C472 46 466 52 466 64V82C466 90 474 90 474 95C474 100 471 102 465 102H440Q430 102 430 96C430 89 439 91 439 81Z" />
+  <use href="#airtight-t" x="550" />
+  <use href="#airtight-pencil" transform="translate(234 31) scale(1 1.12) rotate(-6 35 10)" />
+  <use href="#airtight-pencil" transform="translate(550 31) scale(1 1.12) rotate(-4 35 10)" />
+</svg>
+<p class="kind">Daily puzzle</p>
+<img class="scene" src="umbrellas.svg" alt="">
+<p class="bubble">
+  Write one rule. See where it breaks.
+  <svg class="tail" width="84" height="62"><path d="M6 62 74 6 62 62" fill="#fffefa" stroke="currentColor" stroke-width="5" stroke-linejoin="round" /></svg>
+</p>

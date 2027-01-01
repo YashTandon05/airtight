@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Image from "next/image";
 import { dateline } from "../src/game/dateline.ts";
@@ -9,12 +10,23 @@ import { LoadingProblem } from "./loading-problem.tsx";
 import { Masthead } from "./masthead.tsx";
 import { Play } from "./play.tsx";
 
+export const metadata: Metadata = {
+  alternates: { canonical: "/" }, // The Vercel address serves the same game, and search engines should list only one.
+  openGraph: { type: "website", siteName: "Airtight", url: "/" },
+};
+
+// Google reads the site's name from this. The domain is its backup, because "airtight" is a common word.
+const website = JSON.stringify({
+  "@context": "https://schema.org", "@type": "WebSite", name: "Airtight", alternateName: "airtight.fyi", url: "https://airtight.fyi/",
+});
+
 export default async function Page() {
   const guest = readGuest(await cookies());
   const { day, puzzleId, title, setting, goal, bannedForms, examples, gameId, resetInMs, progress, outOfBudget, live, reading } = await openGame(guest);
 
   return (
     <main>
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: website }} />
       <Masthead />
       <LoadingProblem />
       <Play

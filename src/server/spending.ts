@@ -12,7 +12,7 @@ const CALLS_PER_NETWORK_PER_MINUTE = 6;
 const DAILY_CALLS_PER_NETWORK = 12;
 const MAX_RUNNING = 8;
 const MAX_STARTS_PER_MINUTE = 24;
-const PLAY_PER_24_HOURS = 500_000; // 50¢ inside the existing $15, even across Pacific midnight.
+const PLAY_PER_24_HOURS = 3_000_000; // $3 inside the existing $15, even across Pacific midnight.
 /** Who a call is for. Play names the player's network, which has a daily limit. */
 export type Payer = { allowance: "testing"; holdoutMicrodollars?: number } | { allowance: "play"; network: string };
 
