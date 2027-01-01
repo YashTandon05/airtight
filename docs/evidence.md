@@ -212,9 +212,9 @@ After the cleanup, a day is one row of numbers. The [cleanup test](../src/server
 
 ## Phones and browsers
 
-On 2027-01-01 a demo rule opened on a phone couldn’t be closed again. Four agents then looked for more problems like that one. They played the live version’s production build, each on a private copy with its own Postgres and a simulated judge. One used imitation iPhones in WebKit, Safari’s engine. One used imitation Android phones in Chrome. One used Chrome, Edge, Firefox and WebKit as on a computer. The fourth lost replies, reloaded at bad moments, crossed midnight and spent the budget. Nothing touched the real site or cost money.
+On 2027-01-01 a demo rule opened on a phone couldn’t be closed again. Four agents then looked for more problems like that one. They played the production build that was live then, each on a private copy with its own Postgres and a simulated judge. One used imitation iPhones in WebKit, Safari’s engine. One used imitation Android phones in Chrome. One used Chrome, Edge, Firefox and WebKit as on a computer. The fourth lost replies, reloaded at bad moments, crossed midnight and spent the budget. Nothing touched the real site or cost money.
 
-| On the live version | Now |
+| Before | Now |
 | --- | --- |
 | A demo rule stayed open | Picking it again closes it |
 | On a translated page, the first letter of a rule crashed the game | It can be played to the end |
@@ -245,6 +245,8 @@ On 2026-12-28 it played the unlisted site on Vercel, with the real judge and our
 On 2026-12-31 we updated the site to `e486f81`, where [puzzles take turns](#rotating-puzzles) and each one has its own illustration. The check passed there on its first run and cost $0.005383. All five tries scored 5/10. The site’s logs from that run held nothing private.
 
 On 2027-01-01 we updated it to `6e79f97` and began counting [real players](../README.md#measure-play). The check refuses to play on their days, so we only opened the page on a phone and a laptop screen.
+
+Later that day we updated it to `9cc58cd`, which has the [fixes for phones and browsers](#phones-and-browsers). A script opened the site just before and just after, as an iPhone in WebKit, as two sizes of Android phone in Chrome and as a computer in Chrome and Firefox. It picked a demo rule twice and wrote a rule without submitting it. Before, the demo rule stayed open and a reload lost the written one. Afterwards the demo rule closed and the written one came back. The site’s logs from those visits held no errors and nothing private.
 
 | What the guests did | What the check confirmed |
 | --- | --- |
@@ -296,7 +298,7 @@ The site isn’t the cause. We held connections open to it and to a `vercel.app`
 | Service | What it can keep | Still to check |
 | --- | --- | --- |
 | Vercel’s logs | Each request’s path, country and browser for an hour, and whatever the server prints. We searched everything it kept from the four runs and found nothing private. | Nothing |
-| Vercel’s traces | Nothing so far, including after the deployment on 2026-12-31. [New projects should trace every request](https://vercel.com/docs/tracing/configure-tracing#default-tracing-for-new-next.js-projects), but this one has no tracing rule. The traces recorded in the rehearsals held nothing private. | Look again after the next deployment, because it may turn them on |
+| Vercel’s traces | Nothing so far, including after the deployments on 2026-12-31 and 2027-01-01. [New projects should trace every request](https://vercel.com/docs/tracing/configure-tracing#default-tracing-for-new-next.js-projects), but this one has no tracing rule. The traces recorded in the rehearsals held nothing private. | Look again after the next deployment, because it may turn them on |
 | Neon’s logs | No statements (`log_statement` is `none`). Errors leave out the values that caused them (`log_error_verbosity` is `terse`). We read both settings on 2026-12-28. | Nothing |
 | OpenAI | We ask it not to store requests. Its abuse logs [can still hold them for 30 days](first-build.md#before-the-first-submission). | Nothing |
 | Error reports | Nothing, because Airtight doesn’t send any | Nothing |

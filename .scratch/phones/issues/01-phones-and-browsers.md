@@ -32,6 +32,7 @@
 
 ## Comments
 
+- **Online since 2027-01-01.** The site runs `9cc58cd`, and [CI passed on that merge](https://github.com/YashTandon05/airtight/actions/runs/53183878125). A demo rule now [closes on the site itself](../../../docs/evidence.md#checking-the-pilot). Try the list above there. A rule you submit uses one of your real tries.
 - **Decided on 2027-01-01.** The rule stays in the box after it scores, which all four testers asked for. An unsent rule stays in the browser tab’s storage so that a reload doesn’t lose it.
 - **Choices that change how the game works.** These were left as they are:
   - The phone’s Back button leaves the game instead of showing the story.
